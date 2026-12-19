@@ -27,9 +27,7 @@ struct AgentSettings: View {
                 Picker("Default assistant", selection: $m.db.preferences.agent) {
                     ForEach(Source.agents) { src in Text(src.rawValue).tag(src) }
                 }
-                .help(
-                    "Used for writing tools and new agent conversations. Choose an agent for new mail in Mailbox access."
-                )
+                .help("Used for writing tools. Choose an agent for new mail in Mailbox access.")
                 TextField(
                     "Writing instructions", text: $m.db.preferences.voice,
                     prompt: Text("Keep replies brief and skip the sign-off"), axis: .vertical

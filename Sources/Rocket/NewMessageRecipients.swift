@@ -162,10 +162,9 @@ struct NewMessageRecipients: View {
     private func picker(_ search: RecipientSearch) -> some View {
         let field = editing
         let suggestions = search.query.isEmpty ? search.recent(recent) : []
-        let showAgents = editing == .to && to.isEmpty && cc.isEmpty
         let others = search.matches.filter { person in !suggestions.contains { $0.id == person.id } }
         return VStack(spacing: 8) {
-            if search.matches.isEmpty && !showAgents {
+            if search.matches.isEmpty {
                 if search.query.isEmpty, let targets = addresses.to, !targets.isEmpty, let copies = addresses.cc {
                     addressed(to: targets, cc: copies)
                 } else {
@@ -200,26 +199,6 @@ struct NewMessageRecipients: View {
                                             .id(person.id)
                                     }
                                     if suggestions.count < 4 { Spacer(minLength: 0) }
-                                }
-                            }
-                            if showAgents {
-                                heading("Agents")
-                                ForEach(Source.agents) { source in
-                                    Button {
-                                        m.newAgent = source
-                                    } label: {
-                                        HStack(spacing: 12) {
-                                            Mark(source: source, size: 24).frame(width: 36, height: 36)
-                                                .background(Color.secondary.opacity(0.08), in: .circle)
-                                            VStack(alignment: .leading, spacing: 2) {
-                                                Text(source.rawValue).font(.system(size: 14, weight: .medium))
-                                                Text("New agent conversation").font(.callout).foregroundStyle(
-                                                    .secondary)
-                                            }
-                                            Spacer()
-                                            Image(systemName: "chevron.right").foregroundStyle(.tertiary)
-                                        }.padding(.horizontal, 10).frame(height: 52)
-                                    }.buttonStyle(Hover())
                                 }
                             }
                             if !others.isEmpty { heading(search.query.isEmpty ? "Contacts" : "Matches") }

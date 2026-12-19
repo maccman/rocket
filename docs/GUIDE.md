@@ -130,7 +130,6 @@ Claude Code and Codex may send messages to a cloud provider. [What Rocket includ
 - **Clean up a draft.** Click the sparkles in the composer to edit your text with Codex CLI. Click the undo arrow to restore the original. Edit the prompt in **Settings → Agents → Clean Up**.
 - **Review suggested replies.** [Run an agent on new mail](MCP.md#run-an-agent-on-new-mail) to get automatic suggestions in the Gmail reply composer. Set your tone and optional style matching in **Settings → Agents → Writing preferences**. Only you can send.
 - **Hand off a thread.** Use the ••• menu to share or export the imported conversation and current reply as Markdown. Private notes stay out of this export.
-- **Talk to an agent.** Press **⇧⌘N** to start a conversation with Claude Code or Codex in Inbox. The CLI may use a cloud service.
 
 ## Connect an agent
 
@@ -207,7 +206,7 @@ Press **?** or **⌘/** for the shortcut guide. Use **J** or **K** to select a c
 | ⌘1 / ⌘2 / ⌘3 | Priority / All / Archive |
 | ⌘4 / ⌘5 | Connections / Drafts |
 | ⌘7 / ⌘8 / ⌘9 | Newsletters / Updates / Promotions |
-| ⇧⌘N / ⌘, | New agent conversation / Settings |
+| ⌘, | Settings |
 
 Press **⌘Z** repeatedly to undo up to 30 recent actions in this session. This includes moves, snoozes, read status, pins, Priority corrections, discarded drafts and contact changes.
 

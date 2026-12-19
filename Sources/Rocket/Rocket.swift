@@ -48,8 +48,6 @@ struct RocketApp: App {
                     model.compose()
                     openWindow(id: "main")
                 }.keyboardShortcut(Shortcut.newMessage.binding)
-                Button("New Agent Conversation…") { model.newAgent = model.db.preferences.agent }.keyboardShortcut(
-                    Shortcut.newAgent.binding)
                 Button("Quick Lookup…") { model.toggleLookup() }.keyboardShortcut(Shortcut.quickLookup.binding)
                 Button("Search Conversations") { model.startSearch() }.keyboardShortcut(Shortcut.search.binding)
                 Button("Sync Now") { model.refresh(manual: true) }.keyboardShortcut(Shortcut.sync.binding)
@@ -248,7 +246,6 @@ struct RootView: View {
             }
             .sheet(item: replySheet) { draft in ComposeView(m: model, draft: draft) }
             .sheet(item: $model.customSnooze) { item in SnoozeSheet(m: model, item: item) }
-            .sheet(item: $model.newAgent) { source in NewChat(m: model, agent: source) }
             .sheet(isPresented: $model.showSamples) { SampleSettings(m: model) }
             .sheet(isPresented: $model.showKeys) { KeysView() }
             .alert("Rocket", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {

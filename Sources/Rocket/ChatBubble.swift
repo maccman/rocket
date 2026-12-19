@@ -41,7 +41,6 @@ extension Color {
 
 struct ChatBubble: View {
     let post: Post
-    var showDate = false
     let name: String
     let agent: Bool
     var brandDomain: String?
@@ -71,7 +70,7 @@ struct ChatBubble: View {
                     HStack(spacing: 6) {
                         Text(name).fontWeight(.medium).lineLimit(1)
                         if agent { Text("Agent").fontWeight(.medium).foregroundStyle(.indigo) }
-                        Text(post.date.formatted(date: showDate ? .abbreviated : .omitted, time: .shortened))
+                        Text(post.date.formatted(date: .omitted, time: .shortened))
                             .fixedSize()
                     }.font(.callout).foregroundStyle(.secondary).padding(.leading, 12)
                 }
@@ -87,7 +86,7 @@ struct ChatBubble: View {
                 if let outgoingStatus {
                     outgoingStatus.padding(.top, 3)
                 } else if last && post.mine {
-                    Text(post.date.formatted(date: showDate ? .abbreviated : .omitted, time: .shortened)).font(.caption)
+                    Text(post.date.formatted(date: .omitted, time: .shortened)).font(.caption)
                         .foregroundStyle(.secondary).padding(.trailing, 6)
                 }
             }

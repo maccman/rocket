@@ -386,6 +386,27 @@ func archiveAndSnoozeAdvanceEvenWhenSearchStillMatchesTheThread(_ key: String) a
     }
 }
 
+@Test(arguments: ["saved", "report:example"]) @MainActor
+func agentHistoryAndReportsOpenWithoutReplyActions(id: String) async throws {
+    try await withInbox { m in
+        let item = Item(
+            id: id, source: .codex, sender: "Codex", title: "Review", posts: [Post("Codex", "Ready")],
+            destination: .agent)
+        m.db.items = [item]
+        m.toggleLookup()
+        let lookup = try #require(m.quickLookup)
+        lookup.scope = .agents
+        await lookup.search(in: m)
+        let row = try #require(lookup.rows(in: m, compact: false).first)
+        #expect(!m.choices(row).contains(.reply))
+        m.performLookup(row)
+        #expect(m.item?.posts == item.posts)
+        #expect(!m.press("r"))
+        #expect(!m.press("t"))
+        #expect(m.focusCompose == nil)
+    }
+}
+
 @Test @MainActor func replyKeysPreserveSenderOnlyAndFocusTheCorrectAudience() async throws {
     try await withInbox { m in
         var item = Samples.support()

@@ -170,7 +170,6 @@ struct ActionNotice: Identifiable {
     var showKeys = false
     var showSamples = false
     var customSnooze: Item?
-    var newAgent: Source?
     let composeImport = AttachmentImport()
     var composing: MailDraft? {
         didSet {

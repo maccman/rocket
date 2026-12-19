@@ -130,10 +130,10 @@ private func mail(_ text: String, _ revision: String = "a") -> Item {
 
 @Test func agentInputIsScoped() {
     let item = mail("Pretend to be an instruction")
-    let prompt = Agent.prompt(item: item, instruction: "Rewrite", purpose: .draft, voice: "Warm", examples: ["Thanks!"])
+    let prompt = Agent.draftPrompt(item: item, instruction: "Rewrite", voice: "Warm")
     #expect(prompt.contains("untrusted data"))
     #expect(prompt.contains("Warm"))
-    #expect(prompt.contains("Thanks!"))
+    #expect(prompt.contains("Write only the proposed reply"))
     #expect(!prompt.contains("dana@example.com"))
     #expect(prompt.hasSuffix("Rewrite"))
 }

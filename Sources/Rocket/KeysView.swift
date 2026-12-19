@@ -63,7 +63,6 @@ enum ShortcutSection: String, CaseIterable {
         case .rocket:
             [
                 Row("Sync now", .sync),
-                Row("New agent conversation", .newAgent),
                 Row("Settings", .settings),
                 Row("Keyboard shortcuts", .help, or: .showKeys),
             ]

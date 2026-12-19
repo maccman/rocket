@@ -166,7 +166,7 @@ Separately from cold outreach, cloud providers can hide routine mail when all of
 
 These scores are thresholds for routing. They do not guarantee accuracy. The model cannot hide agent notifications, close threads, mark mail as read, grant approval, start an agent or send replies. For automatic suggestions, [run an agent on new mail](MCP.md#run-an-agent-on-new-mail) for a Gmail mailbox. New deliveries trigger the agent independently of triage and Priority.
 
-Matching rules, snoozes, sample threads, private agent conversations and your own replies skip classification. A new message can reopen a previously closed thread. Rocket discards stale results when the thread changes or you move it. A burst of queued reports for the same task yields one decision for the latest report at import.
+Rocket classifies only incoming mail and agent reports. It skips threads with matching rules, snoozed threads, samples and your own replies. A new message can reopen a previously closed thread. Rocket discards stale results when the thread changes or you move it. A burst of queued reports for the same task yields one decision for the latest report at import.
 
 ## Data and failures
 
