@@ -160,6 +160,8 @@ import Testing
         m.performLookup(archived, action: .restore)
         #expect(m.item == nil && m.rows.isEmpty && lookup.rows(in: m, compact: false).isEmpty)
         lookup.scope = .commands
+        lookup.query = "new agent"
+        #expect(lookup.rows(in: m, compact: false).isEmpty)
         lookup.query = "compose"
         #expect(lookup.rows(in: m, compact: false).first?.id == .command(.newMessage))
     }

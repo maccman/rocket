@@ -4,24 +4,22 @@ import SwiftUI
 struct ThreadView: View {
     @Bindable var m: Model
     let item: Item
-    @State private var question = ""
     @State private var cleanup = ComposerCleanup()
     @State private var showRule = false
     @State private var rulePhrase = ""
     @State private var ruleBucket = Bucket.needs
-    @FocusState private var focus: Field?
+    @FocusState private var replyFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    enum Field { case reply, question }
     private var busy: Bool { m.jobs[item.id] != nil }
-    private var agent: Source { Source.agents.contains(item.source) ? item.source : m.db.preferences.agent }
+    private var agent: Source { m.db.preferences.agent }
 
     var body: some View {
         let search = m.readerSearch
         let outgoing = m.outgoing(in: item)
         let conversation = Conversation(item: item, linked: [], team: [])
         let entries = conversation.readerEntries(outgoing: outgoing?.post)
-        // Local and chat replies are appended directly, without a Gmail preview.
-        let sent = item.posts.last.flatMap { $0.mine && (item.source != .gmail || item.sample) ? $0 : nil }
+        // Sample replies are appended directly, without a Gmail preview.
+        let sent = item.posts.last.flatMap { $0.mine && item.sample ? $0 : nil }
         let arrival = outgoing?.post ?? sent
         let unread = m.unreadRange(for: item)
         VStack(spacing: 0) {
@@ -41,7 +39,8 @@ struct ThreadView: View {
                                     .transition(.outgoingMessage)
                             case .message:
                                 if unread?.first == post.id { UnreadDivider() }
-                                postView(post, agent: item.source.agent && !post.mine, current: search?.current.id)
+                                messageCard(post, agent: item.source.agent && !post.mine)
+                                    .searchTarget(.post(post.id), current: search?.current.id)
                                     .transition(post.id == sent?.id ? .outgoingMessage : .identity)
                                 if let mail = post.mail {
                                     MailAttachments(
@@ -81,9 +80,7 @@ struct ThreadView: View {
                         reader: reader, entries: entries, searchMatch: search?.current.id, outgoingID: arrival?.id)
                 )
                 .safeAreaInset(edge: .bottom, spacing: 0) {
-                    if item.source.agent && !item.isNotification {
-                        agentBar
-                    } else if !item.source.agent && (outgoing != nil || m.db.replyDraft(for: item) == nil) {
+                    if item.source == .gmail && (outgoing != nil || m.db.replyDraft(for: item) == nil) {
                         composer(outgoing)
                     }
                 }
@@ -94,7 +91,7 @@ struct ThreadView: View {
         .onChange(of: m.focusCompose, initial: true) { _, request in
             guard request?.thread == item.id else { return }
             m.focusCompose = nil
-            if !item.isNotification { focus = item.source.agent ? .question : .reply }
+            replyFocused = true
         }
         .sheet(isPresented: $showRule) {
             VStack(alignment: .leading, spacing: 15) {
@@ -158,21 +155,6 @@ struct ThreadView: View {
                 systemImage: item.bucket == .closed ? "arrow.uturn.backward" : "archivebox"
             )
         }.help("Archive or reopen  E")
-    }
-
-    @ViewBuilder
-    private func postView(_ post: Post, agent: Bool, current: MessageMatch.ID?) -> some View {
-        if item.source.agent && !item.isNotification && post.subject == nil {
-            ChatBubble(
-                post: post, showDate: !Calendar.current.isDateInToday(post.date), name: post.author, agent: agent
-            )
-            .contextMenu {
-                Button("Copy message", systemImage: "doc.on.doc") { copy(post.text) }
-            }
-            .searchTarget(.post(post.id), current: current)
-        } else {
-            messageCard(post, agent: agent).searchTarget(.post(post.id), current: current)
-        }
     }
 
     private func messageCard(_ post: Post, agent: Bool, outgoing: OutgoingMessage? = nil) -> some View {
@@ -242,19 +224,19 @@ struct ThreadView: View {
             MessageEditor(placeholder: "Write a reply…", text: text, lines: 2...7)
                 .modifier(SendSource())
                 .lineSpacing(2)
-                .padding(.horizontal, 18).padding(.bottom, 16).focused($focus, equals: .reply)
+                .padding(.horizontal, 18).padding(.bottom, 16).focused($replyFocused)
             HStack(spacing: 11) {
                 Menu {
-                    Button("Draft a reply") { m.ask(item, instruction: "Draft a reply.", purpose: .draft) }
+                    Button("Draft a reply") { m.draftReply(item, instruction: "Draft a reply.") }
                     if !item.draft.isEmpty {
                         Button("Make shorter") {
-                            m.ask(item, instruction: "Shorten the existing draft.", purpose: .draft)
+                            m.draftReply(item, instruction: "Shorten the existing draft.")
                         }
                         Button("Make warmer") {
-                            m.ask(item, instruction: "Make the existing draft warmer.", purpose: .draft)
+                            m.draftReply(item, instruction: "Make the existing draft warmer.")
                         }
                         Button("Fix spelling and grammar") {
-                            m.ask(item, instruction: "Correct spelling and grammar only.", purpose: .draft)
+                            m.draftReply(item, instruction: "Correct spelling and grammar only.")
                         }
                     }
                 } label: {
@@ -269,7 +251,7 @@ struct ThreadView: View {
                 .help("Send the thread and draft to \(agent.rawValue) for writing help")
                 Spacer()
                 Button("Discard") {
-                    focus = nil
+                    replyFocused = false
                     if outgoing == nil { m.discardReply(item) } else { text.wrappedValue = "" }
                 }.buttonStyle(.plain).foregroundStyle(Color.dim).disabled(
                     text.wrappedValue.isEmpty)
@@ -286,7 +268,7 @@ struct ThreadView: View {
             .background {
                 ComposerTextDrops()
                 InboxKeyMonitor { event in
-                    guard canAttach, focus == .reply, m.quickLookup == nil else { return false }
+                    guard canAttach, replyFocused, m.quickLookup == nil else { return false }
                     return event.pasteAttachments(attach)
                 }
             }
@@ -296,33 +278,6 @@ struct ThreadView: View {
                 }
             )
             .composerMargins()
-    }
-    var agentBar: some View {
-        HStack(spacing: 10) {
-            Mark(source: agent, size: 17)
-            TextField("Message \(agent.rawValue)…", text: $question, axis: .vertical)
-                .textFieldStyle(.plain).lineLimit(1...6).font(.system(size: 14)).focused($focus, equals: .question)
-                .modifier(SendSource())
-                .onKeyPress(.return) {
-                    submit()
-                    return .handled
-                }
-            Button {
-                submit()
-            } label: {
-                Image(systemName: "arrow.up.circle.fill").font(.system(size: 27)).symbolRenderingMode(.palette)
-                    .foregroundStyle(.white, question.trimmed.isEmpty ? Color.secondary : .blue)
-            }.buttonStyle(.plain).disabled(busy || question.trimmed.isEmpty)
-                .help("Send thread and question to \(agent.rawValue)")
-                .accessibilityLabel("Send to \(agent.rawValue)")
-        }.padding(.leading, 16).padding(.trailing, 10).padding(.vertical, 10)
-            .glassEffect(.regular, in: .rect(cornerRadius: 24))
-            .frame(maxWidth: 750).composerMargins()
-    }
-    private func submit() {
-        guard !busy, !question.trimmed.isEmpty else { return }
-        m.ask(item, instruction: question, purpose: .chat)
-        question = ""
     }
     private func copy(_ text: String) {
         NSPasteboard.general.clearContents()

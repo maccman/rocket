@@ -78,7 +78,7 @@ struct SampleSettings: View {
                 .onChange(of: m.db.preferences.showSample) { _, shown in
                     if !shown { m.clearSampleNavigation() }
                 }
-            Text("Sample replies stay on this Mac. Asking an agent shares the conversation with its command-line tool.")
+            Text("Sample replies stay on this Mac. Writing tools may share text with your model provider.")
                 .foregroundStyle(.secondary)
             HStack {
                 Button("Reset Samples…") { reset = true }
@@ -101,39 +101,5 @@ struct SampleSettings: View {
             } message: {
                 Text("Changes to sample threads will be lost. Connected accounts are unaffected.")
             }
-    }
-}
-
-struct NewChat: View {
-    var m: Model
-    @Environment(\.dismiss) var dismiss
-    @State private var text = ""
-    @State var agent: Source
-    var body: some View {
-        VStack(alignment: .leading, spacing: 17) {
-            HStack {
-                Text("New agent conversation").font(.title2.weight(.medium))
-                Spacer()
-                Picker("", selection: $agent) { ForEach(Source.agents) { Text($0.rawValue).tag($0) } }.frame(width: 140)
-            }
-            TextField("What can \(agent.rawValue) help with?", text: $text, axis: .vertical)
-                .lineLimit(5...12).textFieldStyle(.plain).padding(12).background(
-                    Color.shell, in: .rect(cornerRadius: 10)
-                )
-                .background { InboxKeyMonitor { $0.leaveEditor() } }
-            Text(
-                "Your prompt goes to your local \(agent.rawValue) CLI and its configured model. Agents return text for review."
-            ).foregroundStyle(Color.dim).font(.callout)
-            HStack {
-                Spacer()
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Send  ⌘↵") {
-                    dismiss()
-                    m.chat(agent, text: text.trimmed)
-                }
-                .keyboardShortcut(.return, modifiers: .command).buttonStyle(.borderedProminent).disabled(
-                    text.trimmed.isEmpty)
-            }
-        }.padding(24).frame(width: 500)
     }
 }
