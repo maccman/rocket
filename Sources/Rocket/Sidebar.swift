@@ -107,7 +107,7 @@ struct SidebarToolbar: View {
                 Button {
                     m.compose()
                 } label: {
-                    icon("square.and.pencil").background { rollover(.compose) }
+                    icon("square.and.pencil", x: -1, y: -1).background { rollover(.compose) }
                 }
                 .accessibilityLabel("New Message")
                 .help("New message  " + Shortcut.newMessage.label)
@@ -121,8 +121,11 @@ struct SidebarToolbar: View {
         .padding(.trailing, compact ? 0 : 9)
     }
 
-    private func icon(_ symbol: String) -> some View {
-        Image(systemName: symbol).frame(width: 36, height: 38).contentShape(.rect)
+    private func icon(_ symbol: String, x: CGFloat = 0, y: CGFloat = 0) -> some View {
+        Image(systemName: symbol)
+            .offset(x: x, y: y)
+            .frame(width: 36, height: 38)
+            .contentShape(.rect)
     }
 
     private func rollover(_ id: Control) -> some View {
