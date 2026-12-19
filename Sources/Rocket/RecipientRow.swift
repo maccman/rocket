@@ -30,7 +30,7 @@ struct RecipientRow: View {
                 .frame(width: 22, height: 30)
             ScrollViewReader { proxy in
                 ScrollView {
-                    RecipientLayout {
+                    AddressLayout(includesEditor: true) {
                         ForEach(entry.addresses, id: \.self) { email in
                             chip(email)
                         }
@@ -87,11 +87,14 @@ struct RecipientRow: View {
     }
 }
 
-/// Wrap chips without remounting the focused text field. The last view is
-/// always the editor and takes the remaining width of its line.
-private struct RecipientLayout: Layout {
+/// Wrap addresses without remounting the focused text field. In To and Cc
+/// the last view is an editor that takes the remaining width of its line.
+struct AddressLayout: Layout {
+    let includesEditor: Bool
+    var spacing: CGFloat = 6
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        layout(width: proposal.replacingUnspecifiedDimensions().width, subviews: subviews)
+        layout(width: proposal.width ?? .infinity, subviews: subviews)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
@@ -102,18 +105,18 @@ private struct RecipientLayout: Layout {
         var x: CGFloat = 0
         var y: CGFloat = 0
         for (index, view) in subviews.enumerated() {
-            let editor = index == subviews.count - 1
+            let editor = includesEditor && index == subviews.count - 1
             let minimum = min(width, editor ? 130 : view.sizeThatFits(.unspecified).width)
             if x + minimum > width {
                 x = 0
-                y += 36
+                y += 30 + spacing
             }
-            let size = ProposedViewSize(width: editor ? width - x : minimum, height: 30)
+            let size = ProposedViewSize(width: editor && width.isFinite ? width - x : minimum, height: 30)
             if let origin {
                 view.place(at: CGPoint(x: origin.x + x, y: origin.y + y), proposal: size)
             }
-            x += minimum + 6
+            x += minimum + spacing
         }
-        return CGSize(width: width, height: y + 30)
+        return CGSize(width: width.isFinite ? width : max(0, x - spacing), height: y + 30)
     }
 }

@@ -8,7 +8,7 @@ import SwiftUI
 
     private static let shortcuts = Dictionary(uniqueKeysWithValues: Shortcut.allCases.map { ($0.binding, $0) })
 
-    fileprivate var rocketShortcut: Shortcut? {
+    var rocketShortcut: Shortcut? {
         let flags = shortcutModifiers
         var modifiers: EventModifiers = []
         if flags.contains(.command) { modifiers.insert(.command) }
@@ -19,6 +19,7 @@ import SwiftUI
         let key: KeyEquivalent
         switch keyCode {
         case 36, 76: key = .return
+        case 48: key = .tab
         case 53: key = .escape
         case 125: key = .downArrow
         case 126: key = .upArrow

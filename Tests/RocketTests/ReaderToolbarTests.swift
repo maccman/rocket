@@ -93,3 +93,40 @@ import Testing
         #expect(model.toolbarNotice == nil && model.noticeDeadline == nil)
     }
 }
+
+@Test @MainActor func senderTabsWrapWhenTheToolbarCannotFitAllAddresses() async {
+    _ = NSApplication.shared
+    await withInbox { model in
+        let addresses = ["home@example.org", "work@example.org", "hello@example.org"]
+        model.db.mailboxes = addresses.map { Mailbox(email: $0, cursor: "1") }
+        model.compose()
+        let tabs = SenderTabs(addresses: addresses, selection: addresses[0]) { _ in }
+        let toolbar = ReaderToolbar(model: model, compact: false)
+        let singleRow = NSHostingController(rootView: tabs.toolbarItem).sizeThatFits(
+            in: CGSize(width: 240, height: 120))
+        #expect(toolbar.fits(singleRow.width, detailWidth: 820, titleWidth: 110))
+        #expect(!toolbar.fits(singleRow.width, detailWidth: 480, titleWidth: 110))
+        let wrapped = NSHostingController(rootView: tabs.wrapped).sizeThatFits(in: CGSize(width: 240, height: 120))
+        #expect(wrapped.width <= 240 && wrapped.height > singleRow.height * 2)
+    }
+}
+
+@Test @MainActor func closingOnlyAffectsTheActiveNewMessage() async throws {
+    try await withInbox { model in
+        model.compose(address: "sam@example.org")
+        let original = try #require(model.newMessage)
+        model.db.keep(original)
+        model.composing?.text = "One more edit"
+        let edited = try #require(model.newMessage)
+        #expect(model.draftRow == edited)
+        model.closeNewMessage(original.id)
+        #expect(model.newMessage == nil && model.draftRow == edited)
+
+        model.compose()
+        let empty = try #require(model.newMessage)
+        model.closeNewMessage(original.id)
+        #expect(model.newMessage == empty)
+        model.closeNewMessage(empty.id)
+        #expect(model.newMessage == nil && model.db.drafts == [edited])
+    }
+}

@@ -72,7 +72,9 @@ Rocket holds the message on this Mac for five seconds. Click **Undo** to resume 
 
 ## Write a new message
 
-Press **⌘N** or click the rightmost sidebar button to start a fresh message. Earlier drafts stay in **Drafts** (⌘5). Choose a recent contact, type an email address or search by @handle. With multiple Gmail accounts, check the sending address at the top.
+Press **⌘N** or click the rightmost sidebar button to start a fresh message. Earlier drafts stay in **Drafts** (⌘5). Choose a recent contact, type an email address or search by @handle.
+
+If you have multiple Gmail accounts, click a sending address at the top or press **⌃Tab** and **⌃⇧Tab** to cycle through them. Click **×** on the active draft in the sidebar to close it. Rocket saves nonempty messages in **Drafts**.
 
 In **To** or **Cc**, press **Return** after an address or choose a suggestion, then keep typing to add more people. You can also type or paste addresses separated by commas, semicolons, spaces or line breaks. Click an address to edit it or **×** to remove it. When the field after the last address is empty, press **Delete** to edit that address or **Return** to start writing.
 
@@ -186,6 +188,7 @@ Press **?** or **⌘/** for the shortcut guide. Use **J** or **K** to select a c
 | P | Pin or unpin in Priority |
 | ⇧P | Mark a Gmail conversation as Priority or remove it from Priority |
 | C or ⌘N | New message |
+| ⌃Tab / ⌃⇧Tab | Next / previous sending address in New Message |
 | R / A / T | Reply / review Reply All or Sender Only for the latest incoming email / focus team chat |
 | F | Forward the latest external email and its visible attachments in a new, unaddressed draft. |
 | V | Open the full Gmail reply editor or continue a saved reply |

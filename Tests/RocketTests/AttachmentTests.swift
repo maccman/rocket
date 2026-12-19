@@ -102,6 +102,9 @@ private actor Downloads {
     try await withInbox { m in
         m.attachToMessage(AttachmentSource.paste(from: board))
         #expect(m.composeImport.busy)
+        let active = try #require(m.newMessage)
+        m.closeNewMessage(active.id)
+        #expect(m.newMessage == active)
         m.composing?.to = "anna@example.org"
         m.composing?.text = "Edited while copying"
         await m.composeImport.job?.value
