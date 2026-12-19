@@ -108,7 +108,7 @@ struct ReaderToolbar: ViewModifier {
         } else if model.item != nil {
             actions = 160  // Up to four reader buttons
         } else {
-            actions = model.route.page == .people ? 280 : 0
+            actions = 0
         }
         // Leave space on both sides of the badge, including its 16 pt trailing padding.
         let spacing: CGFloat = 40

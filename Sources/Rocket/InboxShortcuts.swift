@@ -124,7 +124,7 @@ extension Model {
         case .compose: compose()
         case .startSearch: startSearch()
         default:
-            guard route.page != .people else { return false }
+            guard route.page != .people || route.thread != nil else { return false }
             return navigateInbox(shortcut)
         }
         return true

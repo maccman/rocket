@@ -6,6 +6,7 @@ struct ContactAvatar: View {
     var email: String?
     var brandDomain: String?
     var agent = false
+    var group = false
     @Environment(Portraits.self) private var portraits
     @State private var image: NSImage?
     @State private var loadedKey: String?
@@ -29,6 +30,7 @@ struct ContactAvatar: View {
     ]
 
     private var color: Color {
+        if group { return Color.paired(0xC3EBE3, 0x225055) }
         let hash = (email ?? name).utf8.reduce(0) { ($0 * 31 + Int($1)) % 997 }
         return agent ? Color(red: 0.46, green: 0.39, blue: 0.79) : Self.colors[hash % Self.colors.count]
     }
@@ -40,6 +42,9 @@ struct ContactAvatar: View {
                 Image(nsImage: image).resizable().scaledToFill().frame(width: size, height: size).clipShape(Circle())
             } else if agent {
                 Image(systemName: "sparkles").font(.system(size: size * 0.49, weight: .medium))
+            } else if group {
+                Image(systemName: "person.2").font(.system(size: size * 0.47, weight: .medium))
+                    .foregroundStyle(Color.paired(0x177969, 0x82EDCE))
             } else if initials.isEmpty {
                 Image(systemName: "person.fill")
             } else {

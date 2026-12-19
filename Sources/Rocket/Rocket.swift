@@ -49,7 +49,12 @@ struct RocketApp: App {
                     openWindow(id: "main")
                 }.keyboardShortcut(Shortcut.newMessage.binding)
                 Button("Quick Lookup…") { model.toggleLookup() }.keyboardShortcut(Shortcut.quickLookup.binding)
-                Button("Search Conversations") { model.startSearch() }.keyboardShortcut(Shortcut.search.binding)
+                if model.route.page == .people && model.item == nil && model.newMessage == nil {
+                    Button("Find People") { model.contactBook.focusSearch += 1 }.keyboardShortcut(
+                        Shortcut.search.binding)
+                } else {
+                    Button("Search Conversations") { model.startSearch() }.keyboardShortcut(Shortcut.search.binding)
+                }
                 Button("Sync Now") { model.refresh(manual: true) }.keyboardShortcut(Shortcut.sync.binding)
             }
             CommandGroup(replacing: .sidebar) {
@@ -148,7 +153,7 @@ struct RootView: View {
                 ThreadView(m: model, item: item).id(item.id)
             }
         } else if model.route.page == .people {
-            PeopleView(m: model)
+            ContactProfile(m: model)
         } else {
             Listing(m: model)
         }
@@ -170,7 +175,8 @@ struct RootView: View {
             HStack(spacing: 0) {
                 if compact {
                     Sidebar(m: model, compact: true)
-                        .frame(width: 86)
+                        // People still needs room for names and directory controls in avatar mode.
+                        .frame(width: model.route.page == .people ? 264 : 86)
                         .background(SidebarMaterial().ignoresSafeArea())
                         .overlay(alignment: .trailing) { Divider().ignoresSafeArea() }
                 }
