@@ -6,6 +6,7 @@ struct ReaderToolbar: ViewModifier {
     let compact: Bool
     @State private var detailWidth: CGFloat = 0
     @State private var titleWidth: CGFloat = 0
+    @State private var senderWidth: CGFloat = 0
     @State private var measurement: Measurement?
 
     private struct Measurement: Equatable {
@@ -13,10 +14,26 @@ struct ReaderToolbar: ViewModifier {
         let width: CGFloat
     }
 
+    private var senderTabs: SenderTabs? {
+        guard let draft = model.newMessage, !model.db.mailboxes.isEmpty else { return nil }
+        return SenderTabs(addresses: model.db.mailboxes.map(\.email), selection: draft.from) {
+            [id = draft.id] address in
+            guard model.newMessage?.id == id else { return }
+            model.composing?.from = address
+        }
+    }
+
     func body(content: Content) -> some View {
         let notice = model.toolbarNotice
         let width = measurement?.id == notice?.id ? measurement?.width : nil
-        let inline = width.map { fits($0, detailWidth: detailWidth, titleWidth: titleWidth) } ?? false
+        let senders = senderTabs
+        let inToolbar =
+            senders != nil && senderWidth > 0
+            && fits(senderWidth, detailWidth: detailWidth, titleWidth: titleWidth)
+        let inline =
+            width.map {
+                fits($0 + (inToolbar ? senderWidth + 16 : 0), detailWidth: detailWidth, titleWidth: titleWidth)
+            } ?? false
         content
             .onGeometryChange(for: CGFloat.self) {
                 $0.size.width
@@ -24,6 +41,15 @@ struct ReaderToolbar: ViewModifier {
                 detailWidth = $0
             }
             .background {
+                // Keep all From addresses visible instead of letting AppKit put them in overflow.
+                if let senders {
+                    senders.toolbarItem.hidden()
+                        .onGeometryChange(for: CGFloat.self) {
+                            $0.size.width
+                        } action: {
+                            senderWidth = $0
+                        }
+                }
                 // Measure the full label and all actions before adding a toolbar item.
                 // Letting AppKit handle overflow would hide Archive and Snooze.
                 if let notice {
@@ -36,10 +62,15 @@ struct ReaderToolbar: ViewModifier {
                 }
             }
             .safeAreaInset(edge: .top, spacing: 0) {
-                if let notice, width != nil, !inline {
-                    badge(notice)
-                        .padding(.horizontal, 16).padding(.vertical, 6)
-                        .frame(maxWidth: .infinity).background(Color.paper)
+                VStack(spacing: 0) {
+                    if let senders, senderWidth > 0, !inToolbar {
+                        senders.wrapped.padding(.horizontal, 24).padding(.vertical, 6)
+                    }
+                    if let notice, width != nil, !inline {
+                        badge(notice)
+                            .padding(.horizontal, 16).padding(.vertical, 6)
+                            .frame(maxWidth: .infinity).background(Color.paper)
+                    }
                 }
             }
             // The reader already provides the window title. Replace the system's
@@ -55,6 +86,11 @@ struct ReaderToolbar: ViewModifier {
                         }
                 }.sharedBackgroundVisibility(.hidden)
                 ToolbarSpacer(.flexible, placement: .automatic)
+                if let senders, inToolbar {
+                    ToolbarItem(placement: .primaryAction) {
+                        senders.toolbarItem
+                    }.sharedBackgroundVisibility(.hidden)
+                }
                 if let notice, inline {
                     ToolbarItem(placement: .automatic) {
                         badge(notice).fixedSize().padding(.trailing, 16)
@@ -68,7 +104,7 @@ struct ReaderToolbar: ViewModifier {
         let leading: CGFloat = compact ? 146 : 8
         let actions: CGFloat
         if model.newMessage != nil || model.firstMessage != nil {
-            actions = 380  // Account picker and Save & Close
+            actions = 0  // Sender tabs are measured at their intrinsic width.
         } else if model.item != nil {
             actions = 160  // Up to four reader buttons
         } else {

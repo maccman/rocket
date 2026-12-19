@@ -325,7 +325,8 @@ struct Sidebar: View {
                         }.padding(12).background(Color.highlight, in: .rect(cornerRadius: 10))
                     }
                     if let draft = m.draftRow {
-                        DraftRow(m: m, draft: draft, compact: compact).id(draft.id.uuidString)
+                        DraftRow(m: m, draft: draft, avatarsOnly: compact, layout: layout, showPreviews: showPreviews)
+                            .id(draft.id.uuidString)
                     }
                     ForEach(list.enumerated(), id: \.element.id) { offset, item in
                         if offset == localStart && !compact {
@@ -414,13 +415,22 @@ struct Sidebar: View {
     }
 }
 
+struct SelectedTab: View {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        Capsule().fill(.white.opacity(scheme == .light ? 1 : 0.2))
+            .shadow(color: .black.opacity(0.15), radius: 1.6, y: 0.8)
+            .overlay { if contrast == .increased { Capsule().strokeBorder(.primary) } }
+    }
+}
+
 private struct InboxScopePicker: View {
     @Binding var selection: InboxScope
     @Namespace private var positions
     @GestureState private var dragging: InboxScope?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.layoutDirection) private var direction
     @FocusState private var focused: InboxScope?
     @State private var hovered: InboxScope?
@@ -432,9 +442,7 @@ private struct InboxScopePicker: View {
             }
         }
         .background {
-            Capsule().fill(.white.opacity(scheme == .light ? 1 : 0.2))
-                .shadow(color: .black.opacity(0.15), radius: 1.6, y: 0.8)
-                .overlay { if contrast == .increased { Capsule().strokeBorder(.primary) } }
+            SelectedTab()
                 .matchedGeometryEffect(id: dragging ?? selection, in: positions, isSource: false)
         }
         .animation(reduceMotion ? nil : .smooth(duration: 0.28), value: dragging ?? selection)
@@ -491,37 +499,80 @@ private struct InboxScopePicker: View {
 private struct DraftRow: View {
     let m: Model
     let draft: MailDraft
-    let compact: Bool
+    let avatarsOnly: Bool
+    let layout: ConversationLayout
+    let showPreviews: Bool
+    @State private var hovering = false
+
+    private var active: Bool { m.newMessage?.id == draft.id }
+    private var expanded: Bool { !avatarsOnly && layout != .compact && m.route.page != .search }
+
     var body: some View {
-        let active = m.newMessage?.id == draft.id
-        let title = draft.to.trimmed.isEmpty ? "New Message" : draft.to
+        let recipient = draft.to.trimmed.isEmpty ? "New Message" : draft.to
+        let subject = draft.subject.isEmpty ? draft.suggestedSubject ?? "" : draft.subject
+        let subjectFirst = layout == .subject && !subject.isEmpty
+        let title = subjectFirst ? subject : recipient
+        let subtitle = subjectFirst ? recipient : subject
+        let preview =
+            showPreviews ? draft.text.singleLine.fallback(draft.files.map(\.name).joined(separator: ", ")) : ""
         Button {
-            m.composing = draft
+            if !active { m.composing = draft }
         } label: {
-            HStack(spacing: 10) {
-                Image(systemName: "square.and.pencil").font(.system(size: 20, weight: .medium))
-                    .foregroundStyle(.white).frame(width: 44, height: 44)
-                    .background(Color.accentColor.gradient, in: .circle)
-                    .padding(compact ? 5 : 0)
-                    .overlay { if active && compact { Circle().strokeBorder(Color.accentColor, lineWidth: 2) } }
-                if !compact {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(verbatim: title).font(.system(size: 14, weight: .semibold))
-                        if !draft.files.isEmpty {
-                            Label(draft.files.map(\.name).joined(separator: ", "), systemImage: "paperclip")
-                                .foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                        } else if !draft.text.isEmpty {
-                            Text(verbatim: "Draft · " + draft.text).foregroundStyle(.secondary)
+            if avatarsOnly {
+                avatar(44).sidebarAvatar(selected: active)
+            } else {
+                ConversationRowLabel(layout: layout, expanded: expanded, hasPreview: expanded && !preview.isEmpty) {
+                    avatar(layout.avatarSize)
+                } content: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 5) {
+                            Text(verbatim: title).font(layout.titleFont)
+                            if !draft.files.isEmpty { Image(systemName: "paperclip").font(.caption) }
+                            Spacer(minLength: 0)
                         }
-                    }.lineLimit(1)
-                    Spacer(minLength: 0)
+                        if expanded && !subtitle.isEmpty {
+                            Text(verbatim: subtitle).font(layout.subtitleFont.weight(.medium)).help(subtitle)
+                        }
+                        if !preview.isEmpty || (!expanded && !subtitle.isEmpty) {
+                            Text(verbatim: preview.isEmpty ? subtitle : "Draft · " + preview)
+                                .font(layout.subtitleFont)
+                                .foregroundStyle(expanded ? Color.primary.opacity(0.68) : Color.secondary)
+                        }
+                    }.lineLimit(1).padding(.trailing, active ? 30 : 0)
                 }
-            }.padding(.horizontal, compact ? 0 : 15).frame(minHeight: compact ? 57 : 76).contentShape(.rect)
-        }.buttonStyle(Hover(active: !compact && active))
-            .help("Draft · " + title).accessibilityLabel("Draft · " + title)
-            .contextMenu {
-                Button("New Message") { m.compose() }
-                Button("Manage Drafts…") { m.showMailboxPage(.drafts) }
             }
+        }
+        .buttonStyle(ConversationButtonStyle(selected: active && !avatarsOnly, hovering: hovering, expanded: expanded))
+        .accessibilityAddTraits(active ? .isSelected : [])
+        .help("Draft · " + recipient).accessibilityLabel("Draft · " + recipient)
+        .contextMenu {
+            Button("New Message") { m.compose() }
+            Button("Manage Drafts…") { m.showMailboxPage(.drafts) }
+        }
+        .overlay(alignment: avatarsOnly ? .topTrailing : .trailing) {
+            if active {
+                let action = draft.isEmpty ? "Cancel" : "Save & Close"
+                Button {
+                    m.closeNewMessage(draft.id)
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 17))
+                        .symbolRenderingMode(.hierarchical)
+                        .background(.background, in: .circle)
+                        .frame(width: 26, height: 26).contentShape(.rect)
+                }
+                .buttonStyle(.plain).disabled(m.composeImport.busy)
+                .accessibilityLabel(action).help(action + "  Esc")
+                .padding(.trailing, avatarsOnly ? 0 : 8)
+                .offset(x: avatarsOnly ? 4 : 0, y: avatarsOnly ? -3 : 0)
+            }
+        }
+        .onHover { hovering = $0 }
+    }
+
+    private func avatar(_ size: CGFloat) -> some View {
+        Image(systemName: "square.and.pencil").font(.system(size: size * 0.45, weight: .medium))
+            .foregroundStyle(.white).frame(width: size, height: size)
+            .background(Color.accentColor.gradient, in: .circle)
     }
 }

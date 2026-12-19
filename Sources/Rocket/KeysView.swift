@@ -48,6 +48,7 @@ enum ShortcutSection: String, CaseIterable {
         case .write:
             [
                 Row("New message", .compose, or: .newMessage),
+                Row("Switch sender", .nextSender, .previousSender),
                 Row("Reply", .reply),
                 Row("Reply All or Sender Only…", .replyAll),
                 Row("Forward latest email", .forwardEmail),
