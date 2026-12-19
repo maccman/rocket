@@ -32,7 +32,7 @@ enum LookupLocation: Hashable {
 enum DestinationCommand: Hashable {
     case newMessage
     case go(LookupLocation)
-    case settings, sidebar, drafts, people, later, newsletters, updates, promotions, connections, newAgent
+    case settings, sidebar, drafts, people, later, newsletters, updates, promotions, connections
     func label(compact: Bool) -> String {
         switch self {
         case .drafts: Page.drafts.rawValue
@@ -42,7 +42,6 @@ enum DestinationCommand: Hashable {
         case .updates: "Updates"
         case .promotions: "Promotions"
         case .connections: "Connections"
-        case .newAgent: "New Agent Conversation"
         case .newMessage: "New Message"
         case .go(let place): "Go to " + place.title
         case .settings: "Inbox Settings"
@@ -58,7 +57,6 @@ enum DestinationCommand: Hashable {
         case .updates: "bell"
         case .promotions: "tag"
         case .connections: "link"
-        case .newAgent: "sparkles"
         case .newMessage: "square.and.pencil"
         case .go(let place): place.symbol
         case .settings: "gearshape"
@@ -67,7 +65,6 @@ enum DestinationCommand: Hashable {
     }
     var keys: [String] {
         switch self {
-        case .newAgent: Shortcut.newAgent.keycaps
         case .connections: Shortcut.connections.keycaps
         case .drafts: Shortcut.drafts.keycaps
         case .newsletters: Shortcut.newsletters.keycaps
@@ -256,7 +253,7 @@ struct LookupRow: Identifiable {
         }
         if scope == .commands || scope == .all {
             let commands: [DestinationCommand] = [
-                .newMessage, .go(.inbox(.priority)), .go(.inbox(.all)), .go(.archive), .newAgent,
+                .newMessage, .go(.inbox(.priority)), .go(.inbox(.all)), .go(.archive),
                 .drafts, .people, .later, .newsletters, .updates, .promotions, .settings, .connections,
                 .sidebar,
             ]
@@ -290,7 +287,7 @@ extension Model {
                 choices.append(.reply)
             }
             if !conversation.members.isEmpty && !conversation.internalOnly { choices.append(.team) }
-        } else if !item.isNotification {
+        } else if item.source == .gmail {
             choices.append(.reply)
         }
         if let action = priorityAction(item) { choices.append(action) }
@@ -306,7 +303,6 @@ extension Model {
             quickLookup = nil
             switch cmd {
             case .newMessage: compose()
-            case .newAgent: newAgent = db.preferences.agent
             case .go(.inbox(let scope)): chooseScope(scope)
             case .go(.archive): showMailboxPage(.archive)
             case .settings: showSettings(.general)

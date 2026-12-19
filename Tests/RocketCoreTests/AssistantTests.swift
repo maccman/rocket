@@ -10,24 +10,21 @@ private func notice(_ run: String, time: TimeInterval) throws -> Item {
     ).item()
 }
 
-@Test func reportsAndDirectConversationsUseInboxBuckets() throws {
+@Test func recurringReportsUseInboxBuckets() throws {
     var db = Inbox()
     let report = try notice("one", time: 1)
-    var direct = Item(id: "direct", source: .codex, sender: "Codex", title: "Question", posts: [], destination: .agent)
-    direct.recordAgentTurn(Post("You", "Question", mine: true), purpose: .chat, reading: true)
-    db.items = [Samples.support(), direct]
+    db.items = [Samples.support()]
     #expect(db.receive([report]) == 1)
-    #expect(db.items.filter(\.inInbox).count == 3)
+    #expect(db.items.filter(\.inInbox).count == 2)
     #expect(db.items.filter(\.isNotification).map(\.id) == [report.id])
-    #expect(direct.bucket == .active && !direct.unread)
     for bucket in [Bucket.closed, .later, .hidden] {
-        db.items[2].bucket = bucket
-        #expect(!db.items[2].inInbox)
+        db.items[1].bucket = bucket
+        #expect(!db.items[1].inInbox)
     }
-    db.items[2].bucket = .closed
+    db.items[1].bucket = .closed
     #expect(db.receive([try notice("two", time: 2)]) == 1)
-    #expect(db.items.filter(\.inInbox).count == 3)
-    #expect(db.items[2].posts.count == 2 && db.items[2].unread)
+    #expect(db.items.filter(\.inInbox).count == 2)
+    #expect(db.items[1].posts.count == 2 && db.items[1].unread)
 }
 
 @Test func legacyNotesStayPrivateAcrossRecurringRuns() throws {
@@ -49,17 +46,7 @@ private func notice(_ run: String, time: TimeInterval) throws -> Item {
     #expect(loaded.unreadNotifications == 1)
 }
 
-@Test func directRepliesPreserveExistingPrivateNotes() {
-    var item = Item(id: "direct", source: .codex, sender: "Codex", title: "Question", posts: [], destination: .agent)
-    item.notes = [Post("Claude", "Private answer")]
-    item.recordAgentTurn(Post("Codex", "Visible reply"), purpose: .chat, reading: false)
-    #expect(item.unread && item.bucket == .needs)
-    #expect(item.posts.map(\.text) == ["Visible reply"])
-    #expect(item.notes.map(\.text) == ["Private answer"])
-    #expect(!item.markdown.contains("Private answer"))
-}
-
-@Test func privateHistoryExcludedFromDraftsAndOtherAgentRequests() {
+@Test func privateHistoryExcludedFromDrafts() {
     var item = Samples.support()
     let target = Audience.customer(postID: item.posts[0].id)
     item.write("Unsent team post", for: .team)
@@ -69,10 +56,8 @@ private func notice(_ run: String, time: TimeInterval) throws -> Item {
     item.notes = [Post("Claude", "Private context")]
     #expect(item.posts == messages && item.text(for: target) == "Unsent customer email")
     #expect(item.text(for: .team) == "Unsent team post" && item.draft == "Full editor text")
-    for purpose in [Agent.Purpose.chat, .draft] {
-        let prompt = Agent.prompt(item: item, instruction: "Help", purpose: purpose, voice: "", examples: [])
-        #expect(!prompt.contains("Private context"))
-        #expect(prompt.contains("Full editor text") == (purpose == .draft))
-        #expect(!prompt.contains("Unsent team post") && !prompt.contains("Unsent customer email"))
-    }
+    let prompt = Agent.draftPrompt(item: item, instruction: "Rewrite", voice: "")
+    #expect(!prompt.contains("Private context"))
+    #expect(prompt.contains("Full editor text"))
+    #expect(!prompt.contains("Unsent team post") && !prompt.contains("Unsent customer email"))
 }

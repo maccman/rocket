@@ -75,7 +75,7 @@ extension Model {
             searchGmail(query, from: quickLookup)
             return true
         }
-        guard quickLookup == nil, composing == nil, recipientReview == nil, customSnooze == nil, newAgent == nil,
+        guard quickLookup == nil, composing == nil, recipientReview == nil, customSnooze == nil,
             !showKeys, error == nil
         else { return false }
 
@@ -174,7 +174,7 @@ extension Model {
             correctPriority(item, to: action == .priority)
         case .pin where item.inInbox: togglePin(item)
         case .reply, .team:
-            guard !item.isNotification else { return false }
+            guard item.source == .gmail else { return false }
             focusComposer(for: item, team: shortcut == .team)
         case .replyAll where item.usesTimeline:
             focusComposer(for: item, team: false, reviewRecipients: true)

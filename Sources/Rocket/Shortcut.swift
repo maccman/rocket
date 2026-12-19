@@ -3,7 +3,7 @@ import SwiftUI
 /// One entry per key equivalent. Only menu commands are installed globally.
 /// The inbox monitor and focused controls decide when to handle the others.
 enum Shortcut: CaseIterable {
-    case newMessage, newAgent, quickLookup, search, sync, toggleSidebar, back, forward, showKeys
+    case newMessage, quickLookup, search, sync, toggleSidebar, back, forward, showKeys
     case priority, all, archive, connections, drafts, newsletters, updates, promotions
 
     case archiveOrReopen, undo, undoKey, toggleRead, markRead, markUnread, changePriority, pin
@@ -17,7 +17,6 @@ enum Shortcut: CaseIterable {
     var binding: KeyboardShortcut {
         switch self {
         case .newMessage: .init("n")
-        case .newAgent: .init("n", modifiers: [.command, .shift])
         case .quickLookup: .init("k")
         case .search: .init("f")
         case .sync: .init("r")
