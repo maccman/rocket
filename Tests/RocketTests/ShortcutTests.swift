@@ -1,7 +1,9 @@
 import AppKit
+import SwiftUI
 import Testing
 
 @testable import Rocket
+@testable import RocketCore
 
 @Test func shortcutBindingsAreDistinctAndCoveredByHelp() {
     let shortcuts = Shortcut.allCases
@@ -24,7 +26,7 @@ import Testing
         ])
     #expect(
         ShortcutSection.write.rows.map(\.label) == [
-            "C  or  ⌘N", "R", "A", "F", "V", "T", "⇧⌘A", "⇧⌘C", "↵", "Esc", "⌘↵", "⇧⌘↵",
+            "C  or  ⌘N", "⌃Tab / ⌃⇧Tab", "R", "A", "F", "V", "T", "⇧⌘A", "⇧⌘C", "↵", "Esc", "⌘↵", "⇧⌘↵",
         ])
     #expect(ShortcutSection.rocket.rows.map(\.label) == ["⌘R", "⇧⌘N", "⌘,", "?  or  ⌘/"])
     #expect(
@@ -117,5 +119,44 @@ import Testing
         #expect(!keyDown("\r", code: 0, flags: [.command, .shift]).sendsAndArchives)
         #expect(model.handleInboxKey(enter, editor: editor))
         #expect(model.item?.id == first.id && window.firstResponder !== editor)
+    }
+}
+
+@Test @MainActor func senderShortcutsWrapWithoutMovingTheCaretOrReplacingTheDraft() async throws {
+    _ = NSApplication.shared
+    try await withInbox { model in
+        let accounts = ["home@example.org", "work@example.org", "info@example.org"]
+        model.db.mailboxes = accounts.map { Mailbox(email: $0, cursor: "1") }
+        model.filterMailbox(accounts[1])
+        model.compose(address: "sam@example.org")
+        model.composing?.text = "Hi Sam"
+        var draft = try #require(model.newMessage)
+        #expect(draft.from == accounts[1])
+        let window = ComposerWindow(hosting: ComposeView(m: model, draft: draft).environment(model.photos))
+        defer { window.close() }
+        let editor = try await window.focusedEditor()
+        let caret = NSRange(location: 2, length: 0)
+        editor.setSelectedRange(caret)
+
+        let next = keyDown("\t", code: 48, flags: .control, window: window)
+        let previous = keyDown("\u{19}", code: 48, flags: [.control, .shift], window: window)
+        for (event, index) in [(next, 2), (next, 0), (previous, 2)] {
+            NSApp.sendEvent(event)
+            draft.from = accounts[index]
+            #expect(model.newMessage == draft)
+        }
+        NSApp.sendEvent(keyDown("\t", code: 48, flags: .control, repeating: true, window: window))
+        #expect(model.newMessage == draft)
+        #expect(window.firstResponder === editor && editor.selectedRange() == caret)
+        model.toggleLookup()
+        NSApp.sendEvent(next)
+        #expect(model.newMessage == draft)
+        model.quickLookup = nil
+
+        let escape = keyDown("\u{1b}", code: 53, window: window)
+        NSApp.sendEvent(escape)
+        #expect(model.newMessage == draft)
+        NSApp.sendEvent(escape)
+        #expect(model.newMessage == nil && model.db.drafts == [draft])
     }
 }

@@ -96,11 +96,22 @@ struct ComposeView: View {
                     focus = nil
                     return true
                 }
-                guard !event.isARepeat, event.shortcutModifiers == [.command, .shift]
+                guard !event.isARepeat, let shortcut = event.rocketShortcut,
+                    (event.window?.firstResponder as? NSTextView)?.hasMarkedText() != true
                 else { return false }
-                switch event.charactersIgnoringModifiers?.lowercased() {
-                case "a": attach()
-                case "c" where draft.record.update == nil: focusCc()
+                switch shortcut {
+                case .nextSender, .previousSender:
+                    let boxes = m.db.mailboxes
+                    guard m.newMessage?.id == draft.id, boxes.count > 1,
+                        let current = boxes.firstIndex(where: { $0.email == draft.from })
+                    else { return false }
+                    let step = shortcut == .nextSender ? 1 : -1
+                    draft.from = boxes[(current + step + boxes.count) % boxes.count].email
+                case .escape where event.shortcutModifiers.isEmpty && m.newMessage?.id == draft.id:
+                    // Keep Escape available even when the close button has scrolled offscreen.
+                    m.closeNewMessage(draft.id)
+                case .attach: attach()
+                case .focusCc where draft.record.update == nil: focusCc()
                 default: return false
                 }
                 return true
@@ -225,22 +236,6 @@ struct ComposeView: View {
             mentions
         }
         .transition(.identity)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                if m.db.mailboxes.count > 1 {
-                    Picker("From", selection: $draft.from) {
-                        ForEach(m.db.mailboxes) { box in Text(verbatim: box.email).tag(box.email) }
-                    }.labelsHidden().pickerStyle(.menu).controlSize(.small).frame(maxWidth: 240).help(draft.from)
-                } else if let from = m.db.mailboxes.first?.email {
-                    Text(verbatim: from).font(.callout).foregroundStyle(.secondary).lineLimit(1)
-                        .truncationMode(.middle).frame(maxWidth: 180)
-                }
-            }.sharedBackgroundVisibility(.hidden)
-            ToolbarItem(placement: .primaryAction) {
-                Button(draft.isEmpty ? "Cancel" : "Save & Close", action: saveAndClose)
-                    .keyboardShortcut(.cancelAction).disabled(m.composeImport.busy)
-            }
-        }
     }
 
     @ViewBuilder private var mentions: some View {
@@ -502,9 +497,13 @@ struct ComposeView: View {
     }
 
     private func saveAndClose() {
-        m.db.keep(draft)
-        m.save()
-        if draft.thread == nil { m.leaveNewMessage() } else { dismiss() }
+        if draft.thread == nil {
+            m.closeNewMessage(draft.id)
+        } else {
+            m.db.keep(draft)
+            m.save()
+            dismiss()
+        }
     }
 
     private var sending: Bool { m.delivery != nil || m.composeImport.blocksSend }

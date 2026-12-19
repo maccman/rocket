@@ -8,6 +8,10 @@ enum ConversationLayout: String, CaseIterable {
 
     static let preference = "conversationLayout"
     static let previews = "showConversationPreviews"
+
+    var titleFont: Font { .system(size: self == .compact ? 13 : 14, weight: .semibold) }
+    var subtitleFont: Font { .system(size: self == .compact ? 12 : 13) }
+    var avatarSize: CGFloat { self == .compact ? 32 : 44 }
 }
 
 struct ConversationLayoutMenu: View {
@@ -102,7 +106,6 @@ struct ConversationRow: View {
     private var expanded: Bool {
         !avatarsOnly && !compact && !previewOnly && hit == nil && m.route.page != .search
     }
-    private var avatarSize: CGFloat { compact && !avatarsOnly ? 32 : 44 }
     private static let actionWidth: CGFloat = 29
 
     private var date: Date { match?.date ?? last?.date ?? item.date }
@@ -165,7 +168,7 @@ struct ConversationRow: View {
     var sender: String {
         hit?.author ?? match?.author ?? (previewOnly ? item.sender : m.conversationName(for: item))
     }
-    @ViewBuilder private var avatar: some View {
+    @ViewBuilder private func avatar(_ avatarSize: CGFloat) -> some View {
         if previewOnly {
             // No contact photo or brand lookup for undownloaded Gmail results.
             ContactAvatar(name: sender, size: avatarSize)
@@ -182,17 +185,11 @@ struct ConversationRow: View {
 
     var body: some View {
         let preview = self.preview
-        let rowHeight: CGFloat = compact ? 55 : (preview == nil ? 66 : 76)
         Button {
             m.open(item.id, match: hit?.id)
         } label: {
             if avatarsOnly {
-                avatar.padding(5)
-                    .overlay { Circle().strokeBorder(selected ? Color.accentColor : .clear, lineWidth: 2) }
-                    .overlay(alignment: .topTrailing) {
-                        if item.unread { Circle().fill(.blue).frame(width: 10, height: 10) }
-                    }
-                    .frame(width: 64, height: 57).contentShape(.rect)
+                avatar(44).sidebarAvatar(selected: selected, unread: item.unread)
                     .help(
                         [sender, item.title, m.db.mailboxAddress(for: item)].compactMap { $0 }.joined(separator: " · ")
                     )
@@ -203,18 +200,17 @@ struct ConversationRow: View {
                     )
                     .accessibilityValue(item.unread ? "Unread" : "")
             } else {
-                HStack(spacing: 0) {
-                    Circle().fill(item.unread ? Color.blue : Color.clear)
-                        .frame(width: 8, height: 8).accessibilityHidden(!item.unread).accessibilityLabel("Unread")
-                        .frame(width: 15)
-                    avatar.help(details)
+                ConversationRowLabel(
+                    layout: layout, expanded: expanded, hasPreview: preview != nil, unread: item.unread
+                ) {
+                    avatar(layout.avatarSize).help(details)
+                } content: {
                     if let hit {
-                        matchContent(hit).padding(.leading, 10)
+                        matchContent(hit)
                     } else {
-                        content(preview: preview).padding(.leading, 10)
+                        content(preview: preview)
                     }
-                }.padding(.trailing, expanded ? 11 : 10).frame(minHeight: rowHeight)
-                    .contentShape(.rect).accessibilityHint(details)
+                }.accessibilityHint(details)
             }
         }
         .buttonStyle(
@@ -303,7 +299,7 @@ struct ConversationRow: View {
         return VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 Text(layout == .subject ? item.title : sender, highlighting: m.searchPhrase)
-                    .font(.system(size: compact ? 13 : 14, weight: .semibold))
+                    .font(layout.titleFont)
                 if item.posts.contains(where: { $0.mail?.attachments.contains { $0.decoration != true } == true }) {
                     Image(systemName: "paperclip").accessibilityLabel("Has attachments")
                 }
@@ -330,7 +326,7 @@ struct ConversationRow: View {
                 }
             } else {
                 Text(subtitle, highlighting: m.searchPhrase)
-                    .font(.system(size: compact ? 12 : 13)).foregroundStyle(.secondary)
+                    .font(layout.subtitleFont).foregroundStyle(.secondary)
                     .lineLimit(compact || !showPreviews ? 1 : 2)
                     .multilineTextAlignment(.leading)
                     .help(item.title)
@@ -393,7 +389,39 @@ struct ConversationRow: View {
     }
 }
 
-private struct ConversationButtonStyle: ButtonStyle {
+extension View {
+    func sidebarAvatar(selected: Bool, unread: Bool = false) -> some View {
+        padding(5)
+            .overlay { Circle().strokeBorder(selected ? Color.accentColor : .clear, lineWidth: 2) }
+            .overlay(alignment: .topTrailing) {
+                if unread { Circle().fill(.blue).frame(width: 10, height: 10) }
+            }
+            .frame(width: 64, height: 57).contentShape(.rect)
+    }
+}
+
+struct ConversationRowLabel<Avatar: View, Content: View>: View {
+    let layout: ConversationLayout
+    let expanded: Bool
+    let hasPreview: Bool
+    var unread = false
+    @ViewBuilder let avatar: () -> Avatar
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Circle().fill(unread ? Color.blue : Color.clear)
+                .frame(width: 8, height: 8).accessibilityHidden(!unread).accessibilityLabel("Unread")
+                .frame(width: 15)
+            avatar()
+            content().padding(.leading, 10)
+        }.padding(.trailing, expanded ? 11 : 10)
+            .frame(minHeight: layout == .compact ? 55 : (hasPreview ? 76 : 66))
+            .contentShape(.rect)
+    }
+}
+
+struct ConversationButtonStyle: ButtonStyle {
     let selected: Bool
     let hovering: Bool
     let expanded: Bool

@@ -195,8 +195,14 @@ struct ActionNotice: Identifiable {
         return composing
     }
     var draftRow: MailDraft? {
-        if let newMessage { return db.drafts.first { $0.id == newMessage.id } ?? newMessage }
+        if let newMessage { return newMessage }
         return visibleDrafts.first { $0.thread == nil && $0.intent == nil && $0.attempted == nil && $0.id != posting }
+    }
+    func closeNewMessage(_ id: UUID) {
+        guard let draft = newMessage, draft.id == id, !composeImport.busy else { return }
+        db.keep(draft)
+        save()
+        leaveNewMessage()
     }
     func leaveNewMessage() {
         previewSendID = nil
