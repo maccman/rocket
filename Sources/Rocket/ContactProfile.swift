@@ -70,7 +70,11 @@ struct ContactProfile: View {
                         ContactHistory(m: m, email: person.email).padding(.top, 36)
                     }.padding(.horizontal, 34).padding(.bottom, 22)
                 }
-            }.id(person.handle + "@" + person.email).ignoresSafeArea(.container, edges: .top)
+            }
+            .id(person.handle + "@" + person.email)
+            .scrollEdgeEffectHidden(true, for: .top)
+            .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+            .ignoresSafeArea(.container, edges: .top)
         } else if m.db.people.isEmpty {
             ContentUnavailableView {
                 Label("Everyone you work with", systemImage: "person.2")
@@ -127,9 +131,10 @@ struct ContactProfile: View {
                 ContactActions(m: m, person: person)
             } label: {
                 Image(systemName: "ellipsis").font(.system(size: 15, weight: .bold))
-                    .frame(width: 34, height: 34).background(.primary.opacity(0.06), in: .circle)
+                    .frame(width: 34, height: 34)
             }
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+            .frame(width: 34, height: 34).background(.primary.opacity(0.06), in: .circle)
             .id(m.photos.revision)
             .help("Contact options").accessibilityLabel("Actions for " + person.name)
         }.font(.system(size: 13, weight: .medium)).buttonStyle(.plain).frame(height: 64)
@@ -190,9 +195,7 @@ private struct ContactHistory: View {
 
     private func row(_ item: Item) -> some View {
         let last = m.conversations.latest(in: item)
-        let preview = ConversationRow(
-            avatarsOnly: false, m: m, item: item, last: last, layout: .subject, showPreviews: showPreviews
-        ).preview
+        let preview = showPreviews ? ConversationRow.excerpt(item: item, last: last, team: m.db.team) : ""
         return Button {
             m.open(item.id)
         } label: {
@@ -207,7 +210,7 @@ private struct ContactHistory: View {
                     Text(ConversationRow.timestamp(last?.date ?? item.date, now: m.clock))
                         .font(.system(size: 12)).foregroundStyle(.secondary).fixedSize()
                 }
-                if let preview {
+                if !preview.isEmpty {
                     Text(verbatim: preview).font(.system(size: 13.5)).foregroundStyle(.secondary)
                 }
             }.lineLimit(1).padding(.horizontal, 12).padding(.vertical, 17)

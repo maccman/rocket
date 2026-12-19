@@ -49,7 +49,7 @@ struct RocketApp: App {
                     openWindow(id: "main")
                 }.keyboardShortcut(Shortcut.newMessage.binding)
                 Button("Quick Lookup…") { model.toggleLookup() }.keyboardShortcut(Shortcut.quickLookup.binding)
-                if model.route.page == .people && model.item == nil && model.newMessage == nil {
+                if model.showingContacts && model.item == nil {
                     Button("Find People") { model.contactBook.focusSearch += 1 }.keyboardShortcut(
                         Shortcut.search.binding)
                 } else {
@@ -176,7 +176,7 @@ struct RootView: View {
                 if compact {
                     Sidebar(m: model, compact: true)
                         // People still needs room for names and directory controls in avatar mode.
-                        .frame(width: model.route.page == .people ? 264 : 86)
+                        .frame(width: model.showingContacts ? 264 : 86)
                         .background(SidebarMaterial().ignoresSafeArea())
                         .overlay(alignment: .trailing) { Divider().ignoresSafeArea() }
                 }

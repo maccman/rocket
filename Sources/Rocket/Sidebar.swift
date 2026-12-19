@@ -36,7 +36,7 @@ struct ReaderTitle: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            if m.route.page == .people, m.item != nil, m.newMessage == nil {
+            if m.showingContacts, m.item != nil {
                 Tool("chevron.left", "Back to contact") { m.back() }
             }
             title
@@ -218,7 +218,7 @@ struct Sidebar: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if m.route.page == .people {
+            if m.showingContacts {
                 PeopleView(m: m, title: mailboxPicker)
             } else {
                 mailbox

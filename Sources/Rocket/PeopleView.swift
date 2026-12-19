@@ -35,6 +35,16 @@ import SwiftUI
         if person.isOnTeam(db.teammates) { teamExpanded = true } else { othersExpanded = true }
     }
 
+    func step(_ delta: Int, in db: Inbox) {
+        let directory = directory(in: db)
+        let visible =
+            (teamExpanded || !query.isEmpty ? directory.team : [])
+            + (othersExpanded || !query.isEmpty ? directory.others : [])
+        let index = visible.firstIndex { $0.handle == directory.selected?.handle }
+        let next = (index ?? (delta > 0 ? -1 : visible.count)) + delta
+        if visible.indices.contains(next) { handle = visible[next].handle }
+    }
+
     func load(in m: Model) {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json]
@@ -54,7 +64,7 @@ struct PeopleView<Title: View>: View {
     private var book: ContactBook { m.contactBook }
 
     var body: some View {
-        @Bindable var book = book
+        @Bindable var book = m.contactBook
         let directory = book.directory(in: m.db)
         let selection = directory.selected?.handle
         VStack(spacing: 0) {
@@ -84,7 +94,7 @@ struct PeopleView<Title: View>: View {
                         book.query = ""
                         finding = true
                     }.buttonStyle(.plain).labelStyle(.iconOnly)
-                } else if m.item == nil && m.newMessage == nil {
+                } else if m.item == nil {
                     Text(Shortcut.search.label).font(.caption).accessibilityHidden(true)
                 }
             }
@@ -111,17 +121,6 @@ struct PeopleView<Title: View>: View {
                 }
                 .onChange(of: selection, initial: true) {
                     if let selection { proxy.scrollTo(selection) }
-                }
-                .focusable()
-                .onMoveCommand { direction in
-                    guard direction == .up || direction == .down else { return }
-                    let visible =
-                        (book.teamExpanded || !book.query.isEmpty ? directory.team : [])
-                        + (book.othersExpanded || !book.query.isEmpty ? directory.others : [])
-                    guard !visible.isEmpty else { return }
-                    let index = visible.firstIndex { $0.handle == selection }
-                    let next = (index ?? (direction == .down ? -1 : visible.count)) + (direction == .down ? 1 : -1)
-                    if visible.indices.contains(next) { choose(visible[next]) }
                 }
             }
         }
@@ -163,7 +162,7 @@ struct PeopleView<Title: View>: View {
     private func choose(_ person: Identity) {
         finding = false
         book.reveal(person, in: m.db)
-        if m.route.thread != nil { m.back() } else { m.leaveNewMessage() }
+        if m.route.thread != nil { m.back() }
     }
 
     @ViewBuilder private func section(

@@ -983,3 +983,40 @@ private func externalPost(_ sender: String, to: [String] = [support], cc: [Strin
     let hits = db.conversation(for: item).matches(match)
     #expect(hits.map(\.id) == [.post(post.id)] && hits.first?.excerpt == doc.name)
 }
+
+@Test func recentContactConversationsIncludeLinkedParticipantsOnce() async {
+    let db = mailbox(linked: true)
+    let index = ConversationIndex(items: db.items, team: db.team)
+    for email in [anna, maya, finance] {
+        let ids = await db.recentConversations(with: email, index: index)
+        #expect(ids == [db.items[0].id])
+    }
+}
+
+@Test func recentContactConversationsRequireExactAddressesAndReturnNewestThree() async {
+    var db = mailbox()
+    let seed = db.items[0]
+    db.items = [1, 3, 0, 2].map { offset in
+        var item = seed
+        item.id = String(offset)
+        item.posts[1].date = Date(timeIntervalSince1970: Double(50000 + offset))
+        item.posts[1].mail = Envelope(
+            from: support, to: [finance], cc: [maya], replyTo: ["other@example.org"],
+            messageID: "<out\(offset)@studio.example>", references: [], attachments: [])
+        item.posts[1].mine = true
+        item.posts[1].text = "Quoted: other@example.org"
+        return item
+    }
+    var spoof = seed
+    spoof.id = "unverified"
+    spoof.posts[0].mail?.authenticated = false
+    spoof.posts[1].mail?.uncertainAudience = true
+    db.items += [Samples.support(), spoof]
+    let index = ConversationIndex(items: db.items, team: db.team)
+    for email in [anna, maya, finance] {
+        let ids = await db.recentConversations(with: email, index: index)
+        #expect(ids == ["3", "2", "1"])
+    }
+    let absent = await db.recentConversations(with: "other@example.org", index: index)
+    #expect(absent.isEmpty)
+}
