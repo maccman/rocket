@@ -109,12 +109,14 @@ struct ConversationRow: View {
     private static let actionWidth: CGFloat = 29
 
     private var date: Date { match?.date ?? last?.date ?? item.date }
-    private var excerpt: String {
+    private var excerpt: String { Self.excerpt(item: item, last: last, team: m.db.team) }
+
+    static func excerpt(item: Item, last: Post?, team: [Identity]) -> String {
         guard item.usesTimeline, let last else { return item.preview }
         let body = last.readableText.singleLine.fallback(
             last.mail?.visibleAttachments.map(\.name).joined(separator: ", ") ?? "")
         guard !body.isEmpty else { return "" }
-        let conversation = Conversation(item: item, linked: [], team: m.db.team)
+        let conversation = Conversation(item: item, linked: [], team: team)
         if conversation.internalPost(last), !conversation.internalOnly {
             return "Team · " + (last.mine ? "You" : last.author) + ": " + body
         }

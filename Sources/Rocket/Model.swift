@@ -63,6 +63,8 @@ struct ActionNotice: Identifiable {
     var quickLookup: Lookup? {
         didSet { if quickLookup != nil { gmailSearch?.cancelOpening() } }
     }
+    let contactBook = ContactBook()
+    var showingContacts: Bool { route.page == .people && newMessage == nil && firstMessage == nil }
     var recentIDs: [String] = []
     var toggleSidebar = 0
     var searchLimit = 100

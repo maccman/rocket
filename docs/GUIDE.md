@@ -92,6 +92,8 @@ Attach up to 18 MB per message. To send a folder, compress it in Finder and atta
 
 ### People and addresses
 
+Choose **Go → People** to open the contact book. Press **⌘F** to find a name, handle, email address or contact type. Select a contact to copy their email address, edit their details or start a message. The profile shows up to three recent conversations from synced mail across accounts. Open one and press **Esc** to return to the profile.
+
 In **To** and **Cc**, Rocket ranks people you’ve emailed from the selected account by how often and how recently you wrote to them. Type a name or address to find people who’ve emailed you, too. **New Message** also searches mail synced from your other Gmail accounts and shows which account each match came from. Choosing a recipient leaves **From** unchanged. Google Contacts supplies additional names, photos and address suggestions. Allow read-only **Other contacts** access for photos of people you’ve emailed but haven’t saved. If you’re already connected, choose **Gmail → Manage → Reconnect** to grant the new permission.
 
 Set a custom photo in **People**. Official releases ask macOS for permission to match Apple Contacts photos once you have a connected account. Rocket respects earlier opt-outs. Local and Preview builds skip Apple Contacts. Rocket automatically checks for [BIMI brand logos](CONNECTIONS.md#conversation-photos) when a Gmail sender has no photo. The [Google setup guide](GOOGLE.md) covers desktop clients for developers.

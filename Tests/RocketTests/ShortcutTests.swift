@@ -160,3 +160,29 @@ import Testing
         #expect(model.newMessage == nil && model.db.drafts == [draft])
     }
 }
+
+@Test @MainActor func peopleKeysRespectCollapsedSectionsSearchAndTheReader() async throws {
+    try await withInbox { model in
+        let item = try #require(model.rows.first)
+        let team = Samples.members[0]
+        let other = Samples.members[1]
+        model.db.directory = [other, team]
+        model.db.teammates = [team.email]
+        model.showMailboxPage(.people)
+        let book = model.contactBook
+        #expect(model.handleInboxKey(keyDown("", code: 125), editor: nil))
+        #expect(book.handle == other.handle)
+        book.teamExpanded = false
+        #expect(model.handleInboxKey(keyDown("k", code: 40), editor: nil))
+        #expect(book.handle == other.handle)
+        book.query = "@maya"
+        #expect(book.directory(in: model.db).selected == team)
+        let escape = keyDown("\u{1b}", code: 53)
+        #expect(model.handleInboxKey(escape, editor: nil))
+        #expect(book.query.isEmpty && model.route.page == .people)
+        model.open(item.id)
+        #expect(model.handleInboxKey(escape, editor: nil))
+        #expect(model.route.page == .people && model.item == nil)
+        #expect(book.directory(in: model.db).selected == other)
+    }
+}

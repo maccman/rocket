@@ -35,7 +35,12 @@ struct ReaderTitle: View {
     let m: Model
 
     var body: some View {
-        title.padding(.leading, 12)
+        HStack(spacing: 6) {
+            if m.showingContacts, m.item != nil {
+                Tool("chevron.left", "Back to contact") { m.back() }
+            }
+            title
+        }.padding(.leading, 12)
     }
 
     @ViewBuilder private var title: some View {
@@ -56,7 +61,7 @@ struct ReaderTitle: View {
             }.help(
                 [name == item.sender ? nil : item.sender, item.title, context].compactMap { $0 }.joined(separator: "\n")
             )
-        } else {
+        } else if m.route.page != .people {
             Text(m.route.page.rawValue).font(.headline)
         }
     }
@@ -213,28 +218,11 @@ struct Sidebar: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if !compact {
-                mailboxHeader
-                if let search = m.gmailSearch {
-                    GmailSearchStatus(m: m, search: search, count: search.rows(in: m).count)
-                        .padding(.horizontal, 20).padding(.bottom, 8)
-                } else if let query = m.gmailQuery() {
-                    SearchGmailButton(m: m, query: query)
-                        .padding(.horizontal, 20).padding(.bottom, 8)
-                }
-                if m.route.filters != .init() {
-                    HStack {
-                        Text(m.route.filters.labels.joined(separator: " · "))
-                            .font(.callout.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1)
-                        Spacer()
-                        Button("Clear Filters", systemImage: "xmark.circle.fill") {
-                            m.route.filters = .init()
-                        }.buttonStyle(.plain).labelStyle(.iconOnly).foregroundStyle(.secondary)
-                    }.padding(.horizontal, 20).padding(.bottom, 6)
-                }
+            if m.showingContacts {
+                PeopleView(m: m, title: mailboxPicker)
+            } else {
+                mailbox
             }
-            conversations
-                .environment(\.revealMailboxes, optionHeld && m.route.filters.mailAccount == nil)
             MailActivity(m: m, compact: compact)
         }
         .background {
@@ -250,6 +238,50 @@ struct Sidebar: View {
         }
     }
 
+    @ViewBuilder private var mailbox: some View {
+        if !compact {
+            mailboxHeader
+            if let search = m.gmailSearch {
+                GmailSearchStatus(m: m, search: search, count: search.rows(in: m).count)
+                    .padding(.horizontal, 20).padding(.bottom, 8)
+            } else if let query = m.gmailQuery() {
+                SearchGmailButton(m: m, query: query)
+                    .padding(.horizontal, 20).padding(.bottom, 8)
+            }
+            if m.route.filters != .init() {
+                HStack {
+                    Text(m.route.filters.labels.joined(separator: " · "))
+                        .font(.callout.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1)
+                    Spacer()
+                    Button("Clear Filters", systemImage: "xmark.circle.fill") {
+                        m.route.filters = .init()
+                    }.buttonStyle(.plain).labelStyle(.iconOnly).foregroundStyle(.secondary)
+                }.padding(.horizontal, 20).padding(.bottom, 6)
+            }
+        }
+        conversations
+            .environment(\.revealMailboxes, optionHeld && m.route.filters.mailAccount == nil)
+    }
+
+    private var mailboxPicker: some View {
+        Menu {
+            destination(.inbox, "tray")
+            destination(.archive, "archivebox")
+            destination(.later, "clock")
+            destination(.hidden, "eye.slash")
+            Divider()
+            destination(.newsletters, "newspaper")
+            destination(.updates, "bell")
+            destination(.promotions, "tag")
+            Divider()
+            destination(.drafts, "doc.text")
+            destination(.people, "person.2")
+        } label: {
+            Text(m.route.page.rawValue).font(.system(size: m.route.page == .people ? 24 : 19, weight: .bold))
+        }.menuStyle(.borderlessButton).menuIndicator(.visible).fixedSize()
+            .help("Mailboxes").accessibilityLabel("Mailboxes, " + m.route.page.rawValue)
+    }
+
     private var mailboxHeader: some View {
         HStack(spacing: 8) {
             if m.route.page == .search {
@@ -263,22 +295,7 @@ struct Sidebar: View {
                             "Indexing messages on this Mac for related results (\(progress.done) of \(progress.total))")
                 }
             } else {
-                Menu {
-                    destination(.inbox, "tray")
-                    destination(.archive, "archivebox")
-                    destination(.later, "clock")
-                    destination(.hidden, "eye.slash")
-                    Divider()
-                    destination(.newsletters, "newspaper")
-                    destination(.updates, "bell")
-                    destination(.promotions, "tag")
-                    Divider()
-                    destination(.drafts, "doc.text")
-                    destination(.people, "person.2")
-                } label: {
-                    Text(m.route.page.rawValue).font(.system(size: 19, weight: .bold))
-                }.menuStyle(.borderlessButton).menuIndicator(.visible).fixedSize()
-                    .help("Mailboxes").accessibilityLabel("Mailboxes, " + m.route.page.rawValue)
+                mailboxPicker
                 Spacer(minLength: 4)
                 if m.route.page == .inbox {
                     InboxScopePicker(selection: Binding(get: { m.inboxScope }, set: { m.chooseScope($0) }))

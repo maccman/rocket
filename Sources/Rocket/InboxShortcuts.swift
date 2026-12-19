@@ -109,7 +109,7 @@ extension Model {
                 open(first.id)
                 return true
             }
-            return shortcut == .escape && route.page != .people && event.leaveEditor(editor)
+            return shortcut == .escape && (!showingContacts || route.thread != nil) && event.leaveEditor(editor)
         }
 
         // Holding a key may scroll the list, but must never archive the next row too.
@@ -124,8 +124,17 @@ extension Model {
         case .compose: compose()
         case .startSearch: startSearch()
         default:
-            guard route.page != .people else { return false }
-            return navigateInbox(shortcut)
+            if showingContacts && route.thread == nil {
+                switch shortcut {
+                case .down, .next: contactBook.step(1, in: db)
+                case .up, .previous: contactBook.step(-1, in: db)
+                case .escape:
+                    if contactBook.query.isEmpty { back() } else { contactBook.query = "" }
+                default: return false
+                }
+            } else {
+                return navigateInbox(shortcut)
+            }
         }
         return true
     }

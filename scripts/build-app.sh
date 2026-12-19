@@ -46,7 +46,7 @@ ditto "$bin/llama.framework" "$app/Contents/Frameworks/llama.framework"
 cp Resources/{llama-LICENSE,d3-LICENSE,d3-NOTICE} "$app/Contents/Resources/"
 cp .build/artifacts/sparkle/Sparkle/LICENSE "$app/Contents/Resources/Sparkle-LICENSE"
 cp -R Resources/Marks "$app/Contents/Resources/"
-cp Resources/Sidebar.png "$app/Contents/Resources/"
+cp Resources/Sidebar.png Resources/Contact{Dawn,Dusk}.jpg "$app/Contents/Resources/"
 # Optional public desktop client for an official distributor or a fork.
 if [[ -n "${ROCKET_GOOGLE_CLIENT:-}" ]]; then
   python3 - "$ROCKET_GOOGLE_CLIENT" "$app/Contents/Resources/GoogleDesktopClient.json" <<'PYCLIENT'
