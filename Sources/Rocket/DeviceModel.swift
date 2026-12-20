@@ -14,6 +14,7 @@ import RocketMetal
     private(set) var issue: String?
     private(set) var busy = false
     @ObservationIgnored private var transfer: Task<Void, Never>?
+    @ObservationIgnored private var onInstalled: (@MainActor () -> Void)?
 
     init(classifier: DeviceClassifier) {
         self.classifier = classifier
@@ -27,13 +28,16 @@ import RocketMetal
         hasFile = classifier.exists
     }
 
-    func install() {
+    func install(onInstalled: (@MainActor () -> Void)? = nil) {
+        // A user can opt in from onboarding while a download started in Settings is running.
+        if let onInstalled, !busy || transfer != nil { self.onInstalled = onInstalled }
         guard !busy else { return }
         busy = true
         issue = nil
         progress = 0
         transfer = Task {
             defer {
+                self.onInstalled = nil
                 progress = nil
                 transfer = nil
                 busy = false
@@ -41,6 +45,7 @@ import RocketMetal
             }
             do {
                 try await classifier.install { value in await self.updated(value) }
+                if !Task.isCancelled && classifier.installed { self.onInstalled?() }
             } catch {
                 if !Task.isCancelled { issue = error.localizedDescription }
             }

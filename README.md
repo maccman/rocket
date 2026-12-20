@@ -31,9 +31,10 @@ When you use Gmail, Rocket sends the [team discussion](docs/CONVERSATIONS.md) as
 
 ## Connect Gmail
 
-1. Open **Settings → Connections → Add Gmail Account**.
-2. If you see **Import Desktop Client**, [create a Google desktop client](docs/GOOGLE.md#create-a-gmail-test-client) and import its JSON file.
-3. Click **Sign In with Google** and choose your Gmail account.
+1. Click **Get started** on first launch, or choose **Settings → Connections → Add Gmail Account**.
+2. Choose **Copy instructions** for a browser agent or **Set up manually**. Both paths help you [create Google OAuth credentials](docs/GOOGLE.md#connect-a-personal-gmail-account) for a Desktop app.
+3. Download the JSON file from Google Cloud and import it directly into Rocket. Keep it out of chat.
+4. Click **Sign in with Google** and choose the account that created the credentials. Repeat for each Gmail account.
 
 With multiple accounts, hold **Option** in the inbox to see which address received each message. Rocket replies from the same account.
 

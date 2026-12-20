@@ -178,7 +178,7 @@ extension Model {
             let received = changed.count
             if received > 0 { classify(changed) }
             for file in files.keys { try FileManager.default.removeItem(at: file) }
-            if received > 0 {
+            if received > 0 && showsAgentNotifications {
                 notify(received == 1 ? "New agent notification" : "\(received) new agent notifications")
             }
             return true

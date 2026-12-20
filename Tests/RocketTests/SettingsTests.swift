@@ -427,6 +427,67 @@ private final class AccountFixture: Sendable {
         }
     }
 
+    @Test func addingAnotherMailboxUsesTheImportedClientWithoutChangingTheFirst() async throws {
+        try await withAccount { model, fixture in
+            let existing = Mailbox(email: "work@example.org", cursor: "203")
+            model.db.mailboxes = [existing]
+            model.db.preferences.showSample = false
+            model.db.preferences.mcpAccess = [existing.id.key: .read]
+            fixture.tokens.withLock { $0[existing.id.key] = "original" }
+            let configured = try DesktopClient.read(
+                Data(
+                    #"{"installed":{"client_id":"configured.apps.googleusercontent.com","client_secret":"local"}}"#.utf8
+                ))
+            let login = Login()
+            let setup = AccountSetup(desktop: configured, makeLogin: { login })
+            #expect(setup.builtIn)
+            #expect(setup.importClient { try desktopClient() })
+            #expect(!setup.builtIn && setup.projectID == "fixture-id")
+            #expect(!setup.importClient { nil })
+            #expect(!setup.importClient { throw Problem("Invalid JSON") })
+            #expect(setup.projectID == "fixture-id" && setup.client == "test.apps.googleusercontent.com")
+            var connected = false
+            setup.connect(to: model) { connected = true }
+            await setup.task?.value
+            try await waitForSync(model)
+            #expect(login.purpose == .gmail && connected && setup.issue == nil)
+            let added = try #require(model.db.mailbox(for: fixture.mailbox.email))
+            #expect(model.db.mailbox(for: existing.id) == existing && model.db.mailboxes.count == 2)
+            #expect(fixture.tokens.withLock { $0 } == [existing.id.key: "original", added.id.key: "grant"])
+            #expect(model.db.mcpAccounts == [existing.id.key: .read])
+            #expect(model.db.preferences.onboarding == nil)
+            setup.cancel()
+            #expect(setup.projectID == nil && setup.secret.isEmpty && setup.client.isEmpty)
+        }
+    }
+
+    @Test func cancelledSignInCanRetryWithTheSameJSONWithoutSavingAPartialAccount() async throws {
+        try await withAccount { model, fixture in
+            model.db.preferences.onboarding = .init(.gmail, deferred: true)
+            let login = Login()
+            let pause = Pause()
+            login.pause = pause
+            let setup = AccountSetup(desktop: nil, makeLogin: { login })
+            setup.importClient { try desktopClient() }
+            setup.connect(to: model) { Issue.record("A cancelled sign-in finished") }
+            let first = try #require(setup.task)
+            try await pause.waitUntilSuspended()
+            setup.cancelSignIn()
+            pause.resume()
+            await first.value
+            #expect(login.cancelled && setup.canConnect && setup.projectID == "fixture-id")
+            #expect(fixture.tokens.withLock { $0.isEmpty } && model.db.mailboxes.isEmpty)
+            login.pause = nil
+            setup.connect(to: model) {}
+            await setup.task?.value
+            try await waitForSync(model)
+            #expect(model.db.preferences.onboarding == .init(.priority, deferred: true))
+            #expect(!model.db.preferences.showSample && model.db.mailboxes.count == 1)
+            model.resumeSetup()
+            #expect(model.setupStep == .priority)
+        }
+    }
+
     @Test func firstMailboxConnectionClearsHiddenConsentOnlyAfterSave() async throws {
         try await withAccount { model, fixture in
             model.db.preferences.selectTriage(.api)

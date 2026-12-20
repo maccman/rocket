@@ -15,6 +15,7 @@ struct AgentSettings: View {
         Form {
             Section("Inbox agents") {
                 InboxSetup(showingPanel: panel != nil)
+                Toggle("Show agent notifications in the inbox", isOn: $m.showsAgentNotifications)
                 HStack {
                     Button("Manage Skills…") { panel = .skills }
                     Spacer()

@@ -18,11 +18,13 @@ extension GoogleLogin: GoogleSigningIn {}
     private(set) var task: Task<Void, Never>?
     private(set) var issue: (any Error)?
     private(set) var advanced = false
+    private(set) var projectID: String?
     var client = ""
     var secret = ""
     var oauth = true {
         didSet {
             secret = ""
+            projectID = nil
             issue = nil
         }
     }
@@ -46,14 +48,24 @@ extension GoogleLogin: GoogleSigningIn {}
         oauth = true
     }
 
-    func importClient(_ read: () throws -> DesktopClient?) {
+    @discardableResult func importClient(_ read: () throws -> DesktopClient?) -> Bool {
+        guard task == nil else { return false }
         do {
-            guard let imported = try read() else { return }
+            guard let imported = try read() else { return false }
+            // A user-selected JSON file always wins over a client configured on this Mac.
+            if desktop != nil { advanced = true }
             client = imported.id
             secret = imported.secret
+            projectID = imported.projectID.flatMap { GoogleAccess.validProject($0) ? $0 : nil }
             issue = nil
-        } catch { issue = error }
+            return true
+        } catch {
+            issue = error
+            return false
+        }
     }
+
+    func clearIssue() { issue = nil }
 
     func connect(to model: Model, onConnected: @escaping () -> Void) {
         guard canConnect else { return }
@@ -88,11 +100,20 @@ extension GoogleLogin: GoogleSigningIn {}
         }
     }
 
-    func cancel() {
+    func cancelSignIn() {
         task?.cancel()
         login?.cancel()
         login = nil
         task = nil
+    }
+
+    func cancel() {
+        cancelSignIn()
+        advanced = false
+        oauth = true
+        client = ""
         secret = ""
+        projectID = nil
+        issue = nil
     }
 }

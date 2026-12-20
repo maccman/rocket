@@ -4,6 +4,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 resources="$PWD/build/Rocket.app/Contents/Resources"
 cmp Resources/Sidebar.png "$resources/Sidebar.png"
+for artwork in Resources/Onboarding/*@2x.png Resources/Marks/GoogleSignIn*@2x.png; do
+  cmp "$artwork" "$resources/${artwork#Resources/}"
+done
 test ! -e "$resources/all-MiniLM-L6-v2-Q8_0.gguf"
 test -f "$resources/../Frameworks/llama.framework/llama"
 for notice in llama-LICENSE d3-LICENSE d3-NOTICE; do

@@ -4,6 +4,7 @@ The Rocket source code and Liftoff icon are distributed under the MIT license. T
 
 * The Claude and OpenAI SVG marks in Resources/Marks come from [Simple Icons v13](https://github.com/simple-icons/simple-icons/tree/13.0.0/icons). The collection uses [CC0 1.0](https://github.com/simple-icons/simple-icons/blob/13.0.0/LICENSE.md). See the [Simple Icons disclaimer](https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md) and each brand’s usage guidelines.
 * The [Google Gmail](https://github.com/gilbarbara/logos/blob/main/logos/google-gmail.svg) SVG mark comes from [SVG Logos](https://github.com/gilbarbara/logos). All rights in the mark remain with Google.
+* The light and dark Sign in with Google buttons in Resources/Marks come from [Google’s sign-in assets](https://developers.google.com/identity/branding-guidelines). All rights in the marks remain with Google.
 
 The workflow and sample scenarios take inspiration from [Dream Inbox](https://getdreaminbox.com/). The package and distribution approach follows [Cue](https://github.com/maccman/cue). Rocket is an independent Swift implementation.
 

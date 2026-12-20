@@ -26,7 +26,7 @@ struct RocketApp: App {
                 }
         }
         .windowToolbarStyle(.unified)
-        .defaultSize(width: 1150, height: 778)
+        .defaultSize(width: model.setupStep == nil ? 1150 : 960, height: model.setupStep == nil ? 778 : 650)
         .windowResizability(.contentMinSize)
         .commands {
             CommandGroup(replacing: .appInfo) {
@@ -44,57 +44,67 @@ struct RocketApp: App {
                 }
             }
             CommandGroup(replacing: .newItem) {
-                Button("New Message…") {
-                    model.compose()
-                    openWindow(id: "main")
-                }.keyboardShortcut(Shortcut.newMessage.binding)
-                Button("Quick Lookup…") { model.toggleLookup() }.keyboardShortcut(Shortcut.quickLookup.binding)
-                if model.showingContacts && model.item == nil {
-                    Button("Find People") { model.contactBook.focusSearch += 1 }.keyboardShortcut(
-                        Shortcut.search.binding)
-                } else {
-                    Button("Search Conversations") { model.startSearch() }.keyboardShortcut(Shortcut.search.binding)
+                if model.setupStep == nil {
+                    Button("New Message…") {
+                        model.compose()
+                        openWindow(id: "main")
+                    }.keyboardShortcut(Shortcut.newMessage.binding)
+                    Button("Quick Lookup…") { model.toggleLookup() }.keyboardShortcut(Shortcut.quickLookup.binding)
+                    if model.showingContacts && model.item == nil {
+                        Button("Find People") { model.contactBook.focusSearch += 1 }.keyboardShortcut(
+                            Shortcut.search.binding)
+                    } else {
+                        Button("Search Conversations") { model.startSearch() }.keyboardShortcut(Shortcut.search.binding)
+                    }
+                    Button("Sync Now") { model.refresh(manual: true) }.keyboardShortcut(Shortcut.sync.binding)
                 }
-                Button("Sync Now") { model.refresh(manual: true) }.keyboardShortcut(Shortcut.sync.binding)
             }
             CommandGroup(replacing: .sidebar) {
-                Button("Toggle Avatar Sidebar") { model.toggleSidebar += 1 }.keyboardShortcut(
-                    Shortcut.toggleSidebar.binding)
-                SidebarPicker().pickerStyle(.menu)
-                ConversationLayoutMenu()
-                if model.route.page.supportsAccountFilter {
-                    Menu("Filter") { ConversationFilterMenu(m: model) }
+                if model.setupStep == nil {
+                    Button("Toggle Avatar Sidebar") { model.toggleSidebar += 1 }.keyboardShortcut(
+                        Shortcut.toggleSidebar.binding)
+                    SidebarPicker().pickerStyle(.menu)
+                    ConversationLayoutMenu()
+                    if model.route.page.supportsAccountFilter {
+                        Menu("Filter") { ConversationFilterMenu(m: model) }
+                    }
                 }
             }
             CommandMenu("Go") {
-                Button("Back") { model.back() }.keyboardShortcut(Shortcut.back.binding).disabled(
-                    model.backStack.isEmpty)
-                Button("Forward") { model.forward() }.keyboardShortcut(Shortcut.forward.binding).disabled(
-                    model.forwardStack.isEmpty)
-                Divider()
-                Button("Priority") { model.chooseScope(.priority) }.keyboardShortcut(Shortcut.priority.binding)
-                Button("All") { model.chooseScope(.all) }.keyboardShortcut(Shortcut.all.binding)
-                Button("Archive") { model.showMailboxPage(.archive) }.keyboardShortcut(Shortcut.archive.binding)
-                Divider()
-                Button("Newsletters") { model.showMailboxPage(.newsletters) }.keyboardShortcut(
-                    Shortcut.newsletters.binding)
-                Button("Updates") { model.showMailboxPage(.updates) }.keyboardShortcut(Shortcut.updates.binding)
-                Button("Promotions") { model.showMailboxPage(.promotions) }.keyboardShortcut(
-                    Shortcut.promotions.binding)
-                Button(Page.drafts.rawValue) { model.showMailboxPage(.drafts) }.keyboardShortcut(
-                    Shortcut.drafts.binding)
-                Button("Connections") { model.showSettings(.connections) }.keyboardShortcut(
-                    Shortcut.connections.binding)
-                Divider()
-                Button("Later") { model.showMailboxPage(.later) }
-                Button("Hidden") { model.showMailboxPage(.hidden) }
-                Button("People") { model.showMailboxPage(.people) }
+                if model.setupStep == nil {
+                    Button("Back") { model.back() }.keyboardShortcut(Shortcut.back.binding).disabled(
+                        model.backStack.isEmpty)
+                    Button("Forward") { model.forward() }.keyboardShortcut(Shortcut.forward.binding).disabled(
+                        model.forwardStack.isEmpty)
+                    Divider()
+                    Button("Priority") { model.chooseScope(.priority) }.keyboardShortcut(Shortcut.priority.binding)
+                    Button("All") { model.chooseScope(.all) }.keyboardShortcut(Shortcut.all.binding)
+                    Button("Archive") { model.showMailboxPage(.archive) }.keyboardShortcut(Shortcut.archive.binding)
+                    Divider()
+                    Button("Newsletters") { model.showMailboxPage(.newsletters) }.keyboardShortcut(
+                        Shortcut.newsletters.binding)
+                    Button("Updates") { model.showMailboxPage(.updates) }.keyboardShortcut(Shortcut.updates.binding)
+                    Button("Promotions") { model.showMailboxPage(.promotions) }.keyboardShortcut(
+                        Shortcut.promotions.binding)
+                    Button(Page.drafts.rawValue) { model.showMailboxPage(.drafts) }.keyboardShortcut(
+                        Shortcut.drafts.binding)
+                    Button("Connections") { model.showSettings(.connections) }.keyboardShortcut(
+                        Shortcut.connections.binding)
+                    Divider()
+                    Button("Later") { model.showMailboxPage(.later) }
+                    Button("Hidden") { model.showMailboxPage(.hidden) }
+                    Button("People") { model.showMailboxPage(.people) }
+                }
             }
             CommandGroup(replacing: .help) {
+                Button("Set Up Rocket…") {
+                    model.resumeSetup()
+                    openWindow(id: "main")
+                }.disabled(!model.canResumeSetup)
                 Button("Sample Inbox…") {
                     openWindow(id: "main")
                     model.showSamples = true
-                }
+                }.disabled(model.setupStep != nil)
                 Menu("Troubleshooting") {
                     Button("Show Local Data in Finder") {
                         model.save()
@@ -227,18 +237,31 @@ struct RootView: View {
         }
     }
 
+    @ViewBuilder private var mainContent: some View {
+        if let step = model.setupStep {
+            Onboarding(m: model, step: step)
+        } else {
+            split
+                .modifier(
+                    AttachmentDrop(
+                        title: model.firstMessage != nil
+                            ? "Attach to next message"
+                            : model.newMessage == nil ? "New message with attachments" : "Attach to message",
+                        accept: model.attachToMessage)
+                )
+                .onOpenURL { url in
+                    if url.isFileURL { model.attachToMessage([.local(url)]) }
+                }
+                .background {
+                    InboxKeyMonitor { event in
+                        model.handleInboxKey(event, editor: event.window?.firstResponder as? NSText)
+                    }
+                }
+        }
+    }
+
     var body: some View {
-        split
-            .modifier(
-                AttachmentDrop(
-                    title: model.firstMessage != nil
-                        ? "Attach to next message"
-                        : model.newMessage == nil ? "New message with attachments" : "Attach to message",
-                    accept: model.attachToMessage)
-            )
-            .onOpenURL { url in
-                if url.isFileURL { model.attachToMessage([.local(url)]) }
-            }
+        mainContent
             .onChange(of: model.db.mcpAccounts, initial: true) { model.configureMCP() }
             .onChange(of: model.settingsRequest) { openSettings() }
             .onChange(of: model.db.preferences.showSample) { _, visible in
@@ -254,8 +277,11 @@ struct RootView: View {
                 Text(model.error ?? "")
             }
             .onAppear {
-                if model.route == Route() && model.db.mailboxes.isEmpty { model.route.scope = .priority }
-                if model.route.page == .inbox && model.route.thread == nil && model.newMessage == nil,
+                if model.setupStep == nil, model.route == Route() && model.db.mailboxes.isEmpty {
+                    model.route.scope = .priority
+                }
+                if model.setupStep == nil,
+                    model.route.page == .inbox && model.route.thread == nil && model.newMessage == nil,
                     let row = model.rows.first(where: { !$0.unread || $0.sample })
                 {
                     model.open(row.id)
@@ -264,11 +290,6 @@ struct RootView: View {
                 NSApp.activate(ignoringOtherApps: true)
                 model.appActive = NSApp.isActive
                 model.scheduleIndex()
-            }
-            .background {
-                InboxKeyMonitor { event in
-                    model.handleInboxKey(event, editor: event.window?.firstResponder as? NSText)
-                }
             }
             .onDisappear { model.stop() }
             .onChange(of: model.db.unreadNotifications, initial: true) { _, count in

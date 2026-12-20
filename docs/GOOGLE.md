@@ -1,6 +1,17 @@
 # Google sign-in for Rocket
 
-Configured builds offer **Sign In with Google** under **Settings → Connections → Gmail**. To use a different OAuth project, select the custom client option. An unconfigured build supports **Import Desktop Client** directly.
+## Connect a personal Gmail account
+
+Open **Get started** or **Settings → Connections → Add Gmail Account**. Choose **Use a browser agent** to preview and copy instructions, or **Set up manually**. The agent can prepare the form and check the APIs. Review Google’s terms, download the credentials and approve Gmail access yourself. Keep the JSON file, tokens and screenshots of the credentials out of chat.
+
+1. Open [Google Cloud Personal mode](https://console.cloud.google.com/auth/overview/personal?clientType=desktop) with the Google account you want to connect. Use a new project for Rocket. Choose **Desktop app**.
+2. Review the terms and continue if you agree. Choose **Download JSON** before closing the confirmation dialog. Keep the file private and outside the checkout.
+3. Check the account and project ID on each page. Enable the [Gmail API](https://console.cloud.google.com/apis/library/gmail.googleapis.com) and [People API](https://console.cloud.google.com/apis/library/people.googleapis.com) in the same project.
+4. Drop the JSON into Rocket or use the file chooser. Check the filename and project ID, then select **Sign in with Google**. Review the requested access in your browser. Contacts and Other contacts are optional.
+
+[Google’s Personal mode](https://support.google.com/cloud/answer/15544987?hl=en) only allows the account that created the app. To add a second address, repeat the steps in a new Personal project under that account. If Google reports `client_user_mismatch`, check which account is selected in your browser. A work or school account may require administrator approval. [Google’s audience guide](https://support.google.com/cloud/answer/15549945?hl=en) explains how Personal mode differs from External testing.
+
+If a client is already configured on this Mac, **Use saved OAuth credentials** is available in Connections. Importing a different JSON file uses that client for this sign-in. **Advanced** supports manual client details or a temporary token.
 
 ## Gemini Decision 2
 

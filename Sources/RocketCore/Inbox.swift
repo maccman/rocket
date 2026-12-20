@@ -183,7 +183,30 @@ package enum RefreshSchedule: Hashable, Sendable {
     }
 }
 
+/// Missing on existing inboxes and after setup. Never persist an OAuth attempt or an unconfirmed choice.
+package struct OnboardingProgress: Codable, Equatable, Sendable {
+    package enum Step: String, Codable, CaseIterable, Sendable {
+        case welcome, gmail, priority, assistant, inbox
+    }
+
+    package var step: Step
+    package var deferred: Bool
+    package let firstRun: Bool
+
+    package init(_ step: Step, deferred: Bool = false, firstRun: Bool = false) {
+        self.step = step
+        self.deferred = deferred
+        self.firstRun = firstRun
+    }
+
+    package func moving(to step: Step, deferred: Bool = false) -> Self {
+        Self(step, deferred: deferred, firstRun: firstRun)
+    }
+}
+
 package struct Preferences: Codable, Sendable {
+    package var onboarding: OnboardingProgress?
+    package var showAgentNotifications: Bool?
     package var mcpAccess: [String: MCPAccess]? {
         didSet { messageHooks = messageHooks?.filter { mcpAccess?[$0.key] == .update } }
     }

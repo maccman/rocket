@@ -14,7 +14,7 @@
 
 ## Try the sample inbox
 
-Drag Rocket into Applications and open it. If you already connected Gmail, choose **Help → Sample Inbox** and turn on **Show sample inbox**. **Reset Samples** restores the original examples and replaces your edits to them.
+Drag Rocket into Applications, open it and choose **Try the sample inbox**. Click **Connect Gmail** when you’re ready. If you already connected Gmail, choose **Help → Sample Inbox** and turn on **Show sample inbox**. **Reset Samples** restores the original examples and replaces your edits to them.
 
 1. Open **November invoice**. In **Team**, ask Maya to check the company name on the PDF. Click **Simulate send**, then **Undo** in the notification at the top of the window within five seconds to keep editing.
 2. Choose **Reply**. Review the suggested reply, then edit or dismiss it. Click Anna’s name to check the recipients or switch to **Sender Only**. Both sample replies stay on your Mac.
@@ -24,7 +24,11 @@ Drag Rocket into Applications and open it. If you already connected Gmail, choos
 
 ## Connect your accounts
 
-Press **⌘4** to open Connections and choose **Add Gmail Account**. For Google sign-in, [set up a desktop client](GOOGLE.md#create-a-gmail-test-client) if Rocket asks for one. Connecting your first account hides the samples.
+Choose **Get started** or press **⌘4** and choose **Add Gmail Account**. The guide helps you [create Google OAuth credentials](GOOGLE.md#connect-a-personal-gmail-account) with a browser agent or by hand. Download the Desktop app JSON from Google Cloud, import it into Rocket and sign in with the same account. Connecting your first account hides the samples.
+
+On first launch, continue to **Priority** to choose Apple Intelligence, the optional d3 download or local rules. You can skip the assistant step. Setting up writing tools checks your CLI sign-in, links the Rocket command and installs the **rocket-inbox** skill. **Suggest replies to new mail** requires a separate mailbox choice and approval. **Show agent notifications** controls the inbox, notifications and Dock count. Reports still arrive and remain available through Search and the agent report filter.
+
+**Finish later** saves your place. Use the inbox reminder or **Help → Set Up Rocket** to return. If you leave during Google sign-in, import the JSON again when you come back.
 
 Repeat for each additional address. Rocket starts with the 20 newest Inbox conversations and all starred Inbox conversations. It then downloads the last 30 days of Inbox and Sent in the background, checking for new mail and changes before each batch. The inbox shows mail from all connected accounts. Use **View → Filter → Gmail account** to see one address. Choose the sender at the top of a new message. Replies use the account that owns the thread.
 

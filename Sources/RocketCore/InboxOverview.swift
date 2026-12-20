@@ -10,6 +10,7 @@ package struct InboxOverview: Equatable {
     package init(inbox: Inbox, index: ConversationIndex, now: Date = .now) {
         let focus = InboxFocus(inbox)
         for item in inbox.items where item.unread && item.historyOnly != true && inbox.isVisible(item, index: index) {
+            if item.isNotification && inbox.preferences.showAgentNotifications == false { continue }
             count(item, by: 1, focus: focus, now: now)
         }
     }

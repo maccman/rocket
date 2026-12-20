@@ -14,8 +14,11 @@ package struct DesktopClient: Decodable, Sendable {
     package static func read(_ data: Data) throws -> DesktopClient {
         struct Download: Decodable { let installed: DesktopClient }
         guard let client = try? JSONDecoder().decode(Download.self, from: data).installed,
-            client.id.hasSuffix(".apps.googleusercontent.com"), !client.secret.trimmed.isEmpty
-        else { throw Problem("Choose the downloaded JSON for a Google Desktop app client.") }
+            client.id.wholeMatch(of: /[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com/) != nil,
+            !client.secret.trimmed.isEmpty
+        else {
+            throw Problem("Choose credentials for a Desktop app. A web client, API key or service account won’t work.")
+        }
         return client
     }
 }
@@ -93,6 +96,8 @@ package enum GoogleAccess {
 
     package enum Callback: Equatable, Sendable {
         case denied
+        case wrongAccount
+        case restricted
         case granted(String)
     }
 
@@ -102,7 +107,13 @@ package enum GoogleAccess {
             let fields = URLComponents(string: String(parts[1]))?.queryItems, !state.isEmpty,
             fields.filter({ $0.name == "state" }).map(\.value) == [state]
         else { return nil }
-        if fields.contains(where: { $0.name == "error" }) { return .denied }
+        if let error = fields.first(where: { $0.name == "error" }) {
+            switch error.value {
+            case "client_user_mismatch": return .wrongAccount
+            case "admin_policy_enforced", "org_internal": return .restricted
+            default: return .denied
+            }
+        }
         let codes = fields.filter({ $0.name == "code" })
         guard codes.count == 1, let value = codes.first?.value, !value.isEmpty else { return nil }
         return .granted(value)

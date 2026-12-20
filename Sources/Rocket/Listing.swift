@@ -4,6 +4,25 @@ import SwiftUI
 struct InboxNotices: View {
     let m: Model
     var body: some View {
+        if m.db.preferences.onboarding?.deferred == true {
+            HStack(spacing: 10) {
+                if m.db.mailboxes.isEmpty {
+                    Label(
+                        m.db.preferences.showSample ? "Sample inbox" : "Connect your first account", systemImage: "tray"
+                    )
+                } else {
+                    Label("Finish setting up Rocket", systemImage: "gearshape")
+                }
+                Spacer()
+                Button(m.db.mailboxes.isEmpty ? "Connect Gmail" : "Finish setup") {
+                    m.resumeSetup()
+                }.disabled(!m.canResumeSetup).buttonStyle(.link).tint(.rocket)
+                Button("Dismiss", systemImage: "xmark") {
+                    m.db.preferences.onboarding = nil
+                    m.save()
+                }.labelStyle(.iconOnly).buttonStyle(.plain).help("Dismiss. You can return in Help → Set Up Rocket.")
+            }.padding(.horizontal, 22).padding(.vertical, 8).background(.bar)
+        }
         if m.route.page == .inbox, let source = m.syncWarning {
             HStack {
                 Label(m.syncStatus(source), systemImage: "exclamationmark.triangle")

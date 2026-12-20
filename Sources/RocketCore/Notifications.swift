@@ -172,7 +172,8 @@ package struct AgentNotice: Codable, Sendable {
 
 extension Inbox {
     package var unreadNotifications: Int {
-        items.lazy.filter { $0.isNotification && $0.unread && $0.inInbox }.count
+        guard preferences.showAgentNotifications != false else { return 0 }
+        return items.lazy.filter { $0.isNotification && $0.unread && $0.inInbox }.count
     }
 
     /// Accept each event once, even when the same files are retried after a failed save.
