@@ -179,7 +179,7 @@ struct ConversationView: View {
                                     },
                                 mentions: Mention.sentHandles(
                                     in: post, people: item.sample ? Samples.members : m.db.people,
-                                    teamCopies: preview ? outgoing?.message.bcc ?? [] : c.teamRecipients),
+                                    teamCopies: preview ? outgoing?.message.bcc ?? [] : c.teamCopies),
                                 outgoingStatus: preview ? status : nil
                             ) {
                                 replyTarget = target

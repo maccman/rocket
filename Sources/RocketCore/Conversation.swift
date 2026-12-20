@@ -284,11 +284,25 @@ package struct Conversation {
         }.sorted { $0.date < $1.date }
     }
 
-    package var teamRecipients: [String] {
+    /// Only a selection or an established discussion carries across emails.
+    package var teamCopies: [String] {
         if let chosen = item.teamTo { return Set(chosen).sorted() }
         let known = internalOnly ? item.posts : linked.flatMap(\.posts)
         guard let latest = known.max(by: { $0.date < $1.date }), let mail = latest.mail else { return [] }
         return mail.participants.intersection(teamAddresses).sorted()
+    }
+
+    /// Seed the first Team post from the latest email without widening replies to other messages.
+    package var teamRecipients: [String] {
+        let copies = teamCopies
+        guard item.teamTo == nil, copies.isEmpty, let latest = posts.last, let mail = latest.mail,
+            mail.teamReference == nil, mail.uncertainAudience != true
+        else { return copies }
+        var visible = Set(mail.to + mail.cc)
+        guard latest.mine ? mail.from == account : visible.contains(account) else { return [] }
+        // A visible co-recipient can be a teammate even when the sender is unverified.
+        if mail.authenticated == true { visible.insert(mail.from) }
+        return visible.intersection(teamAddresses).sorted()
     }
 
     package func customer(for audience: Audience) -> String? {
@@ -318,7 +332,7 @@ package struct Conversation {
 
     // A teammate must already be visible to every external recipient to go on Cc.
     func copies(to: [String], cc: [String], inferred: Set<String> = []) -> ReplyCopies? {
-        let selected = Set(teamRecipients).union(inferred)
+        let selected = Set(teamCopies).union(inferred)
         guard selected.isSubset(of: teamAddresses), to.count + cc.count + selected.count <= 100 else { return nil }
         var shared = selected
         for customer in to + cc where !shared.isEmpty {
