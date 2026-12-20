@@ -1159,4 +1159,9 @@ private func externalPost(_ sender: String, to: [String] = [support], cc: [Strin
     try fields.add(["new@example.org"], to: .to, replacing: anna)
     #expect(fields.to == ["new@example.org"])
     #expect(throws: Problem.self) { try ReplyFields.resolve("bad, Ana <ana@example.org>", people: []) }
+    let mixed = try ReplyFields.resolve("one@example.org; Ana <ana@example.org>, ", people: [])
+    #expect(mixed == ["one@example.org", "ana@example.org"])
+    #expect(throws: Problem.self) {
+        try ReplyFields.resolve("one@example.org Ana <ana@example.org>", people: [])
+    }
 }

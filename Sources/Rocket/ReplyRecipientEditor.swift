@@ -1,6 +1,5 @@
 import RocketCore
 import SwiftUI
-import UniformTypeIdentifiers
 
 extension ReplyField {
     var shortcut: Shortcut {
@@ -14,15 +13,15 @@ extension ReplyField {
     var tint: Color { self == .bcc ? .paired(0x6754B6, 0xC9B6FF) : .letterBlue }
 }
 
-private struct RecipientDrag: Codable, Transferable {
-    let conversation: String
-    let audience: String
+private struct RecipientDrag {
     let email: String
+    let location: CGPoint
+}
 
-    static var transferRepresentation: some TransferRepresentation {
-        CodableRepresentation(contentType: UTType(exportedAs: "app.rocket.reply-recipient"))
-            .visibility(.ownProcess)
-    }
+private struct RecipientChange {
+    let before: ConversationRecipients
+    let after: ConversationRecipients
+    let inferredTeam: Bool
 }
 
 /// One instance per audience. Completed chips belong to the draft, while searches,
@@ -44,9 +43,12 @@ struct ReplyRecipientEditor<Leading: View, Trailing: View>: View {
     @State private var showRecent = false
     @State private var issue: String?
     @State private var history: [Connection: RecipientHistory] = [:]
-    @State private var changes: [(before: ConversationRecipients, after: ConversationRecipients)] = []
+    @State private var changes: [RecipientChange] = []
     @FocusState private var focused: ReplyField?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var enteredField = false
+    @Namespace private var editorSpace
+    @State private var rowFrames: [ReplyField: CGRect] = [:]
+    @GestureState private var drag: RecipientDrag?
 
     private var m: Model { draft.model }
     private var c: Conversation { draft.conversation }
@@ -54,7 +56,7 @@ struct ReplyRecipientEditor<Leading: View, Trailing: View>: View {
     private var team: Bool { mode == .team }
     private var expanded: Bool { m.recipientReview?.id == mode }
     private var editable: Bool { draft.outgoing == nil && !draft.pending }
-    private var previous: ConversationRecipients? { changes.last?.after == list ? changes.last?.before : nil }
+    private var previous: RecipientChange? { changes.last?.after == list ? changes.last : nil }
     private var dirty: Bool { inspecting.map { input != $0 } ?? !input.trimmed.isEmpty }
     private var people: [Identity] { c.item.sample ? Samples.members : m.db.people }
     private var mailboxes: [Mailbox] {
@@ -94,7 +96,7 @@ struct ReplyRecipientEditor<Leading: View, Trailing: View>: View {
         let labels = names
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 7) {
-                leading()
+                leading().disabled(dirty)
                 HStack(spacing: 5) {
                     if !expanded { summary(labels) }
                     if !team, let from = m.db.mailboxAddress(for: c.item) {
@@ -148,13 +150,35 @@ struct ReplyRecipientEditor<Leading: View, Trailing: View>: View {
             }
         }
         .font(.callout).foregroundStyle(ink)
-        .animation(reduceMotion ? nil : .smooth(duration: 0.16), value: expanded)
+        .coordinateSpace(name: editorSpace)
+        .overlay(alignment: .topLeading) {
+            if let drag {
+                Text(verbatim: labels[drag.email] ?? drag.email).font(.callout.weight(.medium))
+                    .lineLimit(1).padding(.horizontal, 10).frame(height: 28)
+                    .background(.regularMaterial, in: .capsule).shadow(color: .black.opacity(0.15), radius: 4)
+                    .offset(x: drag.location.x + 6, y: drag.location.y - 14)
+                    .allowsHitTesting(false).accessibilityHidden(true)
+            }
+        }
         .background { InboxKeyMonitor(handle: key) }
+        // The split view can briefly return focus to the message as a row mounts.
+        // Request the active field after layout, even on a rapid Escape and reopen.
+        .task(id: expanded && !team && inspecting == nil ? field : nil) {
+            guard expanded, !team, inspecting == nil else { return }
+            await Task.yield()
+            if !Task.isCancelled { focused = field }
+        }
         .onChange(of: expanded, initial: true) { _, open in
-            if open && !team { focused = field } else if !open { clear() }
+            if !open {
+                enteredField = false
+                clear()
+            }
+        }
+        .onChange(of: focused) { _, row in
+            if row != nil { enteredField = true }
         }
         .onChange(of: writing) { _, active in
-            if active && expanded && commit() { m.recipientReview = nil }
+            if active && expanded && (team || enteredField) && commit() { m.recipientReview = nil }
         }
         .onChange(of: draft.outgoing?.message.id) { changes.removeAll() }
         .task(id: mailboxes.map(\.id)) {
@@ -201,13 +225,13 @@ struct ReplyRecipientEditor<Leading: View, Trailing: View>: View {
     private var changed: some View {
         HStack {
             Text("Recipients changed. Check the addresses before sending.").foregroundStyle(Color.discussionInk)
-            if let current = c.recipients(for: mode) {
+            if let current = c.recipients(for: mode, senderOnly: list.senderOnly) {
                 Button("Use current list") { apply(current) }
             }
             if !team, list.original != nil {
                 Button("Keep edits") { edit(list.fields) }
             }
-        }.buttonStyle(.link)
+        }.buttonStyle(.link).disabled(dirty)
     }
 
     private var teammates: some View {
@@ -295,14 +319,22 @@ struct ReplyRecipientEditor<Leading: View, Trailing: View>: View {
                 }.buttonStyle(.plain).foregroundStyle(row.tint).accessibilityLabel("Add \(row.rawValue) recipient")
             }
             .contentShape(.rect)
-            .dropDestination(for: RecipientDrag.self, isEnabled: !dirty) { items, _ in
-                guard let item = items.first, item.conversation == c.item.id, item.audience == mode.key,
-                    list.fields.field(of: item.email) != nil
-                else { return }
-                move(item.email, to: row)
+            .onGeometryChange(for: CGRect.self) { [editorSpace] in
+                $0.frame(in: .named(editorSpace))
+            } action: {
+                rowFrames[row] = $0
+            }
+            .background {
+                if let drag, !emails.contains(drag.email), destination(at: drag.location) == row {
+                    RoundedRectangle(cornerRadius: 7).fill(row.tint.opacity(0.12)).padding(-4)
+                }
             }
             if active, let inspecting { inspector(inspecting) }
         }
+    }
+
+    private func destination(at point: CGPoint) -> ReplyField? {
+        ReplyField.allCases.first { rowFrames[$0]?.insetBy(dx: -4, dy: -6).contains(point) == true }
     }
 
     private func placeholder(_ row: ReplyField) -> String {
@@ -329,8 +361,16 @@ struct ReplyRecipientEditor<Leading: View, Trailing: View>: View {
                     ContactAvatar(name: title, email: email, size: 20)
                     Text(verbatim: title).lineLimit(1).truncationMode(.middle)
                 }.padding(.leading, 4).frame(height: 28)
-            }.accessibilityLabel("Edit \(email)").draggable(
-                RecipientDrag(conversation: c.item.id, audience: mode.key, email: email))
+            }.accessibilityLabel("Edit \(email)")
+                .highPriorityGesture(
+                    DragGesture(minimumDistance: 4, coordinateSpace: .named(editorSpace))
+                        .updating($drag) { value, state, _ in
+                            if !dirty { state = RecipientDrag(email: email, location: value.location) }
+                        }
+                        .onEnded { value in
+                            guard let target = destination(at: value.location) else { return }
+                            move(email, to: target)
+                        })
             Button {
                 remove(email)
             } label: {
@@ -410,11 +450,12 @@ struct ReplyRecipientEditor<Leading: View, Trailing: View>: View {
     }
 
     private func open(_ row: ReplyField, recent: Bool = false) {
+        let refocus = expanded && field == row && inspecting == nil
         guard editable, !expanded || commit() else { return }
         field = row
         if !expanded { review() }
         showRecent = recent
-        if !team { focused = row }
+        if !team && refocus { focused = row }
     }
 
     private func finish() {
@@ -467,7 +508,12 @@ struct ReplyRecipientEditor<Leading: View, Trailing: View>: View {
     @discardableResult private func edit(_ fields: ReplyFields) -> Bool {
         do {
             let next = try c.editedReply(fields, for: mode)
-            guard apply(next) else { return false }
+            // A duplicate or a rejected move must not adopt a suggestion or pin a new envelope.
+            if !draft.changed && next.fields == list.fields {
+                clear()
+            } else if !apply(next) {
+                return false
+            }
             if fields != next.fields {
                 issue = "Private teammates stay on Bcc unless every outside recipient has seen their address."
             }
@@ -478,13 +524,18 @@ struct ReplyRecipientEditor<Leading: View, Trailing: View>: View {
         }
     }
 
-    @discardableResult private func apply(_ next: ConversationRecipients, recording: Bool = true) -> Bool {
+    @discardableResult private func apply(_ next: ConversationRecipients, undoing change: RecipientChange? = nil)
+        -> Bool
+    {
         do {
             if list != next {
-                try draft.address(next)
-                if recording {
+                try draft.address(next, inferTeam: change?.inferredTeam == true)
+                if draft.changed {
+                    changes.removeAll()
+                } else if change == nil {
                     if previous == nil { changes.removeAll() }
-                    changes.append((list, next))
+                    changes.append(
+                        RecipientChange(before: list, after: next, inferredTeam: team && c.item.teamTo == nil))
                     if changes.count > 30 { changes.removeFirst() }
                 }
             }
@@ -498,8 +549,8 @@ struct ReplyRecipientEditor<Leading: View, Trailing: View>: View {
     }
 
     private func undo() {
-        guard let previous, !dirty else { return }
-        if apply(previous, recording: false) { changes.removeLast() }
+        guard let previous, !dirty, !draft.changed else { return }
+        if apply(previous.before, undoing: previous) { changes.removeLast() }
     }
 
     private func toggleSender() {

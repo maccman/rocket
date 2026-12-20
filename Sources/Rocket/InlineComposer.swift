@@ -54,6 +54,7 @@ struct InlineComposer: View {
     }
 
     private func reviewRecipients(_ mode: Audience) {
+        guard m.recipientReview?.unfinished != true else { return }
         writing = nil
         selection.select(mode)
         let reply = InlineReply(model: m, conversation: c, mode: mode)
@@ -61,6 +62,7 @@ struct InlineComposer: View {
     }
 
     private func switchTo(_ next: Audience) {
+        guard m.recipientReview?.unfinished != true else { return }
         m.recipientReview = nil
         let reply = InlineReply(model: m, conversation: c, mode: next)
         withAnimation(reduceMotion ? nil : .smooth(duration: 0.18)) { selection.select(next) }

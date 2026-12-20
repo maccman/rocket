@@ -103,7 +103,7 @@ struct ComposerHeader: View {
                 let other = replyAudience == external ? latest : external
                 Button(other == external ? "Continue external draft" : "Reply to latest" + draftMark(latest)) {
                     select(other)
-                }.buttonStyle(.link).font(.callout)
+                }.buttonStyle(.link).font(.callout).disabled(draft.model.recipientReview?.unfinished == true)
             }
             if earlier, case .customer(let id) = mode {
                 HStack {
@@ -113,6 +113,7 @@ struct ComposerHeader: View {
                     Spacer()
                     if let latest = c.latestReply {
                         Button("Reply to latest") { select(latest) }.buttonStyle(.link).fixedSize()
+                            .disabled(draft.model.recipientReview?.unfinished == true)
                     }
                 }.font(.callout).padding(.horizontal, 4)
             }

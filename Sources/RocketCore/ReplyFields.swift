@@ -68,8 +68,13 @@ package struct ReplyFields: Codable, Equatable, Sendable {
     package static func resolve(_ input: String, people: [Identity]) throws -> [String] {
         let text = input.split(whereSeparator: \.isNewline).joined(separator: ", ")
         if text.contains("<") {
-            let parsed = Address.parse(text, strict: true)
-            guard !parsed.isEmpty else { throw Problem("Check the pasted addresses.") }
+            let separated = text.replacingOccurrences(of: ";", with: ",")
+                .trimmingCharacters(in: CharacterSet(charactersIn: ", \t"))
+            let parsed = Address.parse(separated, strict: true)
+            // Don't swallow a bare address as part of the next display name.
+            guard !parsed.isEmpty, parsed.count == separated.count(where: { $0 == "@" }) else {
+                throw Problem("Separate the pasted addresses with commas.")
+            }
             return parsed
         }
         return try Address.resolve(text, people: people)

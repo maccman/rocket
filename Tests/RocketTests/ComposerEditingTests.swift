@@ -310,10 +310,8 @@ extension ComposerWindow {
         item.write("Reviewed copy", for: mode)
         item.write("Private", for: .team)
         model.db.items = [item]
-        model.focusComposer(for: item, team: false)
-        let window = ComposerWindow(
-            hosting: EditingConversation(model: model)
-                .transaction { $0.disablesAnimations = true })
+        model.focusComposer(for: item, team: true)
+        let window = ComposerWindow(hosting: EditingConversation(model: model))
         defer { window.close() }
         @MainActor func press(_ text: String, _ code: UInt16, _ modifiers: NSEvent.ModifierFlags = []) async throws {
             let event = try #require(
@@ -324,8 +322,21 @@ extension ComposerWindow {
             NSApp.sendEvent(event)
             try await Task.sleep(for: .milliseconds(90))
         }
+        _ = try await window.focusedBody("Private")
+        model.focusComposer(for: item, team: false)
         _ = try await window.focusedBody("Reviewed copy")
         #expect(model.recipientReview == nil)
+        try await press("T", 17, [.command, .shift])
+        let to = try await window.focusedBody("")
+        try #require(to.isFieldEditor)
+        to.insertText("incomplete@", replacementRange: to.selectedRange())
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(model.recipientReview?.unfinished == true)
+        model.focusComposer(for: item, team: true)
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(model.recipientReview?.id == mode && to.string == "incomplete@")
+        try await press("\u{1b}", 53)
+        #expect(model.recipientReview?.unfinished == false)
         try await press("c", 8, [.command, .shift])
         let cc = try await window.focusedBody("")
         #expect(model.recipientReview?.id == mode && cc.isFieldEditor)
@@ -358,6 +369,28 @@ extension ComposerWindow {
         _ = try await window.focusedBody("Reviewed copy")
         #expect(model.recipientReview == nil && model.pendingSend == nil)
         #expect(model.item?.text(for: .team) == "Private")
+    }
+}
+
+@Test @MainActor func undoingAnInferredTeamChangeKeepsFutureParticipantsAutomatic() async throws {
+    try await withInbox { model in
+        var item = Samples.support()
+        item.teamTo = nil
+        model.db.items = [item]
+        model.open(item.id)
+        let initial = model.db.conversation(for: try #require(model.item))
+        let inferred = try #require(initial.recipients(for: .team))
+        let member = try #require(inferred.to.first)
+        var selection = ReplyRecipientReview(in: initial, for: .team)
+        selection.include(member, false)
+        let edited = try #require(selection.preview(in: initial).proposed)
+        try InlineReply(model: model, conversation: initial, mode: .team).address(edited)
+        #expect(model.item?.teamTo == edited.to)
+        let changed = model.db.conversation(for: try #require(model.item))
+        try InlineReply(model: model, conversation: changed, mode: .team).address(inferred, inferTeam: true)
+        let restored = try #require(model.item)
+        #expect(restored.teamTo == nil && restored.draftRecipients?[Audience.team.key] == nil)
+        #expect(model.db.conversation(for: restored).displayedRecipients(for: .team) == inferred)
     }
 }
 
