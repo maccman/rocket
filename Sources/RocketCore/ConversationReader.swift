@@ -32,6 +32,17 @@ extension Conversation {
     }
 }
 
+extension Item {
+    /// Only actual replies after the reader's last position can clear the local dot.
+    /// A private note, a sent copy or manually marking the same message unread cannot.
+    package func unreadReply(in posts: [Post]) -> String? {
+        guard unread, let lastReadPostID, let read = posts.lastIndex(where: { $0.id == lastReadPostID }) else {
+            return nil
+        }
+        return posts[(read + 1)...].last(where: { !$0.mine })?.id
+    }
+}
+
 /// Capture the unread range before opening marks the thread read. The divider
 /// and history disclosure use its start independently of the scroll position.
 package struct UnreadRange {

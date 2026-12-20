@@ -159,7 +159,7 @@ extension Model {
                 }
                 let service = Service(token: try await credential.access(), transport: access.transport)
                 try await service.setMailRead(read, thread: thread)
-                edit(item.id) { $0.unread = !read }
+                edit(item.id) { setReadStatus(&$0, read: read) }
                 notify(read ? "Marked read in Gmail" : "Marked unread in Gmail")
             } catch { self.error = error.localizedDescription }
         }

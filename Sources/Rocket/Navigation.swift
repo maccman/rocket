@@ -176,14 +176,9 @@ extension Model {
         recentIDs.removeAll { $0 == id }
         recentIDs.insert(id, at: 0)
         recentIDs = Array(recentIDs.prefix(8))
-        let timeline =
-            root.usesTimeline
-            ? Conversation(item: root, linked: conversations.discussions[id] ?? [], team: db.team).posts : root.posts
+        let timeline = readerPosts(for: root)
         openingUnread = UnreadRange(item: root, posts: timeline)
-        edit(id) {
-            $0.unread = false
-            $0.lastReadPostID = timeline.last?.id
-        }
+        markRead(id, through: timeline.last?.id)
         if route.thread != nil {
             route.thread = id
         } else {
@@ -193,6 +188,36 @@ extension Model {
         }
         selectedMatch = match ?? matches(in: root).first?.id
     }
+
+    private func readerPosts(for root: Item) -> [Post] {
+        guard root.usesTimeline else { return root.posts }
+        return Conversation(item: root, linked: conversations.discussions[root.id] ?? [], team: db.team).posts
+    }
+
+    private func markRead(_ id: String, through postID: String?) {
+        edit(id) {
+            $0.unread = false
+            $0.lastReadPostID = postID
+        }
+    }
+
+    var canReadReply: Bool { appActive && quickLookup == nil && composing == nil && firstMessage == nil }
+
+    func readVisibleReply(in thread: String, postID: String) {
+        // A linked team reply can change the timeline without changing the root revision.
+        guard canReadReply, let item, item.id == thread,
+            item.unreadReply(in: readerPosts(for: item)) == postID
+        else { return }
+        markRead(thread, through: postID)
+    }
+
+    // An explicit choice in the reader takes precedence over any pending automatic read.
+    // Undo restores the dot while keeping the reader's position.
+    func setReadStatus(_ item: inout Item, read: Bool) {
+        item.unread = !read
+        if route.thread == item.id { item.lastReadPostID = readerPosts(for: item).last?.id }
+    }
+
     func step(_ delta: Int) {
         var list = rows
         guard !list.isEmpty else { return }
@@ -207,8 +232,9 @@ extension Model {
         if route.thread != nil { open(id) } else { selection = id }
     }
     func toggleRead(_ item: Item) {
-        guard let current = lookup(item.id), current.revision == item.revision else { return }
-        change(current, \.unread, to: !current.unread, notice: current.unread ? "Marked as read" : "Marked as unread")
+        guard let current = visibleItem(item.id), current.revision == item.revision else { return }
+        let undo = undoableEdit(current, fields: \.unread) { setReadStatus(&$0, read: current.unread) }
+        notify(current.unread ? "Marked as read" : "Marked as unread", undo: undo)
         if selection == current.id && route.filters.unreadOnly && current.unread { selection = nil }
     }
 

@@ -99,6 +99,7 @@ struct ConversationView: View {
         let current = search?.current.id
         let sender = m.searchPhrase.flatMap { item.matchingSender($0.text) }
         let unread = m.unreadRange(for: item)
+        let reply = UnreadReply(m, in: c)
         let details = outgoing.flatMap(OutgoingDetails.init)
         let directNotes = c.directWorkNoteIDs
         return ScrollViewReader { reader in
@@ -141,7 +142,7 @@ struct ConversationView: View {
                         } else if team && !c.internalOnly {
                             TeamMessage(m: m, c: c, post: post, outgoingDetails: preview ? details : nil) {
                                 replyTarget = .team
-                            }.searchTarget(.post(post.id), current: current)
+                            }.readerPost(post.id, current: current, unread: reply)
                                 .padding(.top, 12)
                                 .transition(preview ? .outgoingMessage : .identity)
                         } else if team {
@@ -157,7 +158,7 @@ struct ConversationView: View {
                                 mentions: Mention.sentHandles(in: post, people: c.members),
                                 outgoingDetails: preview ? details : nil
                             )
-                            .searchTarget(.post(post.id), current: current)
+                            .readerPost(post.id, current: current, unread: reply)
                             .padding(.top, first ? 16 : 3)
                             .transition(preview ? .outgoingMessage : .identity)
                             if !preview, let mail = post.mail, !mail.attachments.isEmpty {
@@ -183,7 +184,7 @@ struct ConversationView: View {
                                 outgoingDetails: preview ? details : nil
                             ) {
                                 replyTarget = target
-                            }.searchTarget(.post(post.id), current: current)
+                            }.readerPost(post.id, current: current, unread: reply)
                                 .padding(.top, direct ? 12 : (newDay ? 14 : 19))
                                 .transition(preview ? .outgoingMessage : .identity)
                         }

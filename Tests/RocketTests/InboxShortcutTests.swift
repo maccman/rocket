@@ -337,6 +337,23 @@ func archiveAndSnoozeAdvanceEvenWhenSearchStillMatchesTheThread(_ key: String) a
     }
 }
 
+@Test @MainActor func markUnreadWhileAReadIsPendingKeepsThatReplyUnread() async throws {
+    try await withInbox { m in
+        var item = Samples.support()
+        m.db.items = [item]
+        m.appActive = true
+        m.open(item.id)
+        let reply = Post("Anna", "Another detail for the invoice")
+        item.posts.append(reply)
+        item.revision = reply.id
+        m.mergeMail([item])
+        try #require(m.item?.unreadReply(in: item.posts) == reply.id)
+        #expect(m.press("U", flags: .shift))
+        m.readVisibleReply(in: item.id, postID: reply.id)
+        #expect(m.item?.unread == true && m.undoHistory.isEmpty)
+    }
+}
+
 @Test @MainActor func shortcutsOrganizeLocallyWithoutOpeningMail() async throws {
     try await withInbox { m in
         let row = try #require(m.rows.first { $0.unread })

@@ -10,7 +10,9 @@ In **People**, add a colleague or agent, verify the exact email address and sele
 
 ## Reading a conversation
 
-Conversations open at the bottom with the latest message above the composer. Scroll up to the **New messages** divider to see where unread messages start. If another message arrives while you’re reading further up, Rocket keeps your place. Use the new-message button to catch up. When you search for a sender’s email address, Rocket takes you to their last matching message.
+Conversations open at the bottom with the latest message above the composer. Scroll up to the **New messages** divider to see where unread messages start. When you search for a sender’s email address, Rocket takes you to their last matching message.
+
+Rocket clears the sidebar dot when a new reply stays in view briefly in the active window. Replies stay unread while you’re in another app or reading further up the thread. Rocket keeps your place until you scroll down or click the new-message button to catch up. Press **⇧U** to mark the conversation unread for later. These changes stay in Rocket and leave Gmail’s read status alone.
 
 Private agent notes appear in chronological order alongside emails and team messages. If you reply after a note marked **Only you**, your reply appears below it as soon as the **Undo** countdown starts. The note stays private.
 
