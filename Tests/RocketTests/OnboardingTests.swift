@@ -56,6 +56,26 @@ import Testing
         }
     }
 
+    @Test func aPendingDownloadCannotEnableTriageForAReplacementMailboxOrEngine() async {
+        await withInbox { m in
+            let original = Mailbox(email: "jamie@example.org", cursor: "1")
+            m.db.mailboxes = [original]
+            m.db.preferences.selectTriage(.onDevice)
+            let approved = Set(m.db.connections)
+            m.db.removeConnection(original.id)
+            m.db.mailboxes = [Mailbox(email: original.email, cursor: "2")]
+            m.activateDownloadedModel(for: approved)
+            #expect(m.db.preferences.triageSources?.isEmpty == true)
+            let current = Set(m.db.connections)
+            m.db.preferences.selectTriage(.appleIntelligence)
+            m.activateDownloadedModel(for: current)
+            #expect(m.db.preferences.triageSources?.isEmpty == true)
+            m.db.preferences.selectTriage(.onDevice)
+            m.activateDownloadedModel(for: current)
+            #expect(m.db.preferences.triageSources == [.gmail])
+        }
+    }
+
     @Test func skippingNeverGrantsAccessAndReplayingFromHelpPreservesExistingSettings() async {
         await withInbox { m in
             m.db.mailboxes = [Mailbox(email: "jamie@example.org", cursor: "1")]
@@ -124,6 +144,42 @@ import Testing
         #expect(callback("access_denied") == .denied)
         #expect(callback("untrusted_message") == .denied)
         #expect(callback("client_user_mismatch", state: "old") == nil)
+    }
+
+    @Test func deniedGoogleLoginReturnsAFailurePageWithoutExchangingOrEchoingDetails() async throws {
+        var response: Task<Data, Error>?
+        let login = GoogleLogin(
+            transport: Transport { _ in
+                Issue.record("A denied sign-in tried to exchange credentials")
+                throw SyncFailure.signIn
+            }
+        ) { url in
+            guard let fields = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
+                let state = fields.first(where: { $0.name == "state" })?.value,
+                let redirect = fields.first(where: { $0.name == "redirect_uri" })?.value,
+                redirect.hasPrefix("http://127.0.0.1:"),
+                let callback = URL(
+                    string: redirect + "?state=" + state
+                        + "&error=client_user_mismatch&error_description=private-detail")
+            else { return false }
+            response = Task { try await URLSession.shared.data(from: callback).0 }
+            return true
+        }
+        let timeout = Task {
+            try await Task.sleep(for: .seconds(5))
+            login.cancel()
+        }
+        defer { timeout.cancel() }
+        do {
+            _ = try await login.signIn(id: "demo.apps.googleusercontent.com", secret: "fixture")
+            Issue.record("Unexpected sign-in")
+        } catch {
+            #expect(error.localizedDescription.contains("another account"))
+        }
+        let request = try #require(response)
+        let text = String(decoding: try await request.value, as: UTF8.self)
+        #expect(text.contains("did not complete") && !text.contains("finish connecting"))
+        #expect(!text.contains("private-detail") && !text.contains("client_user_mismatch"))
     }
 
     @Test func previewLearnsCorrectionsSupportsUndoAndReadsOnlyTheOpenedThread() async {

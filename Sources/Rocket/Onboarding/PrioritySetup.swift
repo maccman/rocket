@@ -3,6 +3,13 @@ import RocketMetal
 import SwiftUI
 
 extension Model {
+    /// Downloading or checking progress is independent of the choice to start using d3.
+    /// Only apply the pending choice if a mailbox from that setup is still connected.
+    func activateDownloadedModel(for accounts: Set<Connection>) {
+        guard writable, db.preferences.triage == .onDevice, !accounts.isDisjoint(with: db.connections) else { return }
+        TriageSetup(model: self).setEnabled(true, for: .gmail)
+    }
+
     /// This flow can only enable local processing. Cloud providers require separate setup in Settings.
     func setupPriority(_ engine: TriageEngine, summaries enabled: Bool) {
         guard writable, engine == .local || engine.runsOnMac else { return }
@@ -12,9 +19,9 @@ extension Model {
         if engine == .onDevice && !deviceModel.installed {
             // No attempt to classify with a partial model. The app owns the download across steps.
             setup.setEnabled(false, for: .gmail)
+            let accounts = Set(db.connections)
             deviceModel.install { [weak self] in
-                guard let self, self.db.preferences.triage == .onDevice, !self.db.mailboxes.isEmpty else { return }
-                TriageSetup(model: self).setEnabled(true, for: .gmail)
+                self?.activateDownloadedModel(for: accounts)
             }
         } else {
             setup.setEnabled(engine.runsOnMac, for: .gmail)
@@ -35,7 +42,7 @@ struct PrioritySetup: View {
     private var primary: String {
         switch choice {
         case .appleIntelligence: "Use Apple Intelligence"
-        case .onDevice: device.installed ? "Use on-device AI" : device.busy ? "View download" : "Download model"
+        case .onDevice: "Use on-device AI"
         default: "Use local rules"
         }
     }
@@ -101,13 +108,22 @@ struct PrioritySetup: View {
                 }
         } actions: {
             Button("Skip for now") { m.skipSetupStep() }.buttonStyle(SetupLink())
-            Button(primary) {
-                refresh()
-                guard allowed else { return }
-                m.setupPriority(choice, summaries: summarize)
-                if choice == .onDevice && device.busy { downloading = true } else { m.showSetup(.assistant) }
+            if choice == .onDevice && (!device.installed || device.busy) {
+                let viewing = device.busy
+                Button(viewing ? "View download" : "Download model") {
+                    if !viewing && !device.busy && !device.installed { device.install() }
+                    downloading = true
+                }
+                .buttonStyle(SetupPrimary()).keyboardShortcut(.defaultAction).disabled(!allowed)
+            } else {
+                Button(primary) {
+                    refresh()
+                    guard allowed, choice != .onDevice || device.installed else { return }
+                    m.setupPriority(choice, summaries: summarize)
+                    m.showSetup(.assistant)
+                }
+                .buttonStyle(SetupPrimary()).keyboardShortcut(.defaultAction).disabled(!allowed)
             }
-            .buttonStyle(SetupPrimary()).keyboardShortcut(.defaultAction).disabled(!allowed)
         }
         .onAppear {
             refresh()
@@ -120,8 +136,10 @@ struct PrioritySetup: View {
         }
         .sheet(isPresented: $downloading) {
             VStack(alignment: .leading, spacing: 16) {
-                Text("Downloading the on-device model").font(.title2.bold())
-                Text("Rocket will use local rules until d3 is ready.").foregroundStyle(.secondary)
+                Text("On-device AI").font(.title2.bold())
+                Text(
+                    "Choose whether to use d3 for Priority across your Gmail accounts. You can continue setup while it downloads."
+                ).foregroundStyle(.secondary)
                 if let progress = device.progress {
                     ProgressView(value: progress) {
                         Text(progress == 1 ? "Verifying d3…" : "d3 mini · 3.7 GB")
@@ -134,21 +152,22 @@ struct PrioritySetup: View {
                     Text(device.installed ? "Installed" : "Download cancelled")
                 }
                 HStack {
-                    Spacer()
-                    Button(device.busy ? "Cancel download" : "Back") {
-                        if device.busy {
+                    if device.busy {
+                        Button("Cancel download") {
                             device.cancel()
-                            choice = .local
-                            m.setupPriority(.local, summaries: summarize)
+                            downloading = false
                         }
-                        downloading = false
-                    }.keyboardShortcut(.cancelAction)
-                    Button(device.busy ? "Continue in background" : "Continue setup") {
+                    }
+                    Spacer()
+                    Button("Back") { downloading = false }.keyboardShortcut(.cancelAction)
+                    Button(device.busy ? "Use d3 when ready" : "Use on-device AI") {
+                        guard m.setupStep == .priority else { return }
+                        m.setupPriority(.onDevice, summaries: summarize)
                         downloading = false
                         m.showSetup(.assistant)
-                    }.keyboardShortcut(.defaultAction).disabled(!device.busy && !device.installed)
+                    }.keyboardShortcut(.defaultAction).disabled(device.progress == nil && !device.installed)
                 }
-            }.padding(24).frame(width: 445).interactiveDismissDisabled()
+            }.padding(24).frame(width: 485).interactiveDismissDisabled()
         }
     }
 

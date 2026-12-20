@@ -26,7 +26,9 @@ Drag Rocket into Applications, open it and choose **Try the sample inbox**. Clic
 
 Choose **Get started** or press **⌘4** and choose **Add Gmail Account**. The guide helps you [create Google OAuth credentials](GOOGLE.md#connect-a-personal-gmail-account) with a browser agent or by hand. Download the Desktop app JSON from Google Cloud, import it into Rocket and sign in with the same account. Connecting your first account hides the samples.
 
-On first launch, continue to **Priority** to choose Apple Intelligence, the optional d3 download or local rules. You can skip the assistant step. Setting up writing tools checks your CLI sign-in, links the Rocket command and installs the **rocket-inbox** skill. **Suggest replies to new mail** requires a separate mailbox choice and approval. **Show agent notifications** controls the inbox, notifications and Dock count. Reports still arrive and remain available through Search and the agent report filter.
+On first launch, continue to **Priority** to choose Apple Intelligence, the optional d3 download or local rules. For d3, select **Download model**, then **Use d3 when ready** to continue setup while Rocket downloads the model. Viewing download progress leaves your sorting preferences unchanged.
+
+You can skip the assistant step. Setting up writing tools checks your CLI sign-in, links the Rocket command and installs the **rocket-inbox** skill. **Suggest replies to new mail** requires a separate mailbox choice and approval. **Show agent notifications** controls the inbox, notifications and Dock count. Reports still arrive and remain available through Search and the agent report filter.
 
 **Finish later** saves your place. Use the inbox reminder or **Help → Set Up Rocket** to return. If you leave during Google sign-in, import the JSON again when you come back.
 

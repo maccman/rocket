@@ -24,7 +24,8 @@ struct InboxPreview: View {
     let m: Model
     @State private var scope = InboxScope.priority
     @State private var details = false
-    @FocusState private var focused: String?
+    @FocusState private var focusedThread: String?
+    @FocusState private var focusedPriority: String?
 
     private var failed: [Mailbox] {
         m.db.activeMailboxes.filter { m.issues[$0.id] != nil || m.keychainRequired.contains($0.id) }
@@ -77,6 +78,7 @@ struct InboxPreview: View {
 
     var body: some View {
         let preview = m.setupPreview(scope)
+        let shortcutID = focusedPriority ?? focusedThread ?? preview.items.first(where: \.canCorrectPriority)?.id
         let interrupted = preview.all == 0 && !failed.isEmpty
         let state = status(empty: preview.all == 0)
         SetupPane(title: state.title, subtitle: state.detail, back: { m.showSetup(.assistant) }) {
@@ -105,9 +107,7 @@ struct InboxPreview: View {
                     } else {
                         ForEach(preview.items) { item in
                             if item.id != preview.items.first?.id { Divider() }
-                            row(
-                                item,
-                                shortcut: item.id == (focused ?? preview.items.first(where: \.canCorrectPriority)?.id))
+                            row(item, shortcut: item.id == shortcutID)
                         }
                     }
                 }.setupCard()
@@ -164,8 +164,9 @@ struct InboxPreview: View {
                     Text(item.date, format: .relative(presentation: .named, unitsStyle: .abbreviated))
                         .font(.callout).foregroundStyle(.secondary)
                 }.contentShape(Rectangle())
-            }.buttonStyle(.plain).focused($focused, equals: item.id)
+            }.buttonStyle(.plain).focused($focusedThread, equals: item.id)
             PriorityButton(m: m, item: item)
+                .focused($focusedPriority, equals: item.id)
                 .buttonStyle(.plain).labelStyle(.iconOnly).font(.title3).foregroundStyle(Color.rocket)
                 .keyboardShortcut(shortcut ? KeyboardShortcut("p", modifiers: .shift) : nil)
         }.padding(.horizontal, 16).padding(.vertical, 12)

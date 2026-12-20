@@ -290,7 +290,11 @@ enum Vault {
                 ))
         case .granted(let value): result = .success(value)
         }
-        let text = "Return to Rocket to finish connecting your account."
+        let text: String
+        switch result {
+        case .success: text = "Return to Rocket to finish connecting your account."
+        case .failure: text = "Google sign-in did not complete. Return to Rocket for details or to try again."
+        }
         let message =
             "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n" + text
         connection.send(content: Data(message.utf8), completion: .contentProcessed { _ in connection.cancel() })
