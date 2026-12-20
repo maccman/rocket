@@ -337,6 +337,25 @@ func archiveAndSnoozeAdvanceEvenWhenSearchStillMatchesTheThread(_ key: String) a
     }
 }
 
+@Test @MainActor func markUnreadWhileAReadIsPendingKeepsThatReplyUnread() async throws {
+    try await withInbox { m in
+        var db = linkedInbox()
+        var discussion = db.items.removeLast()
+        let item = db.items[0]
+        m.db = db
+        m.appActive = true
+        m.open(item.id)
+        // Linked mail can have the same timestamp as the message already in view.
+        discussion.posts[0].date = item.date
+        m.mergeMail([discussion])
+        let posts = m.db.conversation(for: item).posts
+        try #require(m.item?.unreadReply(in: posts) == discussion.revision)
+        #expect(m.press("U", flags: .shift))
+        m.readVisibleReply(in: item.id, postID: discussion.revision)
+        #expect(m.item?.unread == true && m.undoHistory.isEmpty)
+    }
+}
+
 @Test @MainActor func shortcutsOrganizeLocallyWithoutOpeningMail() async throws {
     try await withInbox { m in
         let row = try #require(m.rows.first { $0.unread })

@@ -178,7 +178,12 @@ extension Model {
             move(item, to: item.bucket.isFiltered || route.page.isMailSection ? .inbox : .needs)
         case .toggleRead: toggleRead(item)
         case .markUnread:
-            if !item.unread { toggleRead(item) }
+            if !item.unread {
+                toggleRead(item)
+            } else if route.thread == item.id, let reply = item.unreadReply(in: readerPosts(for: item)) {
+                // The shortcut can arrive before a visible reply has cleared its dot.
+                edit(item.id) { $0.lastReadPostID = reply }
+            }
         case .changePriority:
             guard let action = priorityAction(item) else { return false }
             correctPriority(item, to: action == .priority)

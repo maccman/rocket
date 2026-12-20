@@ -26,6 +26,46 @@ struct UnreadDivider: View {
     private var line: some View { Rectangle().frame(height: 1).opacity(0.35) }
 }
 
+/// Wait for a reply to stay in view, even when it arrived while the reader was inactive.
+struct UnreadReply: View {
+    let model: Model
+    let thread: String
+    let postID: String
+    @Environment(\.appearsActive) private var active
+    @Environment(\.isEnabled) private var enabled
+    @State private var visible = false
+
+    init?(_ model: Model, in conversation: Conversation) {
+        guard let id = conversation.item.unreadReply(in: conversation.posts) else { return nil }
+        self.model = model
+        thread = conversation.item.id
+        postID = id
+    }
+
+    var body: some View {
+        let reading = visible && active && enabled && model.canReadReply
+        GeometryReader { geometry in
+            // Require most of a short reply or a few lines of a long one.
+            let threshold = min(0.8, 96 / max(geometry.size.height, 1))
+            Color.clear.onScrollVisibilityChange(threshold: threshold) { visible = $0 }
+        }
+        .task(id: reading) {
+            guard reading else { return }
+            do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
+            if !Task.isCancelled { model.readVisibleReply(in: thread, postID: postID) }
+        }
+    }
+}
+
+extension View {
+    func readerPost(_ id: String, current: MessageMatch.ID?, unread: UnreadReply?) -> some View {
+        background {
+            if unread?.postID == id { unread }
+        }
+        .searchTarget(.post(id), current: current)
+    }
+}
+
 /// Respect a reader who has scrolled back. The button sits just above the pinned composer.
 struct ReadingPosition: ViewModifier {
     let reader: ScrollViewProxy
@@ -78,7 +118,8 @@ struct ReadingPosition: ViewModifier {
                 following = new.nearBottom
                 if new.nearBottom { additions = 0 }
             }
-            .onChange(of: entries.map(\.id)) { old, new in
+            // Capture the position before the new row itself increases the distance to the bottom.
+            .onChange(of: entries.map(\.id)) { [following] old, new in
                 guard let last = entries.last, old.last != last.id, last.id != outgoingID.map(MessageMatch.ID.post),
                     new.count > old.count
                 else { return }

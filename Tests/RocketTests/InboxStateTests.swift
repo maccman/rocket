@@ -5,7 +5,7 @@ import Testing
 @testable import Rocket
 @testable import RocketCore
 
-private func linkedInbox() -> Inbox {
+func linkedInbox() -> Inbox {
     let box = Mailbox(email: "support@studio.example", cursor: "1")
     let posts = Samples.support().posts
     func thread(_ id: String, post: Post) -> Item {
@@ -24,6 +24,39 @@ private func linkedInbox() -> Inbox {
     db.mailboxes = [box]
     db.items = [thread("customer", post: posts[0]), thread("discussion", post: team)]
     return db
+}
+
+@Test @MainActor func readingLinkedRepliesChecksTheLatestMessageEvenWhenTheRootRevisionIsUnchanged() async throws {
+    try await withInbox { m in
+        m.db = linkedInbox()
+        let root = m.db.items[0]
+        var discussion = m.db.items[1]
+        m.open(root.id)
+        m.appActive = true
+        let opened = m.openingUnread
+        for id in ["first", "second"] {
+            var reply = discussion.posts[0]
+            reply.id = id
+            reply.date = discussion.date.addingTimeInterval(60)
+            discussion.posts.append(reply)
+            discussion.revision = id
+            m.mergeMail([discussion])
+        }
+        #expect(m.item?.revision == root.revision && m.overview.priorityUnread == 1)
+        m.readVisibleReply(in: root.id, postID: "first")
+        #expect(m.item?.unread == true)
+        m.toggleLookup()
+        m.readVisibleReply(in: root.id, postID: "second")
+        #expect(m.item?.unread == true)
+        m.toggleLookup()
+        m.readVisibleReply(in: root.id, postID: "second")
+        #expect(m.item?.lastReadPostID == "second" && m.item?.unread == false)
+        #expect(m.overview.priorityUnread == 0 && m.rows.first?.unread == false)
+        #expect(m.openingUnread?.first == opened?.first && m.openingUnread?.latest == opened?.latest)
+        m.save()
+        let stored = try m.writer.load()
+        #expect(stored.items.first?.lastReadPostID == "second" && stored.items.first?.unread == false)
+    }
 }
 
 @Test @MainActor func inboxEditsRefreshLinkedTextWithoutMixingAudiencesOrMailboxes() async throws {

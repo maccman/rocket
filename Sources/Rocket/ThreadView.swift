@@ -22,6 +22,7 @@ struct ThreadView: View {
         let sent = item.posts.last.flatMap { $0.mine && item.sample ? $0 : nil }
         let arrival = outgoing?.post ?? sent
         let unread = m.unreadRange(for: item)
+        let reply = UnreadReply(m, in: conversation)
         VStack(spacing: 0) {
             ReaderBar(m: m, conversation: conversation, showingEarlier: .constant(false))
             ScrollViewReader { reader in
@@ -40,7 +41,7 @@ struct ThreadView: View {
                             case .message:
                                 if unread?.first == post.id { UnreadDivider() }
                                 messageCard(post, agent: item.source.agent && !post.mine)
-                                    .searchTarget(.post(post.id), current: search?.current.id)
+                                    .readerPost(post.id, current: search?.current.id, unread: reply)
                                     .transition(post.id == sent?.id ? .outgoingMessage : .identity)
                                 if let mail = post.mail {
                                     MailAttachments(

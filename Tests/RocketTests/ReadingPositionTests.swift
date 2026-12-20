@@ -10,7 +10,11 @@ private struct SampleReader: View {
 
     var body: some View {
         if let item = model.item {
-            ConversationView(m: model, item: item).id(item.id).environment(model.photos)
+            if item.usesTimeline {
+                ConversationView(m: model, item: item).id(item.id).environment(model.photos)
+            } else {
+                ThreadView(m: model, item: item).id(item.id).environment(model.photos)
+            }
         }
     }
 }
@@ -21,6 +25,157 @@ private struct SampleReader: View {
         if let scroll = timeline(in: child) { return scroll }
     }
     return nil
+}
+
+@MainActor private func waitForRead(_ model: Model) async throws {
+    for _ in 0..<60 where model.item?.unread == true {
+        try await Task.sleep(for: .milliseconds(50))
+    }
+    try #require(model.item?.unread == false)
+}
+
+@Test @MainActor func recurringReportWaitsForTheReaderWindowToBecomeActive() async throws {
+    _ = NSApplication.shared
+    try await withInbox { model in
+        func report(_ event: String) throws -> Item {
+            try AgentNotice(
+                source: .local, agent: "Build", thread: "test", event: event, title: "Build \(event)",
+                body: "Review \(event)", date: .now
+            ).item()
+        }
+        let first = try report("one")
+        model.db = Inbox()
+        model.db.receive([first])
+        model.open(first.id)
+        model.appActive = true
+        let reader = SampleReader(model: model)
+        let window = ComposerWindow(hosting: reader.environment(\.appearsActive, false))
+        defer { window.close() }
+        let update = try report("two")
+        model.db.receive([update])
+        try await Task.sleep(for: .milliseconds(700))
+        #expect(model.db.unreadNotifications == 1 && model.item?.lastReadPostID == first.revision)
+        window.contentView = NSHostingView(rootView: reader.environment(\.appearsActive, true))
+        try await waitForRead(model)
+        #expect(model.db.unreadNotifications == 0 && model.item?.lastReadPostID == update.revision)
+    }
+}
+
+@Test @MainActor func visibleRepliesClearTheSidebarWithoutReopeningOrUndoingMarkUnread() async throws {
+    _ = NSApplication.shared
+    try await withInbox { model in
+        let box = Mailbox(email: "me@example.org", cursor: "1")
+        model.db = Inbox()
+        model.db.mailboxes = [box]
+        model.automaticSummaries = false
+        var messages = [[String: Any]]()
+        @MainActor func receive(_ id: String, _ body: String) throws {
+            messages.append([
+                "id": id, "labelIds": ["INBOX", "STARRED", "UNREAD"], "snippet": body,
+                "internalDate": String(Int(model.clock.timeIntervalSince1970 * 1000) + messages.count),
+                "payload": [
+                    "headers": [
+                        ["name": "From", "value": "Anna <anna@example.org>"],
+                        ["name": "To", "value": box.email], ["name": "Subject", "value": "Invoice"],
+                    ]
+                ],
+            ])
+            let parsed = try #require(
+                Service.parseThread(JSON(["messages": messages]), id: "invoice", account: box.email))
+            let item = box.localItem(parsed)
+            model.integrate(MailBatch(mailbox: box, items: [item], initial: false, arrivals: [item.id]))
+        }
+        try receive("first", String(repeating: "Line item on the original invoice.\n", count: 36))
+        model.open(box.threadID("invoice"))
+        model.appActive = true
+        let window = ComposerWindow(hosting: SampleReader(model: model).environment(\.appearsActive, true))
+        defer { window.close() }
+        try await Task.sleep(for: .milliseconds(150))
+
+        try receive("second", "Please keep the original invoice number.")
+        #expect(model.rows.first?.unread == true && model.overview.priorityUnread == 1)
+        try await waitForRead(model)
+        let current = try #require(model.item)
+        #expect(current.lastReadPostID == "second")
+        #expect(current.posts.last?.mail?.hints?.unread == true)
+        #expect(model.rows.first?.unread == false && model.overview.priorityUnread == 0 && model.overview.unread == 0)
+        #expect(model.openingUnread == nil && model.undoHistory.isEmpty)
+
+        model.toggleRead(current)
+        try await Task.sleep(for: .milliseconds(700))
+        #expect(model.rows.first?.unread == true)
+        model.undo()
+        model.appActive = false
+        try receive("third", "One more thing, could you check the date?")
+        try await Task.sleep(for: .milliseconds(700))
+        #expect(model.rows.first?.unread == true && model.item?.lastReadPostID == "second")
+        model.appActive = true
+        try await waitForRead(model)
+        #expect(model.item?.lastReadPostID == "third")
+
+        try receive("fourth", "Could you also send a receipt?")
+        model.toggleRead(try #require(model.item))
+        model.undo()
+        try await Task.sleep(for: .milliseconds(700))
+        #expect(model.item?.unread == true && model.item?.lastReadPostID == "fourth")
+
+        try receive("fifth", "Actually, I found it.")
+        try await Task.sleep(for: .milliseconds(100))
+        model.back()
+        try await Task.sleep(for: .milliseconds(600))
+        #expect(model.rows.first?.unread == true && model.rows.first?.lastReadPostID == "fourth")
+    }
+}
+
+@Test(arguments: [1, 75]) @MainActor
+func unreadReplyWaitsUntilTheMessageIsVisibleAboveTheComposer(lines: Int) async throws {
+    _ = NSApplication.shared
+    try await withInbox { model in
+        var item = Samples.support()
+        item.notes = []
+        item.replyProposal = nil
+        item.posts[4].text = String(repeating: "Earlier discussion.\n", count: 60)
+        model.db.items = [item]
+        model.automaticSummaries = false
+        model.open(item.id)
+        model.appActive = true
+        let window = ComposerWindow(hosting: SampleReader(model: model).environment(\.appearsActive, true))
+        defer { window.close() }
+        try await Task.sleep(for: .milliseconds(150))
+        let host = try #require(window.contentView)
+        let scroll = try #require(timeline(in: host))
+        let document = try #require(scroll.documentView)
+        let previousHeight = document.frame.height
+        @MainActor func scrollTo(_ top: CGFloat) {
+            NotificationCenter.default.post(name: NSScrollView.willStartLiveScrollNotification, object: scroll)
+            scroll.contentView.scroll(to: NSPoint(x: 0, y: top))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            NotificationCenter.default.post(name: NSScrollView.didLiveScrollNotification, object: scroll)
+            NotificationCenter.default.post(name: NSScrollView.didEndLiveScrollNotification, object: scroll)
+        }
+        scrollTo(60)
+        try await Task.sleep(for: .milliseconds(100))
+        try #require(abs(scroll.documentVisibleRect.minY - 60) <= 1)
+        var reply = item.posts[3]
+        reply.id = "more"
+        reply.text = String(repeating: "One more question about this invoice.\n", count: lines)
+        reply.date = .now
+        item.posts.append(reply)
+        item.revision = reply.id
+        model.merge([item])
+        try await Task.sleep(for: .milliseconds(700))
+        #expect(model.item?.unread == true)
+        #expect(abs(scroll.documentVisibleRect.minY - 60) <= 1)
+
+        let visibleHeight = scroll.documentVisibleRect.height - scroll.contentInsets.bottom
+        #expect(scroll.contentInsets.bottom > 80)
+        scrollTo(previousHeight - visibleHeight - 15)
+        try await Task.sleep(for: .milliseconds(700))
+        #expect(model.item?.unread == true)
+        scrollTo(min(previousHeight + 180, document.frame.height) - visibleHeight)
+        try await waitForRead(model)
+        #expect(model.item?.lastReadPostID == reply.id)
+    }
 }
 
 @Test(arguments: [true, false], [1, 32]) @MainActor
