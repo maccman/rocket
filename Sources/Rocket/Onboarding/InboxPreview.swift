@@ -107,7 +107,7 @@ struct InboxPreview: View {
                     } else {
                         ForEach(preview.items) { item in
                             if item.id != preview.items.first?.id { Divider() }
-                            row(item, shortcut: item.id == shortcutID)
+                            row(item)
                         }
                     }
                 }.setupCard()
@@ -136,6 +136,16 @@ struct InboxPreview: View {
             }
         }
         .onAppear { scope = m.db.preferences.preferAll == true ? .all : .priority }
+        .background {
+            InboxKeyMonitor { event in
+                guard m.setupStep == .inbox, event.rocketShortcut == .changePriority,
+                    let item = preview.items.first(where: { $0.id == shortcutID }),
+                    let action = m.priorityAction(item)
+                else { return false }
+                if !event.isARepeat { m.correctPriority(item, to: action == .priority) }
+                return true
+            }
+        }
         .sheet(isPresented: $details) {
             VStack(alignment: .leading, spacing: 20) {
                 Text("Gmail sync").font(.title2.bold())
@@ -148,7 +158,7 @@ struct InboxPreview: View {
         }
     }
 
-    private func row(_ item: Item, shortcut: Bool) -> some View {
+    private func row(_ item: Item) -> some View {
         let name = m.conversationName(for: item)
         return HStack(spacing: 15) {
             Button {
@@ -164,11 +174,12 @@ struct InboxPreview: View {
                     Text(item.date, format: .relative(presentation: .named, unitsStyle: .abbreviated))
                         .font(.callout).foregroundStyle(.secondary)
                 }.contentShape(Rectangle())
-            }.buttonStyle(.plain).focused($focusedThread, equals: item.id)
-            PriorityButton(m: m, item: item)
-                .focused($focusedPriority, equals: item.id)
-                .buttonStyle(.plain).labelStyle(.iconOnly).font(.title3).foregroundStyle(Color.rocket)
-                .keyboardShortcut(shortcut ? KeyboardShortcut("p", modifiers: .shift) : nil)
+            }.buttonStyle(.plain).focusable().focused($focusedThread, equals: item.id)
+            if item.canCorrectPriority {
+                PriorityButton(m: m, item: item)
+                    .focusable().focused($focusedPriority, equals: item.id)
+                    .buttonStyle(.plain).labelStyle(.iconOnly).font(.title3).foregroundStyle(Color.rocket)
+            }
         }.padding(.horizontal, 16).padding(.vertical, 12)
     }
 }
