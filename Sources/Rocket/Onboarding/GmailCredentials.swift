@@ -33,13 +33,13 @@ struct GmailCredentials: View {
     let back: () -> Void
     let connected: () -> Void
 
-    private enum Page { case agent, manual, download, review }
+    private enum Page { case reconnect, agent, manual, download, review }
     private enum Panel: String, Identifiable {
         case preview, help
         var id: Self { self }
     }
 
-    @State private var page: Page = .agent
+    @State private var page: Page
     @State private var previous: Page = .agent
     @State private var panel: Panel?
     @State private var copied = false
@@ -47,10 +47,23 @@ struct GmailCredentials: View {
     @State private var targeted = false
     @State private var filename: String?
 
+    init(
+        m: Model, setup: AccountSetup, advanced: (() -> Void)? = nil,
+        back: @escaping () -> Void, connected: @escaping () -> Void
+    ) {
+        self.m = m
+        self.setup = setup
+        self.advanced = advanced
+        self.back = back
+        self.connected = connected
+        _page = State(initialValue: setup.reconnecting == nil ? .agent : .reconnect)
+    }
+
     private var busy: Bool { setup.task != nil }
     private var owner: String? { setup.reconnecting.flatMap { m.db.mailbox(for: $0)?.email } }
     private var title: String {
         switch page {
+        case .reconnect: return "Reconnect Gmail"
         case .agent, .manual:
             if owner != nil { return "Reconnect Gmail" }
             return m.db.mailboxes.isEmpty ? "Connect Gmail" : "Add a Gmail account"
@@ -59,7 +72,7 @@ struct GmailCredentials: View {
         }
     }
     private var subtitle: String {
-        if let owner, page != .download {
+        if let owner, page != .download && page != .reconnect {
             return "Use the Google Cloud credentials for \(owner) and sign in with that account to resume syncing."
         }
         switch page {
@@ -76,6 +89,9 @@ struct GmailCredentials: View {
         case .download:
             return
                 "Paste the instructions into your browser agent. It’ll pause so you can review Google’s form and create an OAuth client for Rocket."
+        case .reconnect:
+            return
+                "Sign in again to update permissions or resume syncing. Your mail, drafts and import progress stay in place."
         case .review:
             return "Use the Google account you used to create these credentials."
         }
@@ -84,12 +100,23 @@ struct GmailCredentials: View {
     var body: some View {
         SetupPane(title: title, subtitle: subtitle, backLabel: backLabel, back: goBack) {
             switch page {
+            case .reconnect: reconnect
             case .agent, .manual: guide
             case .download: download
             case .review: review
             }
         } actions: {
             switch page {
+            case .reconnect:
+                if busy {
+                    ProgressView().controlSize(.small)
+                    Text("Checking Keychain…").foregroundStyle(.secondary)
+                } else {
+                    Button("Choose JSON file…", action: choose).buttonStyle(SetupLink())
+                    Button("Use Keychain credentials") {
+                        setup.reuseClient(from: m) { reviewClient(filename: nil) }
+                    }.buttonStyle(SetupPrimary()).keyboardShortcut(.defaultAction).disabled(owner == nil)
+                }
             case .agent:
                 Button("I have a JSON file", action: choose).buttonStyle(SetupLink())
                 copyButton
@@ -143,12 +170,14 @@ struct GmailCredentials: View {
     }
 
     private var backLabel: String {
+        if page == .reconnect { return "Cancel" }
+        if setup.reconnecting != nil && (page == .agent || page == .manual) { return "Back" }
         if busy { return "Cancel sign-in" }
         return advanced != nil && (page == .agent || page == .manual) ? "Cancel" : "Back"
     }
 
     private func goBack() {
-        if busy {
+        if busy && page != .reconnect {
             setup.cancelSignIn()
             return
         }
@@ -157,7 +186,11 @@ struct GmailCredentials: View {
             setup.cancel()
             page = previous
         case .download: page = .agent
-        case .agent, .manual: back()
+        case .agent, .manual:
+            if setup.reconnecting != nil { page = .reconnect } else { back() }
+        case .reconnect:
+            setup.cancel()
+            back()
         }
     }
 
@@ -199,6 +232,28 @@ struct GmailCredentials: View {
                 text.font(.system(size: 14)).lineSpacing(2).foregroundStyle(.secondary).tint(.rocket)
             }.frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    @ViewBuilder private var reconnect: some View {
+        HStack(spacing: 13) {
+            Mark(source: .gmail, size: 26).frame(width: 36)
+            SetupLabel(owner ?? "Account disconnected", "Use the same Google account when you sign in.")
+        }.padding(14).setupCard()
+        line(
+            "key", "Reuse your OAuth credentials",
+            Text(
+                "Rocket can look up this mailbox’s Google Cloud client in Keychain. You’ll review it before signing in."
+            ))
+        line(
+            "arrow.down.doc", "Use a different Google Cloud client",
+            Text(
+                "If you replaced the client or used a temporary token, choose a Desktop app JSON file or create new credentials."
+            ))
+        HStack {
+            Button("Get new OAuth credentials") { page = .agent }
+            Spacer()
+            if let advanced { Button("Advanced…", action: advanced) }
+        }.buttonStyle(SetupLink()).disabled(busy)
     }
 
     @ViewBuilder private var guide: some View {
@@ -248,7 +303,7 @@ struct GmailCredentials: View {
             }.buttonStyle(.plain).foregroundStyle(.secondary)
             Spacer()
         }.font(.callout).padding(.leading, 50)
-        if let advanced {
+        if let advanced, setup.reconnecting == nil {
             HStack {
                 if let desktop = setup.desktop {
                     Button("Use saved OAuth credentials") {

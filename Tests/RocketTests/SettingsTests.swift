@@ -313,16 +313,19 @@ private func desktopClient() throws -> DesktopClient {
 private final class AccountFixture: Sendable {
     let mailbox = Mailbox(email: "home@example.org", cursor: "101")
     let tokens = Mutex<[String: String]>([:])
+    let grants = Mutex<[String: Credential]>([:])
     let requests = Mutex(0)
 
     var access: AccountAccess {
         AccountAccess(
             read: { [self] connection, _ in
+                if let credential = grants.withLock({ $0[connection.key] }) { return credential }
                 let token = tokens.withLock { $0[connection.key] }
                 return Credential(token: try #require(token))
             },
             save: { [self] key, credential in
                 if credential.token == "locked" { throw Problem("Can't save account") }
+                grants.withLock { $0[key] = credential }
                 tokens.withLock { $0[key] = credential.token }
             },
             remove: { _ in throw Problem("Can't remove account") },
@@ -458,7 +461,72 @@ private final class AccountFixture: Sendable {
             #expect(model.db.preferences.onboarding == nil)
             setup.cancel()
             #expect(setup.projectID == nil && setup.secret.isEmpty && setup.client.isEmpty)
+
+            // A later reconnect should recover only the client for this mailbox, without a new sign-in.
+            let reconnect = AccountSetup(reconnecting: added.id, desktop: configured)
+            var ready = false
+            reconnect.reuseClient(from: model) { ready = true }
+            await reconnect.task?.value
+            #expect(ready && !reconnect.builtIn && reconnect.canConnect)
+            #expect(reconnect.client == "test.apps.googleusercontent.com" && reconnect.secret == "fixture")
+            #expect(reconnect.projectID == "fixture-id")
+            reconnect.cancel()
+            #expect(reconnect.secret.isEmpty && reconnect.projectID == nil)
+
+            let other = AccountSetup(reconnecting: existing.id, desktop: nil)
+            other.reuseClient(from: model) { Issue.record("A temporary token cannot supply a client") }
+            await other.task?.value
+            #expect(!other.canConnect && other.issue != nil && other.secret.isEmpty)
+            #expect(fixture.tokens.withLock { $0 } == [existing.id.key: "original", added.id.key: "grant"])
         }
+    }
+
+    @Test func addingTheSameGoogleAccountTwiceKeepsTheExistingMailboxAndGrant() async throws {
+        try await withAccount { model, fixture in
+            let existing = fixture.mailbox
+            model.db.mailboxes = [existing]
+            model.db.setPaused(true, for: existing.id)
+            fixture.tokens.withLock { $0[existing.id.key] = "original" }
+            let login = Login()
+            let setup = AccountSetup(desktop: nil, makeLogin: { login })
+            try #require(setup.importClient { try desktopClient() })
+            setup.connect(to: model) { Issue.record("Connected an existing mailbox twice") }
+            let task = try #require(setup.task)
+            await task.value
+            #expect(setup.issue?.localizedDescription.contains("Manage → Reconnect") == true)
+            #expect(setup.canConnect && model.db.mailboxes == [existing] && model.paused(existing.id))
+            #expect(fixture.tokens.withLock { $0 } == [existing.id.key: "original"])
+            #expect(fixture.grants.withLock { $0.isEmpty })
+        }
+    }
+
+    @Test func addingAnAccountCannotReadKeychainAndCancellingReconnectDiscardsALateRead() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let pause = Pause()
+        let box = Mailbox(email: "jamie@example.org", cursor: "123")
+        var access = AccountFixture().access
+        access.read = { connection, interactive in
+            #expect(connection == box.id && interactive)
+            await pause.suspend()
+            return Credential(token: "unused", clientID: "test.apps.googleusercontent.com", secret: "fixture")
+        }
+        let model = Model(folder: folder, contactPermission: nil, access: access)
+        defer {
+            model.stop()
+            try? FileManager.default.removeItem(at: folder)
+        }
+        model.db.mailboxes = [box]
+        let adding = AccountSetup(desktop: nil)
+        adding.reuseClient(from: model) { Issue.record("New account used another client") }
+        #expect(adding.task == nil && !adding.canConnect)
+        let reconnect = AccountSetup(reconnecting: box.id, desktop: nil)
+        reconnect.reuseClient(from: model) { Issue.record("Cancelled Keychain read completed") }
+        let task = try #require(reconnect.task)
+        try await pause.waitUntilSuspended()
+        reconnect.cancel()
+        pause.resume()
+        await task.value
+        #expect(!reconnect.canConnect && reconnect.secret.isEmpty && reconnect.issue == nil)
     }
 
     @Test func cancelledSignInCanRetryWithTheSameJSONWithoutSavingAPartialAccount() async throws {

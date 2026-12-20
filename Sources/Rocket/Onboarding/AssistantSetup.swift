@@ -196,10 +196,9 @@ struct AssistantSetup: View {
             select: {
                 if agent != choice { grant = nil }
                 agent = choice
-            }
-        ) {
-            Mark(source: source, size: 26).frame(width: 36, height: 36)
-        }
+            },
+            icon: { Mark(source: source, size: 26).frame(width: 36, height: 36) }
+        )
     }
 
     private func detectTools() {

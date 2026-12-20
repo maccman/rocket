@@ -13,13 +13,17 @@ package struct DesktopClient: Decodable, Sendable {
 
     package static func read(_ data: Data) throws -> DesktopClient {
         struct Download: Decodable { let installed: DesktopClient }
-        guard let client = try? JSONDecoder().decode(Download.self, from: data).installed,
-            client.id.wholeMatch(of: /[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com/) != nil,
-            !client.secret.trimmed.isEmpty
+        let client = try? JSONDecoder().decode(Download.self, from: data).installed
+        return try validated(id: client?.id, secret: client?.secret, projectID: client?.projectID)
+    }
+
+    package static func validated(id: String?, secret: String?, projectID: String?) throws -> DesktopClient {
+        guard let id, let secret, id.wholeMatch(of: /[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com/) != nil,
+            !secret.trimmed.isEmpty
         else {
             throw Problem("Choose credentials for a Desktop app. A web client, API key or service account won’t work.")
         }
-        return client
+        return DesktopClient(id: id, secret: secret, projectID: projectID)
     }
 }
 

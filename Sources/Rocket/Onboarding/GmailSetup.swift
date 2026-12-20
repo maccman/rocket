@@ -6,11 +6,13 @@ struct GmailSetup: View {
     let setup: AccountSetup
     @State private var adding = false
 
+    private func goBack() {
+        if adding { adding = false } else { m.showSetup(.welcome) }
+    }
+
     var body: some View {
         if m.db.mailboxes.isEmpty || adding {
-            GmailCredentials(m: m, setup: setup) {
-                if adding { adding = false } else { m.showSetup(.welcome) }
-            } connected: {
+            GmailCredentials(m: m, setup: setup, back: goBack) {
                 adding = false
             }
         } else {
@@ -19,7 +21,7 @@ struct GmailSetup: View {
                 subtitle: m.activeImport == nil
                     ? "You can manage these accounts in Settings → Connections."
                     : "Keep setting up Rocket while the rest of your mail syncs.",
-                back: { m.showSetup(.welcome) }
+                back: goBack
             ) {
                 MailboxProgress(m: m) { adding = true }
                 SetupHint("info.circle", "You can load earlier mail from Search at any time.")
