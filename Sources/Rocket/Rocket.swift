@@ -249,9 +249,6 @@ struct RootView: View {
                             : model.newMessage == nil ? "New message with attachments" : "Attach to message",
                         accept: model.attachToMessage)
                 )
-                .onOpenURL { url in
-                    if url.isFileURL { model.attachToMessage([.local(url)]) }
-                }
                 .background {
                     InboxKeyMonitor { event in
                         model.handleInboxKey(event, editor: event.window?.firstResponder as? NSText)
@@ -262,6 +259,7 @@ struct RootView: View {
 
     var body: some View {
         mainContent
+            .onOpenURL { model.handleOpenURL($0) }
             .onChange(of: model.db.mcpAccounts, initial: true) { model.configureMCP() }
             .onChange(of: model.settingsRequest) { openSettings() }
             .onChange(of: model.db.preferences.showSample) { _, visible in

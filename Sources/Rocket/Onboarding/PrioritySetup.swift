@@ -11,11 +11,15 @@ extension Model {
     }
 
     /// This flow can only enable local processing. Cloud providers require separate setup in Settings.
-    func setupPriority(_ engine: TriageEngine, summaries enabled: Bool) {
+    func setupPriority(_ engine: TriageEngine, summaries enabled: Bool?) {
         guard writable, engine == .local || engine.runsOnMac else { return }
         let setup = TriageSetup(model: self)
         setup.select(engine)
-        automaticSummaries = enabled && summaries.available()
+        if let enabled, summaries.available() {
+            automaticSummaries = enabled
+        } else if db.preferences.onboarding?.firstRun == true && db.preferences.automaticSummaries == nil {
+            automaticSummaries = false
+        }
         if engine == .onDevice && !deviceModel.installed {
             // No attempt to classify with a partial model. The app owns the download across steps.
             setup.setEnabled(false, for: .gmail)
@@ -39,6 +43,7 @@ struct PrioritySetup: View {
     @State private var downloading = false
 
     private var device: DeviceModel { m.deviceModel }
+    private var summaryChoice: Bool? { reason == nil ? summarize : nil }
     private var primary: String {
         switch choice {
         case .appleIntelligence: "Use Apple Intelligence"
@@ -74,7 +79,7 @@ struct PrioritySetup: View {
                     selected: choice == .local,
                     select: {
                         choice = .local
-                        summarize = false
+                        if reason == nil { summarize = false }
                     }
                 ) {
                     Image(systemName: "slider.horizontal.3").setupIcon(.secondary)
@@ -119,17 +124,17 @@ struct PrioritySetup: View {
                 Button(primary) {
                     refresh()
                     guard allowed, choice != .onDevice || device.installed else { return }
-                    m.setupPriority(choice, summaries: summarize)
+                    m.setupPriority(choice, summaries: summaryChoice)
                     m.showSetup(.assistant)
                 }
                 .buttonStyle(SetupPrimary()).keyboardShortcut(.defaultAction).disabled(!allowed)
             }
         }
         .onAppear {
+            summarize = m.automaticSummaries
             refresh()
             let current = m.db.preferences.triage
             choice = current == .local || current.runsOnMac ? current : (reason == nil ? .appleIntelligence : .local)
-            summarize = reason == nil && m.automaticSummaries
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             refresh()
@@ -162,7 +167,7 @@ struct PrioritySetup: View {
                     Button("Back") { downloading = false }.keyboardShortcut(.cancelAction)
                     Button(device.busy ? "Use d3 when ready" : "Use on-device AI") {
                         guard m.setupStep == .priority else { return }
-                        m.setupPriority(.onDevice, summaries: summarize)
+                        m.setupPriority(.onDevice, summaries: summaryChoice)
                         downloading = false
                         m.showSetup(.assistant)
                     }.keyboardShortcut(.defaultAction).disabled(device.progress == nil && !device.installed)
@@ -180,8 +185,13 @@ struct PrioritySetup: View {
     }
 
     private func refresh() {
-        reason = AppleTriage.unavailableReason
-        if reason != nil { summarize = false }
+        let unavailable = AppleTriage.unavailableReason
+        if unavailable != nil {
+            summarize = m.db.preferences.automaticSummaries ?? false
+        } else if reason != nil {
+            summarize = m.automaticSummaries
+        }
+        reason = unavailable
         device.refresh()
     }
 }

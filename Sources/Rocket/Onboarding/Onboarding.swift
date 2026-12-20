@@ -42,10 +42,12 @@ extension Model {
     }
 
     func deferSetup() {
-        guard let step = setupStep else { return }
-        let samples = db.mailboxes.isEmpty
-        db.preferences.onboarding = db.preferences.onboarding?.moving(to: samples ? .gmail : step, deferred: true)
-        if samples { db.preferences.showSample = true }
+        guard let step = setupStep, let progress = db.preferences.onboarding else { return }
+        let empty = db.mailboxes.isEmpty
+        // Only the explicit “Try the sample inbox” action may reveal previously hidden samples.
+        if empty && step == .welcome { db.preferences.showSample = true }
+        let samples = empty && db.preferences.showSample && (step == .welcome || progress.firstRun)
+        db.preferences.onboarding = progress.moving(to: empty ? .gmail : step, deferred: true)
         showInbox(scope: samples ? .priority : inboxScope)
         if samples, let example = rows.first(where: \.sample) { open(example.id) }
     }

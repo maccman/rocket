@@ -149,6 +149,7 @@ struct ActionNotice: Identifiable {
     // Window selection is independent of inbox navigation and its back stack.
     var settingsSection: SettingsSection = .general
     var settingsRequest = 0
+    @ObservationIgnored weak var gmailSheet: AccountSetup?
     func showSettings(_ section: SettingsSection) {
         settingsSection = section
         settingsRequest += 1

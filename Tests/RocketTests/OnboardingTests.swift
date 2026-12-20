@@ -30,6 +30,73 @@ import Testing
         }
     }
 
+    @Test func returningFromHelpDoesNotRevealHiddenSamplesUnlessRequested() async throws {
+        try await withInbox { m in
+            m.db.preferences.onboarding = nil
+            m.db.preferences.showSample = false
+            m.resumeSetup()
+            #expect(m.setupStep == .gmail)
+            m.deferSetup()
+            #expect(!m.db.preferences.showSample && m.item == nil && m.rows.isEmpty)
+            let stored = try m.store.load()
+            #expect(!stored.preferences.showSample)
+            m.resumeSetup()
+            m.showSetup(.welcome)
+            m.deferSetup()
+            #expect(m.db.preferences.showSample && m.item?.sample == true)
+        }
+    }
+
+    @Test func unavailableSummariesPreserveThePreviousChoice() {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let m = Model(folder: folder, contactPermission: nil, summaries: SummaryQueue(available: { false }))
+        defer {
+            m.stop()
+            try? FileManager.default.removeItem(at: folder)
+        }
+        m.db.mailboxes = [Mailbox(email: "jamie@example.org", cursor: "1")]
+        m.showSetup(.priority)
+        m.setupPriority(.local, summaries: nil)
+        #expect(m.db.preferences.automaticSummaries == false)
+        m.db.preferences.onboarding = .init(.priority)
+        for value in [true, false, nil] as [Bool?] {
+            m.db.preferences.automaticSummaries = value
+            m.setupPriority(.local, summaries: nil)
+            #expect(m.db.preferences.automaticSummaries == value)
+            // Availability can change between drawing the toggle and pressing Continue.
+            m.setupPriority(.local, summaries: false)
+            #expect(m.db.preferences.automaticSummaries == value)
+        }
+    }
+
+    @Test func finderOpensGiveGuidanceDuringSetupAndAttachNormallyAfterwards() async throws {
+        try await withInbox { m in
+            let folder = m.store.url.deletingLastPathComponent()
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let file = folder.appendingPathComponent("example.txt")
+            let json = folder.appendingPathComponent("credentials.json")
+            try Data("notes".utf8).write(to: file)
+            try Data("fixture".utf8).write(to: json)
+            m.handleOpenURL(file)
+            #expect(m.error?.contains("Open your inbox") == true && !m.composeImport.busy)
+            m.error = nil
+            m.showSetup(.gmail)
+            m.handleOpenURL(json)
+            #expect(m.error?.contains("OAuth") == true && m.composing == nil)
+            m.error = nil
+            m.deferSetup()
+            let sheet = AccountSetup(desktop: nil)
+            m.gmailSheet = sheet
+            m.handleOpenURL(json)
+            #expect(m.error?.contains("OAuth") == true && m.db.drafts.isEmpty && !m.composeImport.busy)
+            m.gmailSheet = nil
+            m.error = nil
+            m.handleOpenURL(file)
+            await m.composeImport.job?.value
+            #expect(m.error == nil && m.newMessage?.files.map(\.name) == ["example.txt"])
+        }
+    }
+
     @Test func connectedProgressAndCompletionPersistWithoutShowingSampleMail() async throws {
         try await withInbox { m in
             m.db.mailboxes = [Mailbox(email: "person@example.org", cursor: "1")]

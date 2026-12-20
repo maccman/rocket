@@ -120,6 +120,8 @@ struct Connections: View {
             }
         ) { setup in
             AccountSheet(m: m, setup: setup)
+                .onAppear { m.gmailSheet = setup }
+                .onDisappear { if m.gmailSheet === setup { m.gmailSheet = nil } }
         }
         .alert(
             "Disconnect \(removing.flatMap { m.db.mailbox(for: $0)?.email } ?? "account")?",
