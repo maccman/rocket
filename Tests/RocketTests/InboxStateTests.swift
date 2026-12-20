@@ -5,7 +5,7 @@ import Testing
 @testable import Rocket
 @testable import RocketCore
 
-private func linkedInbox() -> Inbox {
+func linkedInbox() -> Inbox {
     let box = Mailbox(email: "support@studio.example", cursor: "1")
     let posts = Samples.support().posts
     func thread(_ id: String, post: Post) -> Item {

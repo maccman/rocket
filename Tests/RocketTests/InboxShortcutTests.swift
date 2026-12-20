@@ -339,17 +339,19 @@ func archiveAndSnoozeAdvanceEvenWhenSearchStillMatchesTheThread(_ key: String) a
 
 @Test @MainActor func markUnreadWhileAReadIsPendingKeepsThatReplyUnread() async throws {
     try await withInbox { m in
-        var item = Samples.support()
-        m.db.items = [item]
+        var db = linkedInbox()
+        var discussion = db.items.removeLast()
+        let item = db.items[0]
+        m.db = db
         m.appActive = true
         m.open(item.id)
-        let reply = Post("Anna", "Another detail for the invoice")
-        item.posts.append(reply)
-        item.revision = reply.id
-        m.mergeMail([item])
-        try #require(m.item?.unreadReply(in: item.posts) == reply.id)
+        // Linked mail can have the same timestamp as the message already in view.
+        discussion.posts[0].date = item.date
+        m.mergeMail([discussion])
+        let posts = m.db.conversation(for: item).posts
+        try #require(m.item?.unreadReply(in: posts) == discussion.revision)
         #expect(m.press("U", flags: .shift))
-        m.readVisibleReply(in: item.id, postID: reply.id)
+        m.readVisibleReply(in: item.id, postID: discussion.revision)
         #expect(m.item?.unread == true && m.undoHistory.isEmpty)
     }
 }

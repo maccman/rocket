@@ -189,7 +189,7 @@ extension Model {
         selectedMatch = match ?? matches(in: root).first?.id
     }
 
-    private func readerPosts(for root: Item) -> [Post] {
+    func readerPosts(for root: Item) -> [Post] {
         guard root.usesTimeline else { return root.posts }
         return Conversation(item: root, linked: conversations.discussions[root.id] ?? [], team: db.team).posts
     }

@@ -180,9 +180,9 @@ extension Model {
         case .markUnread:
             if !item.unread {
                 toggleRead(item)
-            } else if route.thread == item.id, item.lastReadPostID != conversations.latest(in: item)?.id {
+            } else if route.thread == item.id, let reply = item.unreadReply(in: readerPosts(for: item)) {
                 // The shortcut can arrive before a visible reply has cleared its dot.
-                edit(item.id) { setReadStatus(&$0, read: false) }
+                edit(item.id) { $0.lastReadPostID = reply }
             }
         case .changePriority:
             guard let action = priorityAction(item) else { return false }
