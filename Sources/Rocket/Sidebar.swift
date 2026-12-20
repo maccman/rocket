@@ -571,9 +571,9 @@ private struct DraftRow: View {
         }
         .overlay(alignment: avatarsOnly ? .topTrailing : .trailing) {
             if active {
-                let action = draft.isEmpty ? "Cancel" : "Save & Close"
+                let action = draft.isEmpty ? "Cancel" : "Discard Draft"
                 Button {
-                    m.closeNewMessage(draft.id)
+                    m.discardNewMessage(draft.id)
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 17))
@@ -582,7 +582,7 @@ private struct DraftRow: View {
                         .frame(width: 26, height: 26).contentShape(.rect)
                 }
                 .buttonStyle(.plain).disabled(m.composeImport.busy)
-                .accessibilityLabel(action).help(action + "  Esc")
+                .accessibilityLabel(action).help(action)
                 .padding(.trailing, avatarsOnly ? 0 : 8)
                 .offset(x: avatarsOnly ? 4 : 0, y: avatarsOnly ? -3 : 0)
             }

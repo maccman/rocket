@@ -80,7 +80,9 @@ Your message appears in the conversation immediately. Rocket holds it on this Ma
 
 Press **⌘N** or click the rightmost sidebar button to start a fresh message. Earlier drafts stay in **Drafts** (⌘5). Choose a recent contact, type an email address or search by @handle.
 
-If you have multiple Gmail accounts, click a sending address at the top or press **⌃Tab** and **⌃⇧Tab** to cycle through them. Click **×** on the active draft in the sidebar to close it. Rocket saves nonempty messages in **Drafts**.
+If you have multiple Gmail accounts, click a sending address at the top or press **⌃Tab** and **⌃⇧Tab** to cycle through them.
+
+Click **×** on the active draft in the sidebar to discard it. Click **Undo** to restore it. To keep the draft for later, switch conversations or press **Esc** (twice if you’re editing a field).
 
 In **To** or **Cc**, press **Return** after an address or choose a suggestion, then keep typing to add more people. You can also type or paste addresses separated by commas, semicolons, spaces or line breaks. Click an address to edit it or **×** to remove it. When the field after the last address is empty, press **Delete** to edit that address or **Return** to start writing.
 

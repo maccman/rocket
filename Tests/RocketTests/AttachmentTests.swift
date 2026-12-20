@@ -105,6 +105,8 @@ private actor Downloads {
         let active = try #require(m.newMessage)
         m.closeNewMessage(active.id)
         #expect(m.newMessage == active)
+        m.discardNewMessage(active.id)
+        #expect(m.newMessage == active)
         m.composing?.to = "anna@example.org"
         m.composing?.text = "Edited while copying"
         await m.composeImport.job?.value
