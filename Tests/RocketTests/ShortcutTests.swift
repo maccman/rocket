@@ -26,7 +26,7 @@ import Testing
         ])
     #expect(
         ShortcutSection.write.rows.map(\.label) == [
-            "C  or  ⌘N", "⌃Tab / ⌃⇧Tab", "R", "A", "F", "V", "T", "⇧⌘A", "⇧⌘C", "↵", "Esc", "⌘↵", "⇧⌘↵",
+            "C  or  ⌘N", "⌃Tab / ⌃⇧Tab", "R", "A", "F", "V", "T", "⇧⌘A", "⇧⌘T / ⇧⌘C / ⇧⌘B", "↵", "Esc", "⌘↵", "⇧⌘↵",
         ])
     #expect(ShortcutSection.rocket.rows.map(\.label) == ["⌘R", "⌘,", "?  or  ⌘/"])
     #expect(

@@ -25,7 +25,7 @@ Conversations open at the latest message, with signatures and quoted replies fol
 
 [Download Rocket](https://rocket.app/download), drag it into Applications and open **November invoice** in the sample inbox. Anna needs the invoice reissued under Pine Studio LLC. Can she keep the original invoice number?
 
-Choose **Team** to check with Finance, then switch to **Reply All** to answer Anna. Try **Simulate send** to see your reply in the thread without emailing anyone.
+Choose **Team** to check with Finance, then switch to **Reply** to answer Anna. Try **Simulate send** to see your reply in the thread without emailing anyone.
 
 When you use Gmail, Rocket sends the [team discussion](docs/CONVERSATIONS.md) as a separate email and keeps it out of your reply to the customer.
 

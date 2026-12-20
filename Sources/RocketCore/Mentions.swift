@@ -170,6 +170,16 @@ extension Conversation {
             try Address.email(person.email) == person.email
         else { throw Problem("Recipients changed. Check the addresses before mentioning someone.") }
         var updated = item
+        if current.original != nil {
+            var fields = current.fields
+            if !fields.all.contains(person.email) {
+                try fields.add([person.email], to: .cc)
+            }
+            let list = try editedReply(fields, for: mode)
+            updated.setRecipients(list, for: mode)
+            updated.write(text, for: mode, recipients: list)
+            return (updated, mode)
+        }
         var target = mode
         var added = current.added ?? []
         if !(current.to + current.cc + current.bcc).contains(person.email) {

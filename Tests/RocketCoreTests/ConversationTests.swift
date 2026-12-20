@@ -1082,3 +1082,81 @@ private func externalPost(_ sender: String, to: [String] = [support], cc: [Strin
     let absent = await db.recentConversations(with: "other@example.org", index: index)
     #expect(absent.isEmpty)
 }
+
+@Test func inlineReplyEditsRoundTripAndRecheckTheOriginalEnvelope() throws {
+    var db = mailbox()
+    let guest = "guest@outside.example"
+    let other = "other@outside.example"
+    let original = externalPost(anna, cc: [guest, maya])
+    db.items[0].posts = [original]
+    let mode = Audience.customer(postID: original.id)
+    let c = db.conversation(for: db.items[0])
+    var fields = try #require(c.recipients(for: mode)?.fields)
+    fields.move(guest, to: .bcc)
+    fields.remove(finance)
+    try fields.add([other], to: .cc)
+    let edited = try c.editedReply(fields, for: mode)
+    #expect(edited.cc == [other])
+    #expect(edited.bcc == [guest, maya])
+    let snapshot = try JSONDecoder().decode(ConversationRecipients.self, from: JSONEncoder().encode(edited))
+    db.items[0].setRecipients(snapshot, for: mode)
+    db.items[0].write("", for: mode, recipients: snapshot)
+    #expect(db.items[0].draftRecipients?[mode.key] == edited)
+    db.items[0].write("Looks good.", for: mode, recipients: snapshot)
+    let draft = try db.conversation(for: db.items[0]).draft(for: mode)
+    #expect(try db.verifiedConversationDraft(draft) == draft)
+    #expect(draft.to == anna && draft.cc == other && draft.bcc == [guest, maya])
+    #expect(draft.parent == original.mail?.messageID)
+    let wire = try decoded(draft)
+    #expect(wire.contains("Cc: \(other)") && wire.contains("Bcc: \(guest)"))
+    #expect(!wire.contains(finance))
+    #expect(db.items[0].teamTo == c.item.teamTo)
+    #expect(try draft.outgoingPost().mail?.participants == [support, anna, other])
+
+    db.items[0].posts[0].mail = externalPost(anna, cc: [maya]).mail
+    let changed = db.conversation(for: db.items[0])
+    #expect(changed.recipientsChanged(for: mode))
+    #expect(throws: Problem.self) { try db.verifiedConversationDraft(draft) }
+    #expect(throws: Problem.self) { try changed.draft(for: mode) }
+}
+
+@Test func editingCopiesDoesNotExposePrivateTeammatesOrRestoreRemovedRecipientsOnMention() throws {
+    var db = mailbox()
+    let c = db.conversation(for: db.items[0])
+    let mode = try #require(c.latestReply)
+    var fields = try #require(c.recipients(for: mode)?.fields)
+    fields.move(maya, to: .cc)
+    fields.remove(finance)
+    let edited = try c.editedReply(fields, for: mode)
+    #expect(edited.cc.isEmpty && edited.bcc == [maya])
+    db.items[0].setRecipients(edited, for: mode)
+    let mentioned = Mention(email: "pat@example.org", name: "Pat", handle: "pat", team: false, agent: false)
+    let updated = try db.conversation(for: db.items[0]).mentioning(mentioned, in: mode, text: "Thanks @pat")
+    let draft = try db.conversation(for: updated.item).draft(for: mode)
+    #expect(draft.cc == mentioned.email && draft.bcc == [maya])
+    #expect(updated.item.teamTo == c.item.teamTo)
+    fields.remove(anna)
+    let empty = try c.editedReply(fields, for: mode)
+    db.items[0].setRecipients(empty, for: mode)
+    #expect(throws: Problem.self) { try db.conversation(for: db.items[0]).draft(for: mode) }
+    #expect(throws: Problem.self) { try c.editedReply(fields, for: .team) }
+    fields.to = [support]
+    #expect(throws: Problem.self) { try c.editedReply(fields, for: mode) }
+    fields.to = ["invalid"]
+    #expect(throws: Problem.self) { try c.editedReply(fields, for: mode) }
+    fields.to = (1...101).map { "person\($0)@example.org" }
+    #expect(throws: Problem.self) { try c.editedReply(fields, for: mode) }
+}
+
+@Test func replyAddressListsDoNotSilentlyMoveBlindCopies() throws {
+    let pasted = try ReplyFields.resolve("\"Chen, Maya\" <maya@studio.example>\nAna <ana@example.org>", people: [])
+    #expect(pasted == [maya, "ana@example.org"])
+    var fields = ReplyFields(to: [anna], cc: [], bcc: [maya])
+    #expect(throws: Problem.self) { try fields.add(pasted, to: .cc) }
+    #expect(fields.cc.isEmpty && fields.bcc == [maya])
+    try fields.add([anna, anna], to: .to)
+    #expect(fields.to == [anna])
+    try fields.add(["new@example.org"], to: .to, replacing: anna)
+    #expect(fields.to == ["new@example.org"])
+    #expect(throws: Problem.self) { try ReplyFields.resolve("bad, Ana <ana@example.org>", people: []) }
+}

@@ -76,7 +76,8 @@ extension Conversation {
     /// Keep the composer's incoming reply target even when we've since written to that person.
     fileprivate var suggestionTarget: (audience: Audience, customer: String, recipients: ConversationRecipients)? {
         guard let target = latestReply, let customer = customer(for: target), replyOwner == nil,
-            !item.hasDraft(for: target), let list = displayedRecipients(for: target), !recipientsChanged(for: target)
+            !item.hasDraft(for: target), let list = displayedRecipients(for: target), list.original == nil,
+            !recipientsChanged(for: target)
         else { return nil }
         if let last = item.posts.last(where: { !internalPost($0) }), last.mine {
             // Don't resume an older exchange or restore people omitted from the sent message.

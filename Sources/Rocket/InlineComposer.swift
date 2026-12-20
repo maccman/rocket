@@ -53,10 +53,11 @@ struct InlineComposer: View {
         }
     }
 
-    // Bind the popover to the requested message even when the previous composer was Team.
     private func reviewRecipients(_ mode: Audience) {
+        writing = nil
         selection.select(mode)
-        m.recipientReview = .init(id: mode)
+        let reply = InlineReply(model: m, conversation: c, mode: mode)
+        m.recipientReview = reply.recipients == nil || reply.pending || reply.outgoing != nil ? nil : .init(id: mode)
     }
 
     private func switchTo(_ next: Audience) {
@@ -85,7 +86,8 @@ struct InlineComposer: View {
                     .font(.callout).foregroundStyle(.secondary)
             }
             ComposerHeader(
-                draft: reply, replyAudience: selection.reply(in: c), review: { reviewRecipients(mode) },
+                draft: reply, replyAudience: selection.reply(in: c), writing: writing == mode,
+                review: { reviewRecipients(mode) }, focusBody: { writing = mode },
                 select: switchTo,
                 cleanup: pending || recipients == nil
                     ? nil
@@ -117,7 +119,7 @@ struct InlineComposer: View {
                     Button("View delivery") { m.navigate(Route(page: .drafts)) }
                 }
             } else if let recipients {
-                if reply.changed && outgoing == nil {
+                if reply.changed && outgoing == nil && m.recipientReview == nil {
                     Button("Recipients changed. Check recipients…") { reviewRecipients(mode) }
                         .buttonStyle(.link).font(.callout)
                 } else if writing == mode && outgoing == nil {
@@ -168,6 +170,7 @@ struct InlineComposer: View {
         }
         .padding(.horizontal, 13).padding(.vertical, 10)
         .onChange(of: mode) {
+            if m.recipientReview?.id != mode { m.recipientReview = nil }
             imports.cancel()
             editor.cleanup.reset()
         }
@@ -194,11 +197,7 @@ struct InlineComposer: View {
                 }
             }
         )
-        .popover(item: $m.recipientReview) { request in
-            RecipientPicker(m: m, c: c, mode: request.id) {
-                switchTo(request.id)
-            }
-        }
+        .onChange(of: outgoing?.message.id) { m.recipientReview = nil }
         .composerMargins()
     }
 
@@ -208,14 +207,17 @@ struct InlineComposer: View {
         let choose = reply.needsReview
         let label = choose ? "Recipients" : item.sample ? "Simulate send" : "Send"
         let busy = choose ? m.posting != nil : m.delivery != nil
-        let disabled = empty || editor.cleanup.running || busy || imports.blocksSend
+        let disabled =
+            empty || editor.cleanup.running || busy || imports.blocksSend
+            || m.recipientReview?.unfinished == true || (!team && reply.recipients?.to.isEmpty == true)
         func submit(archive: Bool) {
-            guard !imports.blocksSend else { return }
+            guard !imports.blocksSend, m.recipientReview?.unfinished != true else { return }
             do {
                 switch try reply.submit(selection: selection, archive: archive) {
                 case .inactive: return
                 case .review: reviewRecipients(mode)
                 case .queued:
+                    m.recipientReview = nil
                     selection.select(mode)
                     editor.sent(archive: archive, next: mode, focus: &writing)
                 }

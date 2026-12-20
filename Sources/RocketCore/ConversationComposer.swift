@@ -8,6 +8,10 @@ package struct ConversationRecipients: Codable, Sendable, Equatable {
     package let senderOnly: Bool
     /// External addresses explicitly chosen for this draft, independent of the reply envelope.
     package var added: [String]?
+    /// The unedited envelope we started from. Absent on legacy and automatic replies.
+    package var original: ReplyFields?
+
+    package var fields: ReplyFields { ReplyFields(to: to, cc: cc, bcc: bcc) }
 }
 
 extension Item {
@@ -147,7 +151,15 @@ extension Conversation {
 
     package func recipientsChanged(for mode: Audience) -> Bool {
         guard let saved = item.draftRecipients?[mode.key] else { return false }
-        return saved != recipients(for: mode, senderOnly: saved.senderOnly)
+        return saved != verifiedRecipients(for: mode)
+    }
+
+    func verifiedRecipients(for mode: Audience) -> ConversationRecipients? {
+        let saved = item.draftRecipients?[mode.key]
+        if let saved, saved.original != nil {
+            return try? editedReply(saved.fields, for: mode)
+        }
+        return recipients(for: mode, senderOnly: saved?.senderOnly == true)
     }
 }
 
