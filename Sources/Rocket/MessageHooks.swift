@@ -124,6 +124,7 @@ extension MCPInstaller {
 /// Serialize launches across mailboxes. Never resume a backlog after the inbox closes.
 @MainActor @Observable final class MessageHooks {
     private(set) var status = [String: String]()
+    private(set) var serverFailures = [String: String]()
     @ObservationIgnored var installer = MCPInstaller.bundled
     // Each entry belongs to one mailbox in one sync. Never fill a partial batch from the next entry.
     @ObservationIgnored private var pending = [ArraySlice<NewMessage>]()
@@ -161,6 +162,11 @@ extension MCPInstaller {
         {
             cancel()
         }
+    }
+
+    func resetStatus(for account: String) {
+        serverFailures[account] = nil
+        status[account] = nil
     }
 
     func stop() {
@@ -210,6 +216,7 @@ extension MCPInstaller {
         let account = batch.account
         let agent = batch.hook.agent
         let count = batch.messages.count
+        serverFailures[account] = nil
         guard let installer, let executable = agent.executable(in: model.db.preferences) else {
             status[account] = "Check the \(agent.rawValue) installation and executable path."
             return
@@ -242,7 +249,10 @@ extension MCPInstaller {
                     count == 1 ? "Last message reviewed." : "Reviewed \(read.count) of \(count) conversations."
             }
         } catch let error as HookServerError {
-            if !Task.isCancelled { status[account] = error.message }
+            if !Task.isCancelled {
+                status[account] = nil
+                serverFailures[account] = error.message
+            }
         } catch {
             guard !Task.isCancelled else { return }
             status[account] = "\(agent.rawValue) couldn’t finish. Check the CLI version, login and mailbox access."

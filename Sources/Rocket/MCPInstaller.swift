@@ -123,7 +123,15 @@ struct MCPInstaller: Sendable {
             guard let entries = try JSONSerialization.jsonObject(with: data) as? [[String: Any]],
                 entries.allSatisfy({ $0["name"] is String })
             else { throw invalid }
-            guard let entry = entries.first(where: { $0["name"] as? String == "rocket" }) else { return .missing }
+            guard let entry = entries.first(where: { $0["name"] as? String == "rocket" }) else {
+                // The pre-rename helper connects to a different inbox. Never repair or remove it as Rocket.
+                guard let legacy = entries.first(where: { $0["name"] as? String == "daybreak" }),
+                    legacy["enabled"] as? Bool == true, let transport = legacy["transport"] as? [String: Any],
+                    let path = transport["command"] as? String, path.hasSuffix("/daybreak"),
+                    transport["args"] as? [String] == ["mcp"]
+                else { return .missing }
+                return .daybreakOnly
+            }
             guard entry["enabled"] as? Bool == true, let transport = entry["transport"] as? [String: Any],
                 let path = transport["command"] as? String, try plainCodexEntry(path)
             else { return .conflict }
@@ -149,7 +157,8 @@ struct MCPInstaller: Sendable {
         return fields.elementsEqual(expected.dropFirst())
     }
 
-    func change(_ tool: CLI, from previous: Registration, remove: Bool) async throws {
+    @discardableResult
+    func change(_ tool: CLI, from previous: Registration, remove: Bool) async throws -> Registration {
         let changed = Problem("The registration changed. Check it again before continuing.")
         guard previous != .conflict, try await status(tool) == previous else { throw changed }
         let scope: [String]
@@ -161,7 +170,7 @@ struct MCPInstaller: Sendable {
             _ = try await process.run(tool.path, ["mcp", "add"] + scope + ["rocket", "--", path, "mcp"])
         }
         if remove {
-            guard previous != .missing else { throw changed }
+            guard !previous.missingRocket else { throw changed }
             _ = try await process.run(tool.path, ["mcp", "remove"] + scope + ["rocket"])
         } else if case .claude = tool, case .moved(let old) = previous {
             // Claude Code refuses duplicate names. Restore the original if the second command fails.
@@ -171,10 +180,12 @@ struct MCPInstaller: Sendable {
                 throw error
             }
         } else {
-            guard previous != .current else { return }
+            guard previous != .current else { return .current }
             try await add(config.command)
         }
-        guard try await status(tool) == (remove ? .missing : .current) else { throw changed }
+        let updated = try await status(tool)
+        guard remove ? updated.missingRocket : updated == .current else { throw changed }
+        return updated
     }
 
     /// Resolve the path at install time so a nonstandard Applications folder or Preview works too.

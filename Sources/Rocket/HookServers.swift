@@ -122,7 +122,7 @@ extension MCPInstaller {
                 throw HookServerError(
                     grant.allTools
                         ? "No available tools on \(name)."
-                        : "No tools marked read-only on \(name). Review your selection.")
+                        : "\(name) has no tools marked read-only. Deselect it to review new mail without it.")
             }
             let denied = catalog.map(\.name).filter { !allowed.contains($0) }
             let server = SelectedServer(name: name, data: entry.data, tools: allowed, denied: denied)

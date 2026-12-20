@@ -169,6 +169,36 @@ private let testCLI = #"""
     #expect(!FileManager.default.fileExists(atPath: fixture.home.appendingPathComponent("ran").path))
 }
 
+@Test func hookServersCheckChangesBeforeSavingAndAllowRemovalOffline() async throws {
+    let fixture = try ServerFixture()
+    defer { try? FileManager.default.removeItem(at: fixture.home) }
+    let hook = try await fixture.hook(.codex)
+    let original = try #require(hook.servers)
+    var proposed = original
+    proposed["extra"] = .init(fingerprint: "first")
+    #expect(hook.needsToolCheck(for: proposed, verified: nil))
+    #expect(!hook.needsToolCheck(for: proposed, verified: proposed))
+    var changed = proposed
+    changed["extra"]?.allTools = true
+    #expect(hook.needsToolCheck(for: changed, verified: proposed))
+    changed["extra"] = .init(fingerprint: "replacement")
+    #expect(hook.needsToolCheck(for: changed, verified: proposed))
+    var saved = hook
+    saved.servers = proposed
+    #expect(!saved.needsToolCheck(for: original, verified: nil))
+    #expect(!saved.needsToolCheck(for: [:], verified: nil))
+
+    try Data().write(to: fixture.home.appendingPathComponent("unmarked"))
+    do {
+        _ = try await fixture.installer.checkTools(hook, executable: fixture.cli.path)
+        Issue.record("A read-only selection with no permitted tools passed the setup check.")
+    } catch let error as HookServerError {
+        #expect(error.message.contains("knowledge"))
+        #expect(error.message.contains("read-only"))
+    }
+    #expect(!FileManager.default.fileExists(atPath: fixture.home.appendingPathComponent("ran").path))
+}
+
 @Test func hookServersKeepRemoteCredentialsOutOfCodexArguments() throws {
     let server = MCPInstaller.SelectedServer(
         name: "knowledge",

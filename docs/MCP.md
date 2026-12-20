@@ -74,7 +74,9 @@ For the edit, set `version` to the version returned by the create or a fresh sea
 
 ## Optional MCP setup
 
-For a client that uses MCP, open **Settings → Agents → Advanced → Local MCP server** and select the app. Manual setup is available in the same section. Registration leaves permissions unchanged. With a mailbox enabled, choose **Test Server** to check the bundled server and permissions. Ask the sample question in a new session to check the client connection.
+For a client that uses MCP, open **Settings → Agents → Advanced → Local MCP server** and select the app. Manual setup is available in the same section. Registration leaves permissions unchanged. With a mailbox enabled, **Test Server** checks the bundled server and local permissions. Open the client's setup to check its registration.
+
+If ChatGPT Desktop or Codex still lists only Daybreak, add Rocket in that setup sheet. The two servers connect to separate inboxes. You can keep Daybreak installed. Start a new session and ask the client to call `list_accounts` on **Rocket**.
 
 | App | Setup and removal |
 | --- | --- |
@@ -106,13 +108,14 @@ Installing a skill leaves MCP registration, mailbox access and schedules unchang
 
 ### Give a mailbox access to other MCP servers
 
-In **Settings → Agents → Mailbox access**, open the Gmail address and select its **On new mail** agent. Under **Additional MCP servers**, click **Choose…**. Check a server, leave it on **Read only**, then click **Check Tools** to see which tools the agent could use. This connects to selected servers without sharing email. Click **Save**. No additional servers are selected by default.
+In **Settings → Agents → Mailbox access**, open the Gmail address and select its **On new mail** agent. Under **Additional MCP servers**, click **Choose…**. Check a server, leave it on **Read only**, then click **Check & Save**. Rocket checks the selected tools without sharing email before saving new servers or access changes. To inspect the list first, click **Check Tools**, then **Save**. No additional servers are selected by default.
 
 For example, select your company’s knowledge base for your work mailbox and add “Use the knowledge base to check current return policies. Keep internal details in a private note.” Personal mailboxes keep their own selections. Manual drafts and triage are unchanged.
 
 - **Read only** allows only tools the server explicitly marks as read-only. An unmarked tool stays blocked. These declarations come from the server. Use trusted servers and read-only credentials where possible. Even a lookup can share customer details with another service.
 - **All tools** requires confirmation. It can expose tools that change records or send messages without your review. Rocket’s own connection still accepts only notes and editable suggestions.
-- To revoke access, uncheck a server and save. Switching agents or turning the hook off clears the selection. If a server changes or disappears, remove the old entry before selecting it again. If a tool check fails or finds no allowed tools, Rocket stops the run. Review the status under the mailbox instructions.
+- To revoke access, uncheck a server and save. Switching agents or turning the hook off clears the selection. If a server changes or disappears, remove the old entry before selecting it again.
+- Rocket checks the tools again before each run. If a server fails or has no allowed tools, Rocket stops that run and shows **New mail review failed** next to the mailbox. Open the mailbox to see the problem. Deselect the affected server and save to continue without it. The next delivery can start a new review. Missed messages stay unchanged.
 
 Rocket lists enabled user registrations from `codex mcp list --json`, Claude Code’s `mcpServers` in `.claude.json`, or Antigravity’s `~/.gemini/config/mcp_config.json`. Use a user registration for project or plugin servers. Names must be safe in CLI permission rules (letters, digits, hyphens and single underscores). Claude server names cannot end in an underscore. Rocket excludes its own inbox server. Codex and Claude Code need versions that report tool annotations. Codex remote connections require a plain endpoint URL without embedded credentials, query parameters or a header helper. Any referenced credential environment variables must be available to the Rocket app. Antigravity checks stdio and Streamable HTTP servers directly, so servers requiring the CLI’s private OAuth tokens cannot be checked. Use **Check Tools** to verify access on this Mac.
 

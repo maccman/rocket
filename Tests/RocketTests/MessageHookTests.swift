@@ -99,7 +99,9 @@ private let harness = #"""
     for ref in refs:
         row = call("read_conversation", conversation=ref)["structuredContent"]
         assert row["can_suggest"] and row["messages"][-1]["text"] == "Please check the invoice."
-        if row["subject"] == "Invoice":
+        if row["subject"] == "Next invoice":
+            assert row["reply_as"] == {"email":"support@example.org"}
+        elif row["subject"] == "Invoice":
             assert row["reply_as"] == {"email":"support@example.org"}
             assert row["writing_preferences"] == "No sign-off."
             assert row["style_examples"] == ["All sorted, Anna."]
@@ -288,6 +290,29 @@ private let harness = #"""
         await #expect(throws: Problem.self) { try await read(second) }
         #expect(m.messageHooks.status.isEmpty)
         #expect(m.pendingSend == nil && m.jobs.isEmpty && tokens().count == 2)
+    }
+}
+
+@Test @MainActor func newMessageHookReportsBlockedServerAndRecoversOnNextDelivery() async throws {
+    try await withInbox { m in
+        let fixture = try HookFixture(m, agent: .claude, script: harness)
+        let account = fixture.box.id.key
+        m.db.preferences.messageHooks?[account]?.servers = ["missing": .init(fingerprint: "removed")]
+        let first = customer(fixture.box)
+        m.merge([first], arrivals: [first.id])
+        try await fixture.waitFor { m.messageHooks.serverFailures[account] != nil }
+        #expect(m.messageHooks.status[account] == nil)
+        #expect(!FileManager.default.fileExists(atPath: fixture.folder.appendingPathComponent("invocations").path))
+
+        m.db.preferences.messageHooks?[account]?.servers = nil
+        m.messageHooks.resetStatus(for: account)
+        #expect(m.messageHooks.serverFailures[account] == nil)
+        let second = customer(fixture.box, thread: "next", title: "Next invoice")
+        m.merge([second], arrivals: [second.id])
+        try await fixture.waitFor { m.messageHooks.status[account] == "Last message reviewed." }
+        #expect(m.lookup(first.id)?.replyProposal == nil)
+        #expect(m.lookup(second.id)?.replyProposal != nil)
+        #expect(m.pendingSend == nil)
     }
 }
 
