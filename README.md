@@ -1,15 +1,17 @@
-<h1 align="center"><img src="docs/icon.png" width="88" alt=""><br>Rocket</h1>
+<h1 align="center">
+  <img src="docs/icon.png" width="96" alt=""><br>
+  Rocket
+</h1>
 
 <p align="center">
-  <strong>Email that feels like chat.</strong> All your Gmail accounts in one native Mac app.
+  <strong>Email that feels like chat.</strong><br>
+  A native Mac app for all your Gmail accounts.
 </p>
 
 <p align="center">
-  <a href="https://rocket.app/download"><img src="docs/download-mac.svg" width="200" alt="Download Rocket for Mac"></a><br>
-  macOS 26+ · Apple silicon · Free · <a href="LICENSE">MIT&nbsp;license</a>
+  <a href="https://rocket.app/download"><img src="docs/download-mac.svg" width="208" alt="Download Rocket for Mac"></a><br>
+  Free · <a href="LICENSE">Open source</a> · macOS 26+ · Apple silicon
 </p>
-
-[![Rocket inbox illustration. Maya asks which print to hang at the show, and you reply just below her photos.](docs/rocket-inbox.png)](https://rocket.app/#demo)
 
 <p align="center">
   <a href="https://rocket.app/#demo">Try the demo</a> ·
@@ -17,38 +19,54 @@
   <a href="https://github.com/maccman/rocket/releases/latest">Release notes</a>
 </p>
 
-Conversations open at the latest message, with signatures and quoted replies folded away. Type your answer underneath and press **⌘Return**. Your reply appears in the thread immediately. You have five seconds to click **Undo** in the notification at the top of the window.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/inbox-dark.webp">
+    <img src="docs/readme/inbox.webp" alt="Rocket’s Priority inbox beside a team conversation with Maya about a trail guide cover. Her sunrise photo appears inline above the reply box.">
+  </picture>
+</p>
 
-**Priority** picks out conversations that need your attention. Press **⇧P** to add or remove a thread. [Rocket learns from your choices](docs/TRIAGE.md#priority-learning). Switch to **All** to see every active conversation, newest first.
+Open a thread and reply right below the latest message. Rocket folds away signatures and quoted text. Press **⌘Return** to send or **⇧⌘Return** to send and archive. Your reply appears immediately, with five seconds to click **Undo**.
 
-## Try it without an account
+**Priority** starts with up to 12 conversations that need your attention. Press **⇧P** to add or remove a thread. [Rocket learns from your choices](docs/TRIAGE.md#priority-learning). **All** shows every active thread, newest first.
 
-[Download Rocket](https://rocket.app/download), drag it into Applications and open **November invoice** in the sample inbox. Anna needs the invoice reissued under Pine Studio LLC. Can she keep the original invoice number?
+## Try it without signing in
 
-Choose **Team** to check with Finance, then switch to **Reply** to answer Anna. Try **Simulate send** to see your reply in the thread without emailing anyone.
+[Download Rocket](https://rocket.app/download), drag it into Applications and choose **Try the sample inbox**.
 
-When you use Gmail, Rocket sends the [team discussion](docs/CONVERSATIONS.md) as a separate email and keeps it out of your reply to the customer.
+Open **November invoice**. Anna wants to change the company name but keep the invoice number. Read Finance’s **Team only** message, then click **Review suggested reply**. Edit the draft and choose **Simulate send** to see your reply in the thread without emailing anyone.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/reply-dark.webp">
+    <img src="docs/readme/reply.webp" alt="Anna’s question, a team message and a private note appear above a suggested reply addressed to Anna with two people on Bcc.">
+  </picture>
+</p>
+
+With Gmail connected, **Team** sends a separate email. Your **Reply** to Anna leaves out the team discussion. Maya and Finance [get a copy on Bcc](docs/CONVERSATIONS.md#who-gets-a-copy) because Anna hasn’t seen their addresses in this thread. To reply just to Anna, expand the recipients and choose **Sender only**.
 
 ## Connect Gmail
 
-1. Click **Get started** on first launch, or choose **Settings → Connections → Add Gmail Account**.
-2. Choose **Copy instructions** for a browser agent or **Set up manually**. Both paths help you [create Google OAuth credentials](docs/GOOGLE.md#connect-a-personal-gmail-account) for a Desktop app.
-3. Download the JSON file from Google Cloud and import it directly into Rocket. Keep it out of chat.
-4. Click **Sign in with Google** and choose the account that created the credentials. Repeat for each Gmail account.
+1. Choose **Get started** on the welcome screen or **Connect Gmail** in the sample inbox.
+2. Choose **Copy instructions** for a browser agent or **Set up manually**. Follow the [Google setup guide](docs/GOOGLE.md#connect-a-personal-gmail-account) to create Desktop app credentials and enable the Gmail and People APIs.
+3. Import the JSON file you downloaded from Google Cloud directly into Rocket. Keep it out of chat.
+4. Click **Sign in with Google** and choose the account that created the credentials.
 
-With multiple accounts, hold **Option** in the inbox to see which address received each message. Rocket replies from the same account.
+Repeat setup for each address in **Settings → Connections → Add Gmail Account**. Hold **Option** to see which account received each message. Rocket replies from that account.
 
-Rocket imports starred Inbox conversations and the last 30 days of Inbox and Sent. Press **⌘F** to search locally or choose [Search Gmail](docs/CONNECTIONS.md#gmail-search) for older mail.
+## Find older mail
 
-Can’t remember the exact words? Turn on [semantic search](docs/GUIDE.md#search-by-meaning) and try “shipping status” to find an email that says “out for delivery.”
+Rocket loads the 20 newest conversations in your Gmail inbox plus every starred conversation there. It then syncs the last 30 days of Inbox and Sent in the background.
 
-## Where your mail goes
+**⌘F** searches synced mail on your Mac. Select a match to jump to that message, or choose [Search Gmail](docs/CONNECTIONS.md#gmail-search) to look further back. With [semantic search](docs/GUIDE.md#search-by-meaning) enabled, “shipping status” can find a message that says “out for delivery.”
 
-Rocket connects directly to Gmail without a separate Rocket account. Your Mac stores synced messages and drafts in plain text, and Keychain holds your credentials. Archiving and snoozing in Rocket leave your Gmail inbox unchanged.
+## What stays on your Mac
 
-AI is optional. Apple Intelligence can summarize threads on your Mac. If you ask [Claude Code or Codex](docs/CONNECTIONS.md#claude-code-and-codex) for a draft, the tool may share messages with its provider. You decide what to send.
+Rocket connects directly to Gmail. Your Mac stores synced mail and drafts in plain text. Keychain holds your credentials. Archiving and snoozing in Rocket leave your Gmail inbox unchanged.
 
-[Privacy and security](SECURITY.md) · [Keyboard shortcuts](docs/GUIDE.md#keyboard-shortcuts) · [Agent integrations](docs/GUIDE.md#connect-an-agent)
+AI is optional. Apple Intelligence can summarize conversations on your Mac. [Cloud sorting](docs/TRIAGE.md#choose-how-to-sort) sends message excerpts to the provider you choose. [Claude Code and Codex](docs/CONNECTIONS.md#claude-code-and-codex) can suggest replies and may share mail with their providers. Only you can send.
+
+[Privacy and security](SECURITY.md) · [Connect an agent](docs/GUIDE.md#connect-an-agent) · [Keyboard shortcuts](docs/GUIDE.md#keyboard-shortcuts)
 
 ## Build from source
 
@@ -59,6 +77,6 @@ With Xcode 26 and Swift 6.2 or later, run these commands from the repository roo
 open build/Rocket.app
 ```
 
-Local builds have automatic updates turned off. For a separate development inbox, use [Rocket Preview](CONTRIBUTING.md#local-preview).
+Local builds have automatic updates turned off. Use [Rocket Preview](CONTRIBUTING.md#local-preview) for a separate development inbox.
 
 [Contributing](CONTRIBUTING.md) · [Report a bug](https://github.com/maccman/rocket/issues) · [Credits](THIRD_PARTY.md) · [MIT license](LICENSE)
