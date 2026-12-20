@@ -54,9 +54,7 @@ package struct CLITriage: Sendable {
         return login.loggedIn && login.authMethod == "claude.ai"
     }
 
-    @MainActor func classify(_ evidence: DecisionInput.Evidence, current: () -> Bool = { true }) async throws
-        -> InboxDecision
-    {
+    @MainActor package func checkLogin(current: () -> Bool = { true }) async throws -> String {
         guard let binary = Agent.executable(agent, path: path) else {
             throw Problem("Install \(agent.rawValue) or check its path in Settings → Agents.")
         }
@@ -71,6 +69,13 @@ package struct CLITriage: Sendable {
                     ? "Run codex login in Terminal and sign in with ChatGPT."
                     : "Run claude auth login in Terminal and sign in with your Claude plan.")
         }
+        return binary
+    }
+
+    @MainActor func classify(_ evidence: DecisionInput.Evidence, current: () -> Bool = { true }) async throws
+        -> InboxDecision
+    {
+        let binary = try await checkLogin(current: current)
         let mail = evidence.source == Source.gmail.rawValue
         let evidenceJSON = try JSONEncoder().encode(evidence)
         let categories = InboxCategory.allCases.map { "\($0.rawValue): \($0.instruction)" }.joined(separator: "\n")

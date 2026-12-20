@@ -120,6 +120,8 @@ struct Connections: View {
             }
         ) { setup in
             AccountSheet(m: m, setup: setup)
+                .onAppear { m.gmailSheet = setup }
+                .onDisappear { if m.gmailSheet === setup { m.gmailSheet = nil } }
         }
         .alert(
             "Disconnect \(removing.flatMap { m.db.mailbox(for: $0)?.email } ?? "account")?",
@@ -151,11 +153,32 @@ extension Model {
 }
 
 extension DesktopClient {
-    @MainActor static func choose() throws -> DesktopClient? {
+    static func readFile(_ url: URL) throws -> DesktopClient {
+        let invalid = Problem("Choose a JSON file downloaded from Google Cloud for a Desktop app.")
+        guard url.isFileURL, url.host?.isEmpty != false || url.host == "localhost",
+            url.pathExtension.lowercased() == "json"
+        else { throw invalid }
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        guard let attributes = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+            attributes.isRegularFile == true, attributes.isSymbolicLink != true,
+            let handle = try? FileHandle(forReadingFrom: url)
+        else { throw invalid }
+        defer { try? handle.close() }
+        guard let bytes = try? handle.read(upToCount: 65_537), bytes.count <= 65_536 else { throw invalid }
+        return try read(bytes)
+    }
+
+    @MainActor static func chooseFile() -> URL? {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json]
-        guard panel.runModal() == .OK, let file = panel.url else { return nil }
-        return try read(Data(contentsOf: file))
+        panel.message = "Choose the OAuth credentials JSON file for your Google Cloud Desktop app."
+        panel.prompt = "Import"
+        return panel.runModal() == .OK ? panel.url : nil
+    }
+
+    @MainActor static func choose() throws -> DesktopClient? {
+        try chooseFile().map(readFile)
     }
 }
 
@@ -163,11 +186,25 @@ private struct AccountSheet: View {
     let m: Model
     @Bindable var setup: AccountSetup
     @Environment(\.dismiss) private var dismiss
+    @State private var advanced = false
 
     private var reconnecting: Connection? { setup.reconnecting }
     private var credentialLabel: String { setup.oauth ? "Client secret" : "Access token" }
 
     var body: some View {
+        if !advanced {
+            GmailCredentials(
+                m: m, setup: setup, advanced: { advanced = true },
+                back: { dismiss() }, connected: { dismiss() }
+            )
+            .padding(.top, 18).padding(.horizontal, 22).frame(width: 590, height: 590)
+            .tint(.setupControl).interactiveDismissDisabled(setup.task != nil)
+        } else {
+            advancedSheet
+        }
+    }
+
+    private var advancedSheet: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(spacing: 10) {
                 Mark(source: .gmail, size: 24)
@@ -178,7 +215,7 @@ private struct AccountSheet: View {
                     Text("Connect Gmail").font(.title2.weight(.semibold))
                 }
                 Spacer()
-                if !setup.builtIn { Link("Account Setup", destination: URL(string: Source.gmail.setup)!) }
+                Button("Back to guide") { advanced = false }.buttonStyle(.link).disabled(setup.task != nil)
             }
             if reconnecting != nil {
                 Text("Sign in with the same account to resume syncing where you left off.").foregroundStyle(.secondary)
@@ -207,7 +244,7 @@ private struct AccountSheet: View {
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             if setup.desktop != nil {
-                Button(setup.advanced ? "Use Rocket sign-in" : "Use a custom client or token…") {
+                Button(setup.advanced ? "Use saved OAuth credentials" : "Use a custom client or token…") {
                     setup.toggleAdvanced()
                 }.buttonStyle(.link).disabled(setup.task != nil)
             }
@@ -223,7 +260,7 @@ private struct AccountSheet: View {
                     if setup.oauth {
                         GridRow {
                             Color.clear.frame(width: 1, height: 1)
-                            Button("Import Desktop Client…") {
+                            Button("Import JSON file…") {
                                 setup.importClient(DesktopClient.choose)
                             }
                         }

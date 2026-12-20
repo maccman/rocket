@@ -18,11 +18,15 @@ extension GoogleLogin: GoogleSigningIn {}
     private(set) var task: Task<Void, Never>?
     private(set) var issue: (any Error)?
     private(set) var advanced = false
-    var client = ""
+    private(set) var projectID: String?
+    var client = "" {
+        didSet { if oldValue != client { projectID = nil } }
+    }
     var secret = ""
     var oauth = true {
         didSet {
             secret = ""
+            projectID = nil
             issue = nil
         }
     }
@@ -46,13 +50,52 @@ extension GoogleLogin: GoogleSigningIn {}
         oauth = true
     }
 
-    func importClient(_ read: () throws -> DesktopClient?) {
+    @discardableResult func importClient(_ read: () throws -> DesktopClient?) -> Bool {
+        guard task == nil else { return false }
         do {
-            guard let imported = try read() else { return }
+            guard let imported = try read() else { return false }
+            // A user-selected JSON file always wins over a client configured on this Mac.
+            if desktop != nil { advanced = true }
             client = imported.id
             secret = imported.secret
+            projectID = imported.projectID.flatMap { GoogleAccess.validProject($0) ? $0 : nil }
             issue = nil
-        } catch { issue = error }
+            return true
+        } catch {
+            issue = error
+            return false
+        }
+    }
+
+    func clearIssue() { issue = nil }
+
+    /// Only an explicit reconnect can read the selected mailbox's client from Keychain.
+    /// The existing access and refresh tokens never enter the setup form.
+    func reuseClient(from model: Model, onLoaded: @escaping () -> Void) {
+        guard task == nil, oauth, let reconnecting, let email = model.db.mailbox(for: reconnecting)?.email else {
+            return
+        }
+        issue = nil
+        task = Task {
+            guard !Task.isCancelled else { return }
+            let stored = try? await model.access.read(reconnecting, true)
+            guard !Task.isCancelled else { return }
+            task = nil
+            guard model.db.mailbox(for: reconnecting)?.email == email else {
+                issue = Problem("Account disconnected.")
+                return
+            }
+            guard let stored,
+                let saved = try? DesktopClient.validated(
+                    id: stored.clientID, secret: stored.secret, projectID: stored.projectID)
+            else {
+                issue = Problem(
+                    "Rocket couldn’t load OAuth credentials for this mailbox. Try Keychain again or import the Desktop app JSON file from Google Cloud."
+                )
+                return
+            }
+            if importClient({ saved }) { onLoaded() }
+        }
     }
 
     func connect(to model: Model, onConnected: @escaping () -> Void) {
@@ -61,6 +104,7 @@ extension GoogleLogin: GoogleSigningIn {}
         let selectedClient = builtIn ? desktop : nil
         let id = selectedClient?.id ?? client.trimmed
         let token = selectedClient?.secret ?? secret.trimmed
+        let project = builtIn ? desktop?.projectID : projectID
         task = Task { [oauth] in
             defer {
                 if !Task.isCancelled {
@@ -70,12 +114,13 @@ extension GoogleLogin: GoogleSigningIn {}
             }
             guard !Task.isCancelled else { return }
             do {
-                let credential: Credential
+                var credential: Credential
                 if oauth {
                     let auth = makeLogin()
                     login = auth
                     credential = try await auth.signIn(id: id, secret: token, purpose: .gmail)
                     try Task.checkCancellation()
+                    credential.projectID = project.flatMap { GoogleAccess.validProject($0) ? $0 : nil }
                     login = nil
                 } else {
                     credential = Credential(token: token)
@@ -88,11 +133,20 @@ extension GoogleLogin: GoogleSigningIn {}
         }
     }
 
-    func cancel() {
+    func cancelSignIn() {
         task?.cancel()
         login?.cancel()
         login = nil
         task = nil
+    }
+
+    func cancel() {
+        cancelSignIn()
+        advanced = false
+        oauth = true
+        client = ""
         secret = ""
+        projectID = nil
+        issue = nil
     }
 }

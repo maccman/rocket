@@ -92,6 +92,7 @@ struct ContactPhotoPermission {
         // Other contacts must never become address suggestions or affect inbox triage.
         var otherPhotos: [String: URL] = [:]
         var hasOtherContactsAccess = false
+        var hasContactsAccess = false
         var issue: String?
         var loading = false
     }
@@ -190,6 +191,7 @@ struct ContactPhotoPermission {
         }
         var book = google[account] ?? GoogleDirectory()
         book.hasOtherContactsAccess = other
+        book.hasContactsAccess = permissions.contains(GoogleAccess.contacts)
         if !other { book.otherPhotos = [:] }
         if !permissions.contains(GoogleAccess.contacts) { book.contacts = [] }
         if !permissions.contains(GoogleAccess.profile) { book.profile = nil }

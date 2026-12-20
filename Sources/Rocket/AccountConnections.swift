@@ -30,6 +30,11 @@ extension Model {
         if firstConnection, updated.preferences.triageSources?.contains(.gmail) == true {
             updated.preferences.triageSources?.remove(.gmail)
         }
+        // Adding an account from Settings after trying samples should offer the next step.
+        if firstConnection, let progress = updated.preferences.onboarding {
+            updated.preferences.onboarding = progress.moving(
+                to: progress.deferred ? .priority : .gmail, deferred: progress.deferred)
+        }
         updated.setPaused(false, for: connection)
         updated.preferences.showSample = false
         db = updated
@@ -67,6 +72,9 @@ extension Model {
             db.removeConnection(connection)
             decisions.cancel(source: .gmail, account: email)
             if db.mailboxes.isEmpty {
+                if let progress = db.preferences.onboarding {
+                    db.preferences.onboarding = progress.moving(to: .gmail, deferred: true)
+                }
                 summaries.clear(source: .gmail)
                 db.preferences.triageSources?.remove(.gmail)
                 if route.filters.source == .gmail { route.filters.source = nil }

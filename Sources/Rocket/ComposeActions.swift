@@ -65,6 +65,19 @@ extension Model {
             })
     }
 
+    /// Finder opens are normally attachments. Never turn a possible OAuth download into a draft during setup.
+    func handleOpenURL(_ url: URL) {
+        guard url.isFileURL else { return }
+        if setupStep != nil || gmailSheet != nil {
+            error =
+                url.pathExtension.lowercased() == "json"
+                ? "For Google OAuth credentials, choose the JSON file on the Gmail step or drop it there. Rocket hasn’t opened or attached this file."
+                : "Rocket can’t attach files during setup. Open your inbox, then open the file again to start a message."
+            return
+        }
+        attachToMessage([.local(url)])
+    }
+
     /// A drop outside a reply starts unaddressed. An open draft always keeps its recipients.
     func attachToMessage(_ sources: [AttachmentSource]) {
         guard !sources.isEmpty else { return }

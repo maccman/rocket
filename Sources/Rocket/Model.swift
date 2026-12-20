@@ -149,6 +149,7 @@ struct ActionNotice: Identifiable {
     // Window selection is independent of inbox navigation and its back stack.
     var settingsSection: SettingsSection = .general
     var settingsRequest = 0
+    @ObservationIgnored weak var gmailSheet: AccountSetup?
     func showSettings(_ section: SettingsSection) {
         settingsSection = section
         settingsRequest += 1
@@ -458,7 +459,7 @@ struct ActionNotice: Identifiable {
             cachedOverview?.generation = dbGeneration
             return
         }
-        if let now = cachedOverview?.clock {
+        if let now = cachedOverview?.clock, !item.isNotification || showsAgentNotifications {
             cachedOverview?.value.replace(old, with: item, focus: inboxFocus, now: now)
             cachedOverview?.generation = dbGeneration
         }
@@ -547,13 +548,14 @@ struct ActionNotice: Identifiable {
     private var listing: [Item] {
         let key = ListRequest(route, newest: newest, scope: inboxScope, now: clock)
         if let cachedList, cachedList.generation == dbGeneration, cachedList.key == key { return cachedList.items }
+        let showReports = key.page != .inbox || key.filters.reportsOnly || showsAgentNotifications
         #if INBOX_BENCHMARK
             listBuilds += 1
         #endif
         let items = db.filtered(
             bucket: key.page.bucket, filters: key.filters,
             newest: key.newest, index: conversations, priorityAt: key.scope == .priority ? clock : nil,
-            including: { key.includes($0) })
+            including: { key.includes($0) && (showReports || !$0.isNotification) })
         cachedList = CachedList(generation: dbGeneration, key: key, items: items)
         return items
     }

@@ -273,22 +273,33 @@ enum Vault {
             connection.cancel()
             return
         }
-        let code: String?
+        let result: Result<String, Error>
         switch callback {
-        case .denied: code = nil
-        case .granted(let value): code = value
+        case .denied:
+            result = .failure(
+                Problem("Google sign-in was cancelled or access was denied. Try again when you’re ready."))
+        case .wrongAccount:
+            result = .failure(
+                Problem(
+                    "These credentials belong to another account. Sign in with the account that created the OAuth client or choose its JSON file."
+                ))
+        case .restricted:
+            result = .failure(
+                Problem(
+                    "Your organization restricts access. Check with your Google Workspace administrator. Keep the JSON file private."
+                ))
+        case .granted(let value): result = .success(value)
         }
-        let text =
-            code == nil
-            ? "Google sign-in was cancelled. Return to Rocket to try again."
-            : "Return to Rocket to finish connecting your account."
+        let text: String
+        switch result {
+        case .success: text = "Return to Rocket to finish connecting your account."
+        case .failure: text = "Google sign-in did not complete. Return to Rocket for details or to try again."
+        }
         let message =
             "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n" + text
         connection.send(content: Data(message.utf8), completion: .contentProcessed { _ in connection.cancel() })
-        if let code {
-            pending?.resume(returning: code)
-            pending = nil
-        }
+        pending?.resume(with: result)
+        pending = nil
         cancel()
         NSApp?.activate(ignoringOtherApps: true)
     }

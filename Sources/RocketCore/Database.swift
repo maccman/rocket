@@ -81,6 +81,7 @@ package final class Persistence {
             return state
         }
         var state = Inbox()
+        state.preferences.onboarding = OnboardingProgress(.welcome, firstRun: true)
         // Offer Google sign-in on first launch. All sources remain off until explicitly enabled.
         state.preferences.selectTriage(.geminiOAuth)
         state.items = Samples.make()

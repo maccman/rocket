@@ -6,11 +6,15 @@ The multi-account version starts with a fresh local inbox. Reconnect your accoun
 
 ## Gmail
 
-1. Choose **Add Gmail Account**. Google sign-in requests read-only Google Contacts access for names, photos and address suggestions. If you previously declined it, choose **Manage → Reconnect** to grant access.
-2. Choose **Sign In with Google** and complete the browser prompt. A build without a configured client asks for a [desktop client](GOOGLE.md). Use **Import Desktop Client** to load its JSON. For temporary connections you can use an access token that cannot refresh itself.
-3. Rocket requests offline Gmail read/write access and your profile. You can decline Contacts and still use Gmail. Gmail triage starts off when you connect your first account. The browser redirects to an ephemeral loopback port. Rocket checks the state value and uses PKCE.
+1. Choose **Add Gmail Account**. The same guide opens on first launch. For [Google OAuth credentials](GOOGLE.md#connect-a-personal-gmail-account), choose **Copy instructions** for a browser agent or **Set up manually**. If you already have the Desktop app JSON, choose **I have a JSON file**.
+2. Import the JSON directly into Rocket. Check the Google Cloud project, then choose **Sign in with Google** and use the account that created the Personal project.
+3. Review access to Gmail and your profile. Contacts and Other contacts are optional, read-only permissions for names, photos and address suggestions. To change them later, choose **Manage → Reconnect**. The browser redirects to an ephemeral loopback port. Rocket checks the state value and uses PKCE.
 
-Choose **Add Gmail Account** to sign in with another address. Mail from both accounts appears together. Use **View → Filter → Gmail account** to narrow the list or search results. Press ⌘R to refresh all active accounts. Each account’s **Manage** menu lets you sync, pause, reconnect or disconnect that address independently. Reconnect requires the same Google account and preserves import progress.
+Each Personal project works with one Google account. For another mailbox, repeat the guide using that account in Google Cloud. If your Mac already has a configured OAuth client, **Use saved OAuth credentials** lets you use it where supported. You can also enter a client ID and secret or a temporary access token under **Advanced**. A temporary token cannot refresh itself.
+
+Mail from both accounts appears together. Use **View → Filter → Gmail account** to narrow the list or search results. Press ⌘R to refresh all active accounts. Each account’s **Manage** menu lets you sync, pause, reconnect or disconnect that address independently.
+
+To refresh a connection, choose **Manage → Reconnect → Use Keychain credentials**. Rocket looks up the OAuth client saved for that mailbox. Review it, then sign in again with the same Google account. Reconnecting preserves import progress. If Keychain has no client for this address, choose a Desktop app JSON file or select **Get new OAuth credentials**.
 
 Hold **⌥ Option** in the combined list to see each Gmail account’s domain in place of the date. For accounts that share a domain, Rocket shows the username or, if needed, the address. Hover over an avatar to check the full address. When you reply, **From** shows which account will send the message.
 

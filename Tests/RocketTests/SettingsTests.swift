@@ -313,16 +313,19 @@ private func desktopClient() throws -> DesktopClient {
 private final class AccountFixture: Sendable {
     let mailbox = Mailbox(email: "home@example.org", cursor: "101")
     let tokens = Mutex<[String: String]>([:])
+    let grants = Mutex<[String: Credential]>([:])
     let requests = Mutex(0)
 
     var access: AccountAccess {
         AccountAccess(
             read: { [self] connection, _ in
+                if let credential = grants.withLock({ $0[connection.key] }) { return credential }
                 let token = tokens.withLock { $0[connection.key] }
                 return Credential(token: try #require(token))
             },
             save: { [self] key, credential in
                 if credential.token == "locked" { throw Problem("Can't save account") }
+                grants.withLock { $0[key] = credential }
                 tokens.withLock { $0[key] = credential.token }
             },
             remove: { _ in throw Problem("Can't remove account") },
@@ -424,6 +427,132 @@ private final class AccountFixture: Sendable {
             #expect(login.cancelled && setup.issue == nil && setup.task == nil)
             #expect(fixture.requests.withLock { $0 } == 0 && fixture.tokens.withLock { $0.isEmpty })
             #expect(model.db.connections.isEmpty)
+        }
+    }
+
+    @Test func addingAnotherMailboxUsesTheImportedClientWithoutChangingTheFirst() async throws {
+        try await withAccount { model, fixture in
+            let existing = Mailbox(email: "work@example.org", cursor: "203")
+            model.db.mailboxes = [existing]
+            model.db.preferences.showSample = false
+            model.db.preferences.mcpAccess = [existing.id.key: .read]
+            fixture.tokens.withLock { $0[existing.id.key] = "original" }
+            let configured = try DesktopClient.read(
+                Data(
+                    #"{"installed":{"client_id":"configured.apps.googleusercontent.com","client_secret":"local"}}"#.utf8
+                ))
+            let login = Login()
+            let setup = AccountSetup(desktop: configured, makeLogin: { login })
+            #expect(setup.builtIn)
+            #expect(setup.importClient { try desktopClient() })
+            #expect(!setup.builtIn && setup.projectID == "fixture-id")
+            #expect(!setup.importClient { nil })
+            #expect(!setup.importClient { throw Problem("Invalid JSON") })
+            #expect(setup.projectID == "fixture-id" && setup.client == "test.apps.googleusercontent.com")
+            var connected = false
+            setup.connect(to: model) { connected = true }
+            await setup.task?.value
+            try await waitForSync(model)
+            #expect(login.purpose == .gmail && connected && setup.issue == nil)
+            let added = try #require(model.db.mailbox(for: fixture.mailbox.email))
+            #expect(model.db.mailbox(for: existing.id) == existing && model.db.mailboxes.count == 2)
+            #expect(fixture.tokens.withLock { $0 } == [existing.id.key: "original", added.id.key: "grant"])
+            #expect(model.db.mcpAccounts == [existing.id.key: .read])
+            #expect(model.db.preferences.onboarding == nil)
+            setup.cancel()
+            #expect(setup.projectID == nil && setup.secret.isEmpty && setup.client.isEmpty)
+
+            // A later reconnect should recover only the client for this mailbox, without a new sign-in.
+            let reconnect = AccountSetup(reconnecting: added.id, desktop: configured)
+            var ready = false
+            reconnect.reuseClient(from: model) { ready = true }
+            await reconnect.task?.value
+            #expect(ready && !reconnect.builtIn && reconnect.canConnect)
+            #expect(reconnect.client == "test.apps.googleusercontent.com" && reconnect.secret == "fixture")
+            #expect(reconnect.projectID == "fixture-id")
+            reconnect.cancel()
+            #expect(reconnect.secret.isEmpty && reconnect.projectID == nil)
+
+            let other = AccountSetup(reconnecting: existing.id, desktop: nil)
+            other.reuseClient(from: model) { Issue.record("A temporary token cannot supply a client") }
+            await other.task?.value
+            #expect(!other.canConnect && other.issue != nil && other.secret.isEmpty)
+            #expect(fixture.tokens.withLock { $0 } == [existing.id.key: "original", added.id.key: "grant"])
+        }
+    }
+
+    @Test func addingTheSameGoogleAccountTwiceKeepsTheExistingMailboxAndGrant() async throws {
+        try await withAccount { model, fixture in
+            let existing = fixture.mailbox
+            model.db.mailboxes = [existing]
+            model.db.setPaused(true, for: existing.id)
+            fixture.tokens.withLock { $0[existing.id.key] = "original" }
+            let login = Login()
+            let setup = AccountSetup(desktop: nil, makeLogin: { login })
+            try #require(setup.importClient { try desktopClient() })
+            setup.connect(to: model) { Issue.record("Connected an existing mailbox twice") }
+            let task = try #require(setup.task)
+            await task.value
+            #expect(setup.issue?.localizedDescription.contains("Manage → Reconnect") == true)
+            #expect(setup.canConnect && model.db.mailboxes == [existing] && model.paused(existing.id))
+            #expect(fixture.tokens.withLock { $0 } == [existing.id.key: "original"])
+            #expect(fixture.grants.withLock { $0.isEmpty })
+        }
+    }
+
+    @Test func addingAnAccountCannotReadKeychainAndCancellingReconnectDiscardsALateRead() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let pause = Pause()
+        let box = Mailbox(email: "jamie@example.org", cursor: "123")
+        var access = AccountFixture().access
+        access.read = { connection, interactive in
+            #expect(connection == box.id && interactive)
+            await pause.suspend()
+            return Credential(token: "unused", clientID: "test.apps.googleusercontent.com", secret: "fixture")
+        }
+        let model = Model(folder: folder, contactPermission: nil, access: access)
+        defer {
+            model.stop()
+            try? FileManager.default.removeItem(at: folder)
+        }
+        model.db.mailboxes = [box]
+        let adding = AccountSetup(desktop: nil)
+        adding.reuseClient(from: model) { Issue.record("New account used another client") }
+        #expect(adding.task == nil && !adding.canConnect)
+        let reconnect = AccountSetup(reconnecting: box.id, desktop: nil)
+        reconnect.reuseClient(from: model) { Issue.record("Cancelled Keychain read completed") }
+        let task = try #require(reconnect.task)
+        try await pause.waitUntilSuspended()
+        reconnect.cancel()
+        pause.resume()
+        await task.value
+        #expect(!reconnect.canConnect && reconnect.secret.isEmpty && reconnect.issue == nil)
+    }
+
+    @Test func cancelledSignInCanRetryWithTheSameJSONWithoutSavingAPartialAccount() async throws {
+        try await withAccount { model, fixture in
+            model.db.preferences.onboarding = .init(.gmail, deferred: true)
+            let login = Login()
+            let pause = Pause()
+            login.pause = pause
+            let setup = AccountSetup(desktop: nil, makeLogin: { login })
+            setup.importClient { try desktopClient() }
+            setup.connect(to: model) { Issue.record("A cancelled sign-in finished") }
+            let first = try #require(setup.task)
+            try await pause.waitUntilSuspended()
+            setup.cancelSignIn()
+            pause.resume()
+            await first.value
+            #expect(login.cancelled && setup.canConnect && setup.projectID == "fixture-id")
+            #expect(fixture.tokens.withLock { $0.isEmpty } && model.db.mailboxes.isEmpty)
+            login.pause = nil
+            setup.connect(to: model) {}
+            await setup.task?.value
+            try await waitForSync(model)
+            #expect(model.db.preferences.onboarding == .init(.priority, deferred: true))
+            #expect(!model.db.preferences.showSample && model.db.mailboxes.count == 1)
+            model.resumeSetup()
+            #expect(model.setupStep == .priority)
         }
     }
 
