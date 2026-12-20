@@ -1,7 +1,16 @@
 import RocketCore
 import SwiftUI
 
+extension MessageHook {
+    /// Removing a grant must still work when another server is offline.
+    func needsToolCheck(for selection: [String: Server], verified: [String: Server]?) -> Bool {
+        selection != verified && selection.contains { servers?[$0.key] != $0.value }
+    }
+}
+
 struct HookServerPicker: View {
+    private enum Check { case preview, save }
+
     let hook: MessageHook
     let mailbox: String
     let installer: MCPInstaller?
@@ -13,10 +22,14 @@ struct HookServerPicker: View {
     @State private var selection = [String: MessageHook.Server]()
     @State private var loading = true
     @State private var failed = false
-    @State private var checking = false
+    @State private var check: Check?
+    @State private var verified: [String: MessageHook.Server]?
     @State private var report: String?
     @State private var confirm = false
     @State private var refresh = 0
+
+    private var checking: Bool { check != nil }
+    private var needsCheck: Bool { hook.needsToolCheck(for: selection, verified: verified) }
 
     private var missing: [String] {
         selection.keys.filter { name in
@@ -79,16 +92,16 @@ struct HookServerPicker: View {
                 }
                 .help("Reload server list").accessibilityLabel("Reload servers")
                 .disabled(loading || checking)
-                Button(checking ? "Checking…" : "Check Tools") { checking = true }
+                Button(check == .preview ? "Checking…" : "Check Tools") { check = .preview }
                     .help("Connect to selected servers and list tools without sharing email.")
                     .disabled(loading || checking || selection.isEmpty || !missing.isEmpty)
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Save") {
-                    if selection.contains(where: { $0.value.allTools && hook.servers?[$0.key] != $0.value }) {
-                        confirm = true
+                Button(check == .save ? "Checking…" : needsCheck ? "Check & Save" : "Save") {
+                    if needsCheck {
+                        check = .save
                     } else {
-                        commit()
+                        confirmOrSave()
                     }
                 }
                 .keyboardShortcut(.defaultAction)
@@ -99,6 +112,7 @@ struct HookServerPicker: View {
         .task(id: refresh) {
             loading = true
             failed = false
+            verified = nil
             report = nil
             if refresh == 0 { selection = hook.servers ?? [:] }
             do {
@@ -110,15 +124,27 @@ struct HookServerPicker: View {
             }
             loading = false
         }
-        .onChange(of: selection) { report = nil }
-        .task(id: checking) {
-            guard checking, let installer, let executable else { return }
-            defer { checking = false }
+        .onChange(of: selection) {
+            verified = nil
+            report = nil
+        }
+        .task(id: check) {
+            guard let action = check else { return }
+            defer { check = nil }
+            verified = nil
+            report = nil
+            guard let installer, let executable else {
+                report = "Check the CLI path in Advanced."
+                return
+            }
             var draft = hook
             draft.servers = selection
             do {
                 let results = try await installer.checkTools(draft, executable: executable)
+                guard !Task.isCancelled, draft.servers == selection else { return }
+                verified = selection
                 report = results.map { $0.name + " — " + $0.tools.joined(separator: ", ") }.joined(separator: "\n")
+                if action == .save { confirmOrSave() }
             } catch {
                 report = (error as? HookServerError)?.message ?? "Couldn’t check tools. Check your agent settings."
             }
@@ -157,6 +183,14 @@ struct HookServerPicker: View {
                 }.labelsHidden().fixedSize()
             }
         }.frame(minHeight: 28)
+    }
+
+    private func confirmOrSave() {
+        if selection.contains(where: { $0.value.allTools && hook.servers?[$0.key] != $0.value }) {
+            confirm = true
+        } else {
+            commit()
+        }
     }
 
     private func commit() {

@@ -55,9 +55,11 @@ package struct MCPConfiguration: Sendable {
     }
 
     package enum Registration: Equatable, Sendable {
-        case missing, current
+        case missing, daybreakOnly, current
         case moved(String)
         case conflict
+
+        package var missingRocket: Bool { self == .missing || self == .daybreakOnly }
     }
 
     /// Anything more than a plain Rocket stdio entry belongs to the user. Never replace it.

@@ -126,7 +126,7 @@ struct MCPSettings: View {
                             do {
                                 try await installer.test(accounts: accounts)
                                 if accounts == m.db.mcpAccounts {
-                                    result = "Rocket confirmed MCP access."
+                                    result = "Local access works. Open an app’s setup above to check its registration."
                                 }
                             } catch { result = error.localizedDescription }
                         }
@@ -319,11 +319,19 @@ private struct MCPSetupSheet: View {
                 Spacer()
                 Button("Remove…") { confirmingRemoval = true }
             }
-        case .missing:
-            Text(
-                "Add the local Rocket server to your user settings. Restart the server in \(client.title) if prompted."
-            )
-            Button("Add to \(client.title)") { change(tool, from: .missing) }.buttonStyle(.borderedProminent)
+        case .missing, .daybreakOnly:
+            if status == .daybreakOnly {
+                Text(
+                    "\(client.title) has Daybreak installed. It uses a separate inbox. Add Rocket here, then start a new chat. Daybreak will stay installed."
+                )
+            } else {
+                Text(
+                    "Add the local Rocket server to your user settings. Restart the server in \(client.title) if prompted."
+                )
+            }
+            Button("Add to \(client.title)") {
+                if let status { change(tool, from: status) }
+            }.buttonStyle(.borderedProminent)
         case .moved(let path):
             Text("The server points to another copy. Repair switches it to this app.")
             Text(verbatim: path).font(.callout.monospaced()).textSelection(.enabled)
@@ -436,8 +444,7 @@ private struct MCPSetupSheet: View {
     private func change(_ tool: MCPInstaller.CLI, from previous: MCPConfiguration.Registration, remove: Bool = false) {
         perform {
             status = nil
-            try await installer.change(tool, from: previous, remove: remove)
-            status = remove ? .missing : .current
+            status = try await installer.change(tool, from: previous, remove: remove)
             if remove { feedback = "Removed. Restart the client to finish." }
         }
     }

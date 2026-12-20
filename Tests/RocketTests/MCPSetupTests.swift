@@ -139,6 +139,36 @@ private struct SetupFixture {
     #expect(try Data(contentsOf: file) == custom)
 }
 
+@Test func mcpCodexKeepsDaybreakSeparateWhenAddingAndRemovingRocket() async throws {
+    let fixture = SetupFixture()
+    defer { fixture.cleanup() }
+    let setup = fixture.installer
+    let cli = MCPInstaller.CLI.codex(fixture.command.path)
+    try fixture.script(
+        """
+        test "$1" = mcp
+        legacy='{"name":"daybreak","enabled":true,"transport":{"command":"/Applications/Daybreak.app/Contents/Resources/daybreak","args":["mcp"]}}'
+        case "$2" in
+        list)
+            if test -e "$HOME/rocket"; then
+                printf '[%s,%s]' "$legacy" "$(cat "$HOME/rocket")"
+            else
+                printf '[%s]' "$legacy"
+            fi ;;
+        add) test "$3" = rocket && test "$4" = -- && test "$6" = mcp || exit 3
+            mkdir -p "$HOME/.codex"
+            printf '[mcp_servers.rocket]\\ncommand = "%s"\\nargs = ["mcp"]\\n' "$5" > "$HOME/.codex/config.toml"
+            printf '{"name":"rocket","enabled":true,"transport":{"command":"%s","args":["mcp"]}}' "$5" > "$HOME/rocket" ;;
+        remove) test "$3" = rocket && rm "$HOME/rocket" ;;
+        *) exit 4 ;;
+        esac
+        """)
+    #expect(try await setup.status(cli) == .daybreakOnly)
+    await #expect(throws: Problem.self) { try await setup.change(cli, from: .daybreakOnly, remove: true) }
+    #expect(try await setup.change(cli, from: .daybreakOnly, remove: false) == .current)
+    #expect(try await setup.change(cli, from: .current, remove: true) == .daybreakOnly)
+}
+
 @Test func mcpServerTestRequiresSuccessfulAccountCallAndExactAccess() async throws {
     let fixture = SetupFixture()
     defer { fixture.cleanup() }

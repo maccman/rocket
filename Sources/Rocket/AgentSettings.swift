@@ -13,13 +13,17 @@ struct AgentSettings: View {
 
     var body: some View {
         Form {
-            Section("Inbox agents") {
+            Section {
                 InboxSetup(showingPanel: panel != nil)
                 HStack {
                     Button("Manage Skills…") { panel = .skills }
                     Spacer()
                     Button("Advanced…") { panel = .advanced }
                 }
+            } header: {
+                Text("Inbox agents")
+            } footer: {
+                Text("To use MCP in ChatGPT Desktop, add Rocket under Advanced → Local MCP server.")
             }
             MailboxSettings(m: m)
 
@@ -224,7 +228,12 @@ private struct AgentMailbox: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(verbatim: name).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
                     if !paused, let hook {
-                        Text("\(hook.agent.rawValue) on new mail").font(.callout).foregroundStyle(.secondary)
+                        if m.messageHooks.serverFailures[account] != nil {
+                            Label("New mail review failed", systemImage: "exclamationmark.triangle")
+                                .font(.callout).foregroundStyle(.orange)
+                        } else {
+                            Text("\(hook.agent.rawValue) on new mail").font(.callout).foregroundStyle(.secondary)
+                        }
                     }
                 }
                 Spacer()
@@ -306,6 +315,7 @@ private struct AgentMailbox: View {
                                     MessageHook(agent: $0, instructions: hooks[account]?.instructions ?? "")
                                 }
                                 m.db.preferences.messageHooks = hooks.isEmpty ? nil : hooks
+                                m.messageHooks.resetStatus(for: account)
                                 m.save()
                             }
                         )
@@ -359,11 +369,14 @@ private struct AgentMailbox: View {
                         ) { selection in
                             guard m.db.preferences.messageHooks?[account] == hook else { return }
                             m.db.preferences.messageHooks?[account]?.servers = selection.isEmpty ? nil : selection
+                            if selection != (hook.servers ?? [:]) { m.messageHooks.resetStatus(for: account) }
                             m.save()
                         }
                     }
                 if hook.agent.executable(in: m.db.preferences) == nil {
                     Text("Check the executable path in Advanced.").font(.callout).foregroundStyle(.secondary)
+                } else if let failure = m.messageHooks.serverFailures[account] {
+                    Text(verbatim: failure).font(.callout).foregroundStyle(.red)
                 } else if let status = m.messageHooks.status[account] {
                     Text(status).font(.callout).foregroundStyle(.secondary)
                 }
