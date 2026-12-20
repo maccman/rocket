@@ -11,7 +11,7 @@ Open **Get started** or **Settings → Connections → Add Gmail Account**. Choo
 
 [Google’s Personal mode](https://support.google.com/cloud/answer/15544987?hl=en) only allows the account that created the app. To add a second address, repeat the steps in a new Personal project under that account. If Google reports `client_user_mismatch`, check which account is selected in your browser. A work or school account may require administrator approval. [Google’s audience guide](https://support.google.com/cloud/answer/15549945?hl=en) explains how Personal mode differs from External testing.
 
-If a client is already configured on this Mac, **Use saved OAuth credentials** is available when adding an account. Importing a different JSON file uses that client for this sign-in. **Advanced** supports manual client details or a temporary token.
+If a client is already configured on this Mac, **Use saved OAuth credentials** is available on first launch and in Settings when adding an account. Importing a different JSON file uses that client for this sign-in. In Settings, **Advanced** supports manual client details or a temporary token.
 
 To sign in again with an existing mailbox, choose **Manage → Reconnect → Use Keychain credentials**. This looks up the OAuth client for the selected mailbox only. You can also import a replacement JSON file or reopen the guide with **Get new OAuth credentials**.
 

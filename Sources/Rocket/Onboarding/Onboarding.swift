@@ -71,7 +71,7 @@ struct Onboarding: View {
     let m: Model
     let step: SetupStep
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var gmail = AccountSetup(desktop: nil)
+    @State private var gmail: AccountSetup?
 
     var body: some View {
         Group {
@@ -87,7 +87,7 @@ struct Onboarding: View {
                             Spacer()
                             if step != .inbox {
                                 Button("Finish later") {
-                                    gmail.cancel()
+                                    gmail?.cancel()
                                     m.deferSetup()
                                 }.buttonStyle(.plain)
                             }
@@ -96,7 +96,8 @@ struct Onboarding: View {
                         Group {
                             switch step {
                             case .welcome: EmptyView()
-                            case .gmail: GmailSetup(m: m, setup: gmail)
+                            case .gmail:
+                                if let gmail { GmailSetup(m: m, setup: gmail) }
                             case .priority: PrioritySetup(m: m)
                             case .assistant: AssistantSetup(m: m)
                             case .inbox: InboxPreview(m: m)
@@ -108,6 +109,11 @@ struct Onboarding: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
+        }
+        .onChange(of: step, initial: true) { _, next in
+            // Load a Mac's optional desktop client once, only while showing the Gmail step.
+            gmail?.cancel()
+            gmail = next == .gmail ? AccountSetup() : nil
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: step)
         .tint(.setupControl)

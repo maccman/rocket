@@ -303,7 +303,7 @@ struct GmailCredentials: View {
             }.buttonStyle(.plain).foregroundStyle(.secondary)
             Spacer()
         }.font(.callout).padding(.leading, 50)
-        if let advanced, setup.reconnecting == nil {
+        if setup.reconnecting == nil, setup.desktop != nil || advanced != nil {
             HStack {
                 if let desktop = setup.desktop {
                     Button("Use saved OAuth credentials") {
@@ -311,7 +311,7 @@ struct GmailCredentials: View {
                     }
                 }
                 Spacer()
-                Button("Advanced…", action: advanced)
+                if let advanced { Button("Advanced…", action: advanced) }
             }.buttonStyle(SetupLink()).font(.callout)
         }
     }
