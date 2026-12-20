@@ -241,6 +241,66 @@ private func externalPost(_ sender: String, to: [String] = [support], cc: [Strin
     return post
 }
 
+@Test func switchingToTeamPreselectsOnlyTeammatesOnTheLatestEmail() throws {
+    var db = mailbox()
+    let earlier = externalPost(anna, cc: [finance])
+    var latest = externalPost(anna, to: [maya, support], cc: ["guest@studio.example"])
+    latest.mail?.authenticated = false
+    db.items[0].posts = [earlier, latest]
+    db.items[0].teamTo = nil
+    let conversation = db.conversation(for: db.items[0])
+    var selection = ComposerSelection()
+    #expect(selection.current(in: conversation) == .customer(postID: latest.id))
+    selection.select(.team)
+    let mode = try #require(selection.current(in: conversation))
+    let recipients = try #require(conversation.displayedRecipients(for: mode))
+    #expect(recipients.to == [maya] && recipients.cc.isEmpty && recipients.bcc.isEmpty)
+    #expect(ReplyRecipientReview(in: conversation, for: mode).selected == [maya])
+    db.items[0].write("Private question", for: mode, recipients: recipients)
+    let draft = try db.conversation(for: db.items[0]).draft(for: mode)
+    #expect(draft.to == maya && draft.thread == nil && draft.parent == nil)
+    #expect(try db.verifiedConversationDraft(draft) == draft)
+
+    let reply = try #require(conversation.recipients(for: .customer(postID: earlier.id)))
+    #expect(reply.cc == [finance] && reply.bcc.isEmpty)
+
+    db.items[0].posts.append(externalPost(anna, cc: [finance]))
+    let changed = db.conversation(for: db.items[0])
+    #expect(changed.displayedRecipients(for: .team) == recipients && changed.recipientsChanged(for: .team))
+    #expect(throws: Problem.self) { try changed.draft(for: .team) }
+}
+
+@Test func teamDefaultsRespectSelectionsAndPrivateDiscussions() {
+    var db = mailbox(linked: true)
+    db.items[0].posts.append(externalPost(anna, cc: [maya]))
+    var discussion = externalPost(finance)
+    discussion.mail?.authenticated = true
+    discussion.mail?.teamReference = db.items[1].posts[0].mail?.teamReference
+    db.items[1].posts = [discussion]
+    db.items[0].teamTo = nil
+    #expect(db.conversation(for: db.items[0]).teamRecipients == [finance])
+    db.items[0].teamTo = [maya]
+    #expect(db.conversation(for: db.items[0]).teamRecipients == [maya])
+    db.items.removeLast()
+    db.items[0].teamTo = []
+    #expect(db.conversation(for: db.items[0]).teamRecipients.isEmpty)
+}
+
+@Test func teamDefaultsSkipUnclearMailAndUnverifiedSenders() {
+    var db = mailbox()
+    db.items[0].teamTo = nil
+    var latest = externalPost(maya, to: [support, anna], cc: [finance, finance])
+    latest.mail?.authenticated = false
+    db.items[0].posts = [latest]
+    #expect(db.conversation(for: db.items[0]).teamRecipients == [finance])
+    db.items[0].posts[0].mail?.authenticated = true
+    #expect(db.conversation(for: db.items[0]).teamRecipients == [finance, maya])
+    db.items[0].posts[0].mail?.uncertainAudience = true
+    #expect(db.conversation(for: db.items[0]).teamRecipients.isEmpty)
+    db.items[0].posts = [externalPost(anna, to: [maya])]
+    #expect(db.conversation(for: db.items[0]).teamRecipients.isEmpty)
+}
+
 @Test func externalCopyVisibilityIsSpecificToOneCustomer() throws {
     var db = mailbox(linked: true)
     let target = Audience.customer(postID: db.items[0].posts[1].id)
@@ -511,6 +571,7 @@ private func externalPost(_ sender: String, to: [String] = [support], cc: [Strin
     db.items[0].posts = [first, last]
     let c = db.conversation(for: db.items[0])
     let target = try #require(c.defaultAudience)
+    #expect(c.teamRecipients == [maya])
     let recipients = try #require(c.recipients(for: target))
     #expect(recipients.to == [anna] && recipients.cc == ["pat@example.org", maya] && recipients.bcc.isEmpty)
     var selection = ComposerSelection()
@@ -733,6 +794,7 @@ private func externalPost(_ sender: String, to: [String] = [support], cc: [Strin
     let sam = Mention(email: "sam@example.org", name: "Sam", handle: "sam", team: false, agent: false)
     let before = db.conversation(for: db.items[0])
     #expect(before.recipients(for: mode)?.cc == [maya])
+    #expect(before.recipients(for: .team)?.to == [maya])
     db.items[0] = try before.mentioning(sam, in: mode, text: "Hello @sam").item
     let first = db.conversation(for: db.items[0])
     db.items[0] = try first.mentioning(sam, in: mode, text: "Hello @sam, thanks @sam").item
@@ -740,7 +802,7 @@ private func externalPost(_ sender: String, to: [String] = [support], cc: [Strin
     let draft = try live.draft(for: mode)
     #expect(draft.to == anna && draft.cc == sam.email && draft.bcc == [maya])
     #expect(try db.verifiedConversationDraft(draft) == draft)
-    #expect(live.recipients(for: .team)?.to.isEmpty == true)
+    #expect(live.recipients(for: .team) == before.recipients(for: .team))
     #expect(live.recipients(for: .customer(postID: db.items[0].posts[0].id))?.cc.isEmpty == true)
     db.items[0] = try live.removing(sam.email, from: mode).item
     let after = db.conversation(for: db.items[0])
