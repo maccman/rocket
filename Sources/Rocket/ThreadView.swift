@@ -180,7 +180,7 @@ struct ThreadView: View {
                 Text(subject).fontWeight(.semibold).textSelection(.enabled)
             }
             MessageBody(post: post).sendDestination(post)
-            if let outgoing { OutgoingStatus(m: m, outgoing: outgoing) }
+            if let outgoing { OutgoingDetails(outgoing) }
         }.padding(.horizontal, 17).padding(.top, 12).padding(.bottom, 18)
             .overlay { RoundedRectangle(cornerRadius: 13).strokeBorder(Color.rule) }
     }

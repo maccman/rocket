@@ -34,20 +34,65 @@ private func unexpectedService() async throws -> Service {
         #expect(first.message.record.asks.first?.owner == first.message.to)
         #expect(try model.store.load().drafts == [draft])
         #expect(throws: Problem.self) { try model.queueSend(draft, service: unexpectedService) }
+        let notice = try #require(model.toolbarNotice)
+        #expect(notice.id == first.id && notice.text == "Message sent" && notice.symbol == "paperplane.fill")
+        #expect(model.undoHistory.isEmpty && model.noticeDeadline == nil)
+        #expect(OutgoingDetails(first.outgoing) != nil)
         model.notify("Sync complete")
-        #expect(model.toolbarNotice == nil)
-        model.undoSend(first.id)
+        #expect(model.toolbarNotice?.id == first.id)
+        model.undoToolbarNotice(notice.id)
         #expect(model.composing == draft && model.posting == nil)
+        #expect(model.toolbarNotice?.text == "Sync complete")
         model.composing = nil
         try model.queueSend(draft, service: unexpectedService)
         let second = try #require(model.pendingSend)
-        model.undoSend(first.id)
+        model.undoToolbarNotice(first.id)
+        model.dismissToolbarNotice(first.id)
         await first.job.value
-        #expect(model.pendingSend?.id == second.id)
+        #expect(model.pendingSend?.id == second.id && model.toolbarNotice?.id == second.id)
         model.stop()
         await second.job.value
         #expect(model.pendingSend == nil && model.posting == nil)
         #expect(try model.store.load().drafts == [draft])
+    }
+}
+
+@Test @MainActor func dismissingSendNoticeKeepsKeyboardUndoAndEarlierActions() async throws {
+    try await withInbox { model in
+        let item = try #require(model.rows.first)
+        model.move(item, to: .closed)
+        let archive = try #require(model.toolbarNotice)
+        let draft = newDraft(model)
+        try model.queueSend(draft, service: unexpectedService)
+        let pending = try #require(model.pendingSend)
+        model.undoToolbarNotice(archive.id)
+        model.dismissToolbarNotice(pending.id)
+        #expect(model.toolbarNotice == nil && model.pendingSend?.id == pending.id)
+        #expect(!pending.job.isCancelled && model.undoHistory.count == 1)
+        model.undo()
+        await pending.job.value
+        #expect(pending.job.isCancelled && model.composing == draft)
+        #expect(model.lookup(item.id)?.bucket == .closed && model.toolbarNotice?.id == archive.id)
+        model.undoToolbarNotice(pending.id)
+        #expect(model.undoHistory.count == 1)
+        model.undoToolbarNotice(archive.id)
+        #expect(model.lookup(item.id) == item && model.undoHistory.isEmpty)
+    }
+}
+
+@Test @MainActor func undoFromAnotherEditorPreservesItsDraftAndReopensTheOriginal() async throws {
+    try await withInbox { model in
+        let draft = newDraft(model)
+        try model.queueSend(draft, service: unexpectedService)
+        let pending = try #require(model.pendingSend)
+        var other = MailDraft()
+        other.from = draft.from
+        other.to = "other@example.org"
+        other.text = "A separate draft"
+        model.composing = other
+        model.undoToolbarNotice(pending.id)
+        await pending.job.value
+        #expect(model.composing == draft && model.db.drafts.contains(other))
     }
 }
 
@@ -72,7 +117,10 @@ func undoReturnsToTheExactReplyAndKeepsTheTeamDraft(archive: Bool) async throws 
         #expect(try model.store.load().items.first?.posts == item.posts)
         model.navigate(Route(page: .drafts))
         #expect(!pending.outgoing.belongs(to: model.item))
-        model.undoSend(pending.id)
+        let notice = try #require(model.toolbarNotice)
+        #expect(notice.id == pending.id && notice.text.contains("Archiving") == archive)
+        #expect(OutgoingDetails(pending.outgoing) == nil)
+        model.undoToolbarNotice(notice.id)
         await pending.job.value
         #expect(model.outgoing(in: item) == nil)
         #expect(model.item?.posts == item.posts && model.item?.inInbox == true)
@@ -94,13 +142,17 @@ func simulatedSendWaitsAndPostsOnlyOnceLocally(archive: Bool) async throws {
         let draft = try model.db.conversation(for: item).draft(for: .team)
         try model.queueSend(draft, archive: archive, delay: .milliseconds(30), service: unexpectedService)
         let pending = try #require(model.pendingSend)
+        let notice = try #require(model.toolbarNotice)
+        #expect(notice.symbol == "lock.fill" && notice.text.contains("simulated"))
+        model.setNoticePaused(true, id: notice.id)
         let preview = try #require(model.outgoing(in: item)?.post)
         #expect(draft.thread == nil && model.db.conversation(for: item).internalPost(preview))
         #expect(preview.mine && preview.text == draft.text)
         #expect(model.db.items[0].posts == item.posts)
         await pending.job.value
         #expect(SuspendingClock.now >= pending.deadline)
-        model.undoSend(pending.id)
+        #expect(model.toolbarNotice?.id != notice.id)
+        model.undoToolbarNotice(notice.id)
         #expect(model.outgoing(in: item) == nil)
         #expect(model.db.items[0].posts.last?.id == preview.id)
         #expect(model.db.items[0].posts.count == item.posts.count + 1)
@@ -297,7 +349,7 @@ func syncCanReplaceThePreviewBeforeTheSendRequestReturns(archive: Bool) async th
         let draft = newDraft(model)
         let url = model.store.url
         try model.queueSend(draft, archive: true, delay: .milliseconds(30)) {
-            #expect(model.pendingSend == nil && model.db.drafts == [draft])
+            #expect(model.pendingSend == nil && model.toolbarNotice == nil && model.db.drafts == [draft])
             return Service(
                 token: "fixture",
                 transport: Transport { request in

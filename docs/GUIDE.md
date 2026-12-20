@@ -16,7 +16,7 @@
 
 Drag Rocket into Applications and open it. If you already connected Gmail, choose **Help → Sample Inbox** and turn on **Show sample inbox**. **Reset Samples** restores the original examples and replaces your edits to them.
 
-1. Open **November invoice**. In **Team**, ask Maya to check the company name on the PDF. Click **Simulate send**, then **Undo** beneath your message within five seconds to keep editing.
+1. Open **November invoice**. In **Team**, ask Maya to check the company name on the PDF. Click **Simulate send**, then **Undo** in the notification at the top of the window within five seconds to keep editing.
 2. Choose **Reply All**. Review the suggested reply, then edit or dismiss it. Click Anna’s name to check the recipients or switch to **Sender Only**. Both sample replies stay on your Mac.
 3. Open **Marketing budget** and expand the requests. Choose **Resolve** beside **Estimate the impact on runway** and enter a sample outcome. Marketing’s question stays open.
 
@@ -68,7 +68,7 @@ Click an attachment or focus it and press **Space** for Quick Look. Drag it to F
 
 Press **R** to reply or **T** to write to your team. Check the recipients before you send. [How to switch between a customer reply and a team discussion](CONVERSATIONS.md#write-to-the-right-audience)
 
-Rocket holds the message on this Mac for five seconds. Click **Undo** to resume editing. Closing the main window or quitting during the countdown leaves an unsent draft. Rocket keeps local drafts and uncertain deliveries in **Drafts**. Choose **Check Sent** before attempting to send again. [Gmail setup and directory format](CONNECTIONS.md)
+Your message appears in the conversation immediately. Rocket holds it on this Mac for five seconds. Click **Undo** in the **Message sent** notification to resume editing. Dismissing the notification leaves the send scheduled. Closing the main window or quitting during the countdown leaves an unsent draft. Rocket keeps local drafts and uncertain deliveries in **Drafts**. Choose **Check Sent** before attempting to send again. [Gmail setup and directory format](CONNECTIONS.md)
 
 ## Write a new message
 
@@ -215,7 +215,7 @@ Press **?** or **⌘/** for the shortcut guide. Use **J** or **K** to select a c
 
 Press **⌘Z** repeatedly to undo up to 30 recent actions in this session. This includes moves, snoozes, read status, pins, Priority corrections, discarded drafts and contact changes.
 
-For five seconds after Send, **⌘Z** cancels the send from the empty message field. Once you start typing the next message, **⌘Z** undoes text edits. You can still click **Undo** on the pending message during the countdown.
+For five seconds after Send, **⌘Z** cancels the send from the empty message field. Once you start typing the next message, **⌘Z** undoes text edits. You can still click **Undo** in the toolbar notification during those five seconds.
 
 Archive and read shortcuts only affect Rocket. To change read status in Gmail, use **More actions → Gmail Read Status**.
 

@@ -99,7 +99,7 @@ struct ConversationView: View {
         let current = search?.current.id
         let sender = m.searchPhrase.flatMap { item.matchingSender($0.text) }
         let unread = m.unreadRange(for: item)
-        let status = outgoing.map { OutgoingStatus(m: m, outgoing: $0) }
+        let details = outgoing.flatMap(OutgoingDetails.init)
         let directNotes = c.directWorkNoteIDs
         return ScrollViewReader { reader in
             ScrollView {
@@ -139,7 +139,7 @@ struct ConversationView: View {
                             AgentNote(note: post, current: current)
                                 .padding(.top, newDay || previous?.kind == .note ? 0 : 20)
                         } else if team && !c.internalOnly {
-                            TeamMessage(m: m, c: c, post: post, status: preview ? status : nil) {
+                            TeamMessage(m: m, c: c, post: post, outgoingDetails: preview ? details : nil) {
                                 replyTarget = .team
                             }.searchTarget(.post(post.id), current: current)
                                 .padding(.top, 12)
@@ -155,7 +155,7 @@ struct ConversationView: View {
                                 post: post, name: person?.name ?? post.author, agent: person?.kind == .agent,
                                 brandDomain: item.brandDomain(for: post), first: first, last: last,
                                 mentions: Mention.sentHandles(in: post, people: c.members),
-                                outgoingStatus: preview ? status : nil
+                                outgoingDetails: preview ? details : nil
                             )
                             .searchTarget(.post(post.id), current: current)
                             .padding(.top, first ? 16 : 3)
@@ -180,7 +180,7 @@ struct ConversationView: View {
                                 mentions: Mention.sentHandles(
                                     in: post, people: item.sample ? Samples.members : m.db.people,
                                     teamCopies: preview ? outgoing?.message.bcc ?? [] : c.teamCopies),
-                                outgoingStatus: preview ? status : nil
+                                outgoingDetails: preview ? details : nil
                             ) {
                                 replyTarget = target
                             }.searchTarget(.post(post.id), current: current)

@@ -47,7 +47,7 @@ struct ChatBubble: View {
     var first = true
     var last = true
     var mentions: Set<String> = []
-    var outgoingStatus: OutgoingStatus?
+    var outgoingDetails: OutgoingDetails?
     @Environment(\.colorSchemeContrast) private var contrast
 
     private var fill: Color {
@@ -83,9 +83,10 @@ struct ChatBubble: View {
                         .sendDestination(post, bubble: true)
                         .help(post.date.formatted(date: .abbreviated, time: .shortened))
                 }
-                if let outgoingStatus {
-                    outgoingStatus.padding(.top, 3)
-                } else if last && post.mine {
+                if let outgoingDetails {
+                    outgoingDetails.padding(.top, 3)
+                }
+                if last && post.mine {
                     Text(post.date.formatted(date: .omitted, time: .shortened)).font(.caption)
                         .foregroundStyle(.secondary).padding(.trailing, 6)
                 }

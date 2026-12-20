@@ -4,7 +4,7 @@ import RocketMetal
 import SwiftUI
 
 struct ActionNotice: Identifiable {
-    let id = UUID()
+    let id: UUID
     let text: String
     let symbol: String
     let undo: Reversal?
@@ -163,7 +163,12 @@ struct ActionNotice: Identifiable {
     let deviceModel: DeviceModel
     let decisions: DecisionQueue
     private(set) var notice: ActionNotice?
-    var toolbarNotice: ActionNotice? { pendingSend == nil ? notice : nil }
+    private var dismissedSendID: UUID?
+    // The delivery job owns the Undo window. Hover and unrelated notices must not change it.
+    var toolbarNotice: ActionNotice? {
+        guard let pendingSend else { return notice }
+        return pendingSend.id == dismissedSendID ? nil : pendingSend.notice
+    }
     var message: String? { notice?.text }
     var error: String?
     // Only the current notice offers a button. Keyboard undo survives notices and their timers.
@@ -572,7 +577,7 @@ struct ActionNotice: Identifiable {
             undoHistory.append(undo)
             if undoHistory.count > 30 { undoHistory.removeFirst() }
         }
-        let next = ActionNotice(text: text, symbol: symbol, undo: undo)
+        let next = ActionNotice(id: UUID(), text: text, symbol: symbol, undo: undo)
         notice = next
         noticeRemaining = .seconds(5)
         setNoticePaused(false, id: next.id)
@@ -583,6 +588,24 @@ struct ActionNotice: Identifiable {
         noticeJob = nil
         noticeDeadline = nil
         notice = nil
+    }
+
+    func dismissToolbarNotice(_ id: UUID) {
+        guard toolbarNotice?.id == id else { return }
+        if pendingSend != nil {
+            dismissedSendID = id
+        } else {
+            dismissNotice()
+        }
+    }
+
+    func undoToolbarNotice(_ id: UUID) {
+        guard let current = toolbarNotice, current.id == id else { return }
+        if pendingSend != nil {
+            undoSend(id)
+        } else if current.undo != nil {
+            undo()
+        }
     }
 
     func setNoticePaused(_ paused: Bool, id: UUID, now: SuspendingClock.Instant = .now) {

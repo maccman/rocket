@@ -24,7 +24,8 @@ struct ReaderToolbar: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        let notice = model.toolbarNotice
+        // A full reply sheet blocks the window toolbar and hosts the send badge itself.
+        let notice = model.composing?.thread != nil && model.pendingSend != nil ? nil : model.toolbarNotice
         let width = measurement?.id == notice?.id ? measurement?.width : nil
         let senders = senderTabs
         let inToolbar =
@@ -124,13 +125,14 @@ struct ReaderToolbar: ViewModifier {
     }
 }
 
-private struct NoticeBadge: View {
+struct NoticeBadge: View {
     let model: Model
     let notice: ActionNotice
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var opaque
 
     var body: some View {
+        let send = model.pendingSend?.id == notice.id ? model.pendingSend : nil
         let dark = scheme == .dark
         let ink = dark ? Color(white: 0.09) : .white
         let surface = dark ? Color(white: 0.97) : Color(red: 0.12, green: 0.137, blue: 0.17)
@@ -138,27 +140,29 @@ private struct NoticeBadge: View {
             Image(systemName: notice.symbol)
                 .font(.system(size: 15, weight: .medium)).frame(width: 20).accessibilityHidden(true)
             Text(verbatim: notice.text).font(.system(size: 13, weight: .medium))
-                .lineLimit(3).fixedSize(horizontal: false, vertical: true).help(notice.text)
-            if let undo = notice.undo {
-                if let id = undo.priorityID, let item = model.visibleItem(id),
-                    let example = model.db.priorityCorrections?.last, example.canEmphasize
-                {
-                    Button(example.priority ? "Show more like this" : "Show fewer like this") {
-                        guard model.toolbarNotice?.id == notice.id else { return }
-                        model.db.emphasizePriority(item)
-                        model.notify("Preference strengthened", undo: undo)
-                    }.fontWeight(.semibold).fixedSize()
-                }
+                .lineLimit(3).fixedSize(horizontal: false, vertical: true).help(
+                    send?.outgoing.recipients ?? notice.text)
+            if let undo = notice.undo, let id = undo.priorityID, let item = model.visibleItem(id),
+                let example = model.db.priorityCorrections?.last, example.canEmphasize
+            {
+                Button(example.priority ? "Show more like this" : "Show fewer like this") {
+                    guard model.toolbarNotice?.id == notice.id else { return }
+                    model.db.emphasizePriority(item)
+                    model.notify("Preference strengthened", undo: undo)
+                }.fontWeight(.semibold).fixedSize()
+            }
+            if send != nil || notice.undo != nil {
+                let label = send == nil ? "Undo" : "Undo send"
                 Button {
-                    if model.toolbarNotice?.id == notice.id { model.undo() }
+                    model.undoToolbarNotice(notice.id)
                 } label: {
                     Text("Undo").font(.system(size: 13, weight: .semibold))
                         .padding(.horizontal, 13).frame(height: 24)
                         .foregroundStyle(surface).background(ink, in: .capsule)
-                }.fixedSize().padding(.leading, 9).help("Undo  " + Shortcut.undo.label)
+                }.fixedSize().padding(.leading, 9).accessibilityLabel(label).help(label + "  " + Shortcut.undo.label)
             }
             Button {
-                if model.toolbarNotice?.id == notice.id { model.dismissNotice() }
+                model.dismissToolbarNotice(notice.id)
             } label: {
                 Image(systemName: "xmark").font(.system(size: 10, weight: .bold))
                     .frame(width: 22, height: 26).contentShape(.rect)
