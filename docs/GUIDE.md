@@ -17,7 +17,7 @@
 Drag Rocket into Applications and open it. If you already connected Gmail, choose **Help → Sample Inbox** and turn on **Show sample inbox**. **Reset Samples** restores the original examples and replaces your edits to them.
 
 1. Open **November invoice**. In **Team**, ask Maya to check the company name on the PDF. Click **Simulate send**, then **Undo** in the notification at the top of the window within five seconds to keep editing.
-2. Choose **Reply All**. Review the suggested reply, then edit or dismiss it. Click Anna’s name to check the recipients or switch to **Sender Only**. Both sample replies stay on your Mac.
+2. Choose **Reply**. Review the suggested reply, then edit or dismiss it. Click Anna’s name to check the recipients or switch to **Sender Only**. Both sample replies stay on your Mac.
 3. Open **Marketing budget** and expand the requests. Choose **Resolve** beside **Estimate the impact on runway** and enter a sample outcome. Marketing’s question stays open.
 
 [How team discussions and customer replies travel over Gmail](CONVERSATIONS.md)
@@ -191,10 +191,11 @@ Press **?** or **⌘/** for the shortcut guide. Use **J** or **K** to select a c
 | ⇧P | Mark a Gmail conversation as Priority or remove it from Priority |
 | C or ⌘N | New message |
 | ⌃Tab / ⌃⇧Tab | Next / previous sending address in New Message |
-| R / A / T | Reply / review Reply All or Sender Only for the latest incoming email / focus team chat |
+| R / A / T | Reply / edit recipients for the latest incoming email / focus team chat |
 | F | Forward the latest external email and its visible attachments in a new, unaddressed draft. |
 | V | Open the full Gmail reply editor or continue a saved reply |
 | Esc | Leave the text field and keep your draft open. Press again to close the editor or go back. |
+| ⇧⌘T / ⇧⌘C / ⇧⌘B | Edit To, Cc or Bcc inline. Tab and Shift-Tab move between rows. |
 | ⇧⌘A / ⇧⌘C | Attach files to a message or reply / focus Cc in New Message or the full reply editor |
 | Return | Start a new line in the message body, or accept a highlighted @mention |
 | ⌘Return | Send email or simulate a sample reply |

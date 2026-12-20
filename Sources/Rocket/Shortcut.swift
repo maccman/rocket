@@ -12,7 +12,7 @@ enum Shortcut: CaseIterable {
     case help, up, down, previous, next, open, enter, escape, startSearch, searchGmail, nextMatch, previousMatch
 
     // These are owned by the editor, Quick Lookup or macOS.
-    case nextSender, previousSender, attach, focusCc, send, sendAndArchive, lookupActions, settings
+    case nextSender, previousSender, attach, focusTo, focusCc, focusBcc, send, sendAndArchive, lookupActions, settings
 
     var binding: KeyboardShortcut {
         switch self {
@@ -67,7 +67,9 @@ enum Shortcut: CaseIterable {
         case .nextSender: .init(.tab, modifiers: .control)
         case .previousSender: .init(.tab, modifiers: [.control, .shift])
         case .attach: .init("a", modifiers: [.command, .shift])
+        case .focusTo: .init("t", modifiers: [.command, .shift])
         case .focusCc: .init("c", modifiers: [.command, .shift])
+        case .focusBcc: .init("b", modifiers: [.command, .shift])
         case .send: .init(.return)
         case .sendAndArchive: .init(.return, modifiers: [.command, .shift])
         case .lookupActions: .init(.tab, modifiers: [])

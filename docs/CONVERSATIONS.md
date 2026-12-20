@@ -40,17 +40,20 @@ Rocket skips short standalone messages of 60 characters or fewer. Turn off **Sum
 
 The composer opens on the latest incoming email. If you started the conversation and nobody has replied yet, you can keep writing to the recipients of your last sent email. If the last activity was a team post, the composer opens in **Team**. Conversations without teammates show just the email composer.
 
-- Choose **Reply All** or **Team** to switch audiences. Each has its own draft. A dot marks a draft on the other side of the switch. Outside a text field, press **R** to reply to the latest incoming email or **T** to write to the team.
+- Choose **Reply** or **Team** to switch audiences. Each has its own draft. A dot marks a draft on the other side of the switch. Outside a text field, press **R** to reply to the latest incoming email or **T** to write to the team.
 - To answer an earlier email, click its reply arrow or the pencil on a saved draft. Choose **Reply to latest** to return. Each email keeps its own reply text.
-- Click the recipient names to check the addresses. Choose **Sender Only** to drop all copies, including Bcc.
+- Replies start with the recipient rows collapsed. Click **To**, **Cc** or **Bcc** to edit that row, or press **⇧⌘T**, **⇧⌘C** or **⇧⌘B**. Outside a text field, **A** opens the recipients for the latest incoming message.
+- Type a name, email address or @handle, or paste a list of addresses. Use ↑ and ↓ to select a suggestion and Return to add it. Tab and Shift-Tab move between fields. Escape clears an unfinished edit, then returns to the message.
+- Drag a recipient between rows or click a name to edit the address or move it. Click × to remove someone. Click the undo arrow to reverse a change. **Sender only** drops all copies, including Bcc. **Restore group** brings the previous list back while you’re editing the same reply.
+- Address edits apply to this reply. Use **Team** to change who gets team messages and default copies on future replies.
 - **Team** keeps your selection or the participants from the latest team discussion. For a new discussion, Rocket preselects approved teammates on the latest email’s To and Cc lines and includes the sender if authenticated and on your team. Click the names to change who receives the separate team email. It contains only what you write.
-- Type `@` in a message to find someone by name or handle. The list starts with people in the conversation and recent contacts. Check the address, then click a suggestion or use the arrow keys and press Return or Tab. Escape closes the list. Choosing a suggestion adds the recipient and shows their handle in blue while you write and in the thread after you send. The email itself stays plain text. Pasting text never adds recipients.
-- Mentioning a teammate adds them to the conversation team. Choosing **Switch to external** moves the current Team draft to email. The people you choose receive the text you’re writing, without past messages or notes. Any existing customer draft stays separate. In an email reply, new external recipients go on Cc.
+- Type `@` in a message to find someone by name or handle. The list starts with people in the conversation and recent contacts. Check the address, then click a suggestion or use the arrow keys and press Return or Tab. Escape closes the list. Choosing a suggestion adds the recipient and shows their handle in blue while you write and in the thread after you send. The email itself stays plain text. Pasting text into the message body never adds recipients.
+- Mentioning a teammate adds them to the conversation team unless you’ve customized this reply’s recipients. In that case the mention applies only to this draft. Choosing **Switch to external** moves the current Team draft to email. The people you choose receive the text you’re writing, without past messages or notes. Any existing customer draft stays separate. In an email reply, new external recipients go on Cc.
 - Check the recipients before sending. Editing the handle in the text doesn’t remove the recipient. Click the × next to an added external address to remove it, or edit the conversation team from the recipient list. Everyone who receives the email can read the handles in the message body.
 - Click the up arrow or press **⌘Return**. Your reply slides into the thread and you can start typing the next message immediately. Send becomes available again when delivery finishes.
 - Rocket waits five seconds before sending. Click **Undo** in the toolbar notification or press **Z** outside a text field to restore the original draft and recipients. The notification stays at the top when you switch conversations. In narrow windows it appears just below the toolbar. If you’ve started another message, Undo saves that draft separately in **Drafts** without recipients.
 - Drop files on the reply box, click the paperclip or paste a file or screenshot. A Team draft keeps its own attachments. Remove them before switching that message to an external recipient.
-- To type addresses directly, choose **Open Full Email Editor** in the conversation menu. That editor keeps a separate draft once you make changes. Press Escape to close an untouched reply without saving a draft.
+- For a separate reply draft, choose **Open Full Email Editor** in the conversation menu. That editor keeps a separate draft once you make changes. Press Escape to close an untouched reply without saving a draft.
 
 ### Clean up a draft
 
@@ -64,13 +67,13 @@ When you [run an agent on new mail](MCP.md#run-an-agent-on-new-mail), the agent 
 
 Set the tone in **Settings → Agents → Writing preferences**. With style matching on, the agent may also see excerpts from up to three recent replies you sent directly to this person from the same account.
 
-From **Team**, click **Review suggested reply** to switch audiences. You can edit, dismiss or send the suggestion. A new message or a change in recipients invalidates the suggestion. Sending always requires your action.
+From **Team**, click **Review suggested reply** to switch audiences. You can edit, dismiss or send the suggestion. Editing the recipients saves the visible suggestion as an editable draft. A new message invalidates a pending suggestion. Sending always requires your action.
 
 Rocket saves drafts locally. Incoming mail cannot change the target while you write. If the recipient list changes, check the new addresses before sending. Rocket verifies the message and addresses again before sending. An unclear recipient list or a different Reply-To address requires checking the original in Gmail. If delivery is uncertain, open **Drafts → Check Sent** before retrying.
 
 ### Who gets a copy
 
-New external replies default to **Reply All**. The sender goes on **To**. Other external addresses from that email’s To and Cc go on **Cc** once each. Rocket excludes your connected mailbox address. Other aliases can still appear. If the sender is the only recipient, the composer says **Reply**.
+New external replies default to **Reply All**. The sender goes on **To**. Other external addresses from that email’s To and Cc go on **Cc** once each. Rocket excludes your connected mailbox address. Other aliases can still appear.
 
 The composer also copies the teammates selected for this conversation. Until you choose them, Rocket uses the latest linked team discussion and approved teammates on the email you’re answering. A teammate goes on **Cc** only if every external recipient has already seen that address in From, To or Cc in this conversation. Otherwise, Rocket uses **Bcc**. Private team posts and ambiguous headers never establish visibility.
 

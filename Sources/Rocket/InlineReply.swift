@@ -108,6 +108,29 @@ import SwiftUI
         try editRecipients { try $0.removing(email, from: mode) }
     }
 
+    /// Apply only the audience the user saw, including when restoring an undo snapshot.
+    func address(_ next: ConversationRecipients, inferTeam: Bool = false) throws {
+        guard !pending, let recipients else { throw Problem("Check the reply before editing recipients.") }
+        _ = try editRecipients { live in
+            guard live.displayedRecipients(for: mode) == recipients else {
+                throw Problem("Recipients changed. Review the addresses again.")
+            }
+            var updated = live.item
+            if mode == .team { updated.teamTo = inferTeam ? nil : next.to }
+            updated.setRecipients(next, for: mode)
+            let candidate = Conversation(item: updated, linked: live.linked, team: live.members)
+            guard !candidate.recipientsChanged(for: mode),
+                mode != .team || Set(next.to).isSubset(of: live.members.map(\.email))
+            else { throw Problem("Recipients changed. Review the addresses again.") }
+            // A blank Team composer follows the conversation until someone starts writing.
+            if mode == .team, !updated.hasDraft(for: mode) { updated.setRecipients(nil, for: mode) }
+            if let proposal, proposal.recipients != next {
+                updated.write(proposal.text, for: mode, recipients: next)
+            }
+            return (updated, mode)
+        }
+    }
+
     enum Submission { case inactive, review, queued }
 
     func submit(selection: ComposerSelection, archive: Bool) throws -> Submission {

@@ -301,3 +301,125 @@ extension ComposerWindow {
         #expect(model.pendingSend == nil)
     }
 }
+
+@Test @MainActor func inlineRecipientsStartCollapsedAndSupportKeyboardEditing() async throws {
+    _ = NSApplication.shared
+    try await withInbox { model in
+        var item = Samples.support()
+        let mode = try #require(model.db.conversation(for: item).latestReply)
+        item.write("Reviewed copy", for: mode)
+        item.write("Private", for: .team)
+        model.db.items = [item]
+        model.focusComposer(for: item, team: true)
+        let window = ComposerWindow(hosting: EditingConversation(model: model))
+        defer { window.close() }
+        @MainActor func press(_ text: String, _ code: UInt16, _ modifiers: NSEvent.ModifierFlags = []) async throws {
+            let event = try #require(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: modifiers,
+                    timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: text,
+                    charactersIgnoringModifiers: text, isARepeat: false, keyCode: code))
+            NSApp.sendEvent(event)
+            try await Task.sleep(for: .milliseconds(90))
+        }
+        _ = try await window.focusedBody("Private")
+        model.focusComposer(for: item, team: false)
+        _ = try await window.focusedBody("Reviewed copy")
+        #expect(model.recipientReview == nil)
+        try await press("T", 17, [.command, .shift])
+        let to = try await window.focusedBody("")
+        try #require(to.isFieldEditor)
+        to.insertText("incomplete@", replacementRange: to.selectedRange())
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(model.recipientReview?.unfinished == true)
+        model.focusComposer(for: item, team: true)
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(model.recipientReview?.id == mode && to.string == "incomplete@")
+        try await press("\u{1b}", 53)
+        #expect(model.recipientReview?.unfinished == false)
+        try await press("c", 8, [.command, .shift])
+        let cc = try await window.focusedBody("")
+        #expect(model.recipientReview?.id == mode && cc.isFieldEditor)
+        cc.insertText("one@example.org; two@example.org", replacementRange: cc.selectedRange())
+        try await Task.sleep(for: .milliseconds(80))
+        try await press("\t", 48)
+        let bcc = try await window.focusedBody("")
+        #expect(model.item?.draftRecipients?[mode.key]?.cc == ["one@example.org", "two@example.org"])
+        bcc.insertText("hidden@example.org", replacementRange: bcc.selectedRange())
+        try await Task.sleep(for: .milliseconds(80))
+        try await press("\r", 36)
+        #expect(model.item?.draftRecipients?[mode.key]?.bcc.last == "hidden@example.org")
+        try await press("\u{7f}", 51)
+        #expect(model.item?.draftRecipients?[mode.key]?.bcc.contains("hidden@example.org") == false)
+        try await press("z", 6, .command)
+        #expect(model.item?.draftRecipients?[mode.key]?.bcc.last == "hidden@example.org")
+        try await press("\u{1b}", 53)
+        _ = try await window.focusedBody("Reviewed copy")
+        #expect(model.recipientReview == nil)
+        try await press("b", 11, [.shift, .command])
+        _ = try await window.focusedBody("")
+        try await press("\t", 48, .shift)
+        let copies = try await window.focusedBody("")
+        copies.insertText("three@example.org", replacementRange: copies.selectedRange())
+        try await Task.sleep(for: .milliseconds(80))
+        try await press("\r", 36)
+        #expect(model.item?.draftRecipients?[mode.key]?.cc.last == "three@example.org")
+        try await press("\t", 48)
+        try await press("\t", 48)
+        _ = try await window.focusedBody("Reviewed copy")
+        #expect(model.recipientReview == nil && model.pendingSend == nil)
+        #expect(model.item?.text(for: .team) == "Private")
+    }
+}
+
+@Test @MainActor func undoingAnInferredTeamChangeKeepsFutureParticipantsAutomatic() async throws {
+    try await withInbox { model in
+        var item = Samples.support()
+        item.teamTo = nil
+        model.db.items = [item]
+        model.open(item.id)
+        let initial = model.db.conversation(for: try #require(model.item))
+        let inferred = try #require(initial.recipients(for: .team))
+        let member = try #require(inferred.to.first)
+        var selection = ReplyRecipientReview(in: initial, for: .team)
+        selection.include(member, false)
+        let edited = try #require(selection.preview(in: initial).proposed)
+        try InlineReply(model: model, conversation: initial, mode: .team).address(edited)
+        #expect(model.item?.teamTo == edited.to)
+        let changed = model.db.conversation(for: try #require(model.item))
+        try InlineReply(model: model, conversation: changed, mode: .team).address(inferred, inferTeam: true)
+        let restored = try #require(model.item)
+        #expect(restored.teamTo == nil && restored.draftRecipients?[Audience.team.key] == nil)
+        #expect(model.db.conversation(for: restored).displayedRecipients(for: .team) == inferred)
+    }
+}
+
+@Test @MainActor func recipientEditPreservesVisibleSuggestionAndCannotRetargetAQueuedSend() async throws {
+    try await withInbox { model in
+        let item = Samples.support()
+        model.db.items = [item]
+        model.open(item.id)
+        let original = model.db.conversation(for: try #require(model.item))
+        let suggestion = try #require(original.suggestion)
+        let mode = suggestion.audience
+        var fields = suggestion.recipients.fields
+        try fields.add(["hidden@example.org"], to: .bcc)
+        let list = try original.editedReply(fields, for: mode)
+        let reply = InlineReply(model: model, conversation: original, mode: mode)
+        try reply.address(list)
+        let edited = try #require(model.item)
+        #expect(edited.replyProposal == nil && edited.text(for: mode) == suggestion.text)
+        #expect(edited.teamTo == item.teamTo)
+        #expect(throws: Problem.self) { try reply.address(suggestion.recipients) }
+        let active = InlineReply(model: model, conversation: model.db.conversation(for: edited), mode: mode)
+        var selection = ComposerSelection()
+        selection.select(mode)
+        #expect(try active.submit(selection: selection, archive: false) == .queued)
+        let pending = try #require(model.pendingSend)
+        #expect(pending.message.bcc == list.bcc)
+        #expect(throws: Problem.self) { try active.address(suggestion.recipients) }
+        model.undoSend(pending.id)
+        await pending.job.value
+        #expect(model.item?.draftRecipients?[mode.key] == list)
+    }
+}

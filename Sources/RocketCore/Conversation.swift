@@ -72,8 +72,9 @@ extension Item {
         }
         if replyProposal?.audience == audience { replyProposal = nil }
         if value.isEmpty && self.files(for: audience).isEmpty {
-            // Erasing a line while editing must not expand Sender Only back to Reply All.
-            setRecipients(recipients?.senderOnly == true ? recipients : nil, for: audience)
+            // Erasing the text must not widen a manually addressed reply.
+            let pinned = recipients?.senderOnly == true || recipients?.original != nil
+            setRecipients(pinned ? recipients : nil, for: audience)
         } else if let recipients, draftRecipients?[audience.key] == nil {
             setRecipients(recipients, for: audience)
         }
@@ -334,8 +335,13 @@ package struct Conversation {
     func copies(to: [String], cc: [String], inferred: Set<String> = []) -> ReplyCopies? {
         let selected = Set(teamCopies).union(inferred)
         guard selected.isSubset(of: teamAddresses), to.count + cc.count + selected.count <= 100 else { return nil }
+        let shared = visibleTeammates(selected, to: to + cc)
+        return ReplyCopies(cc: cc + shared.sorted(), bcc: selected.subtracting(shared).sorted())
+    }
+
+    func visibleTeammates(_ selected: Set<String>, to customers: [String]) -> Set<String> {
         var shared = selected
-        for customer in to + cc where !shared.isEmpty {
+        for customer in customers where !shared.isEmpty {
             var known = Set<String>()
             for post in visible(to: customer) {
                 guard let mail = post.mail, mail.uncertainAudience != true else { continue }
@@ -343,7 +349,7 @@ package struct Conversation {
             }
             shared.formIntersection(known)
         }
-        return ReplyCopies(cc: cc + shared.sorted(), bcc: selected.subtracting(shared).sorted())
+        return shared
     }
 
     private func replying(to post: Post, in thread: Item, draft: inout MailDraft) throws {
@@ -366,7 +372,7 @@ package struct Conversation {
     package func draft(for audience: Audience, id: UUID = UUID()) throws -> MailDraft {
         guard item.usesTimeline, !account.isEmpty else { throw Problem("Open a mail conversation first.") }
         let saved = item.draftRecipients?[audience.key]
-        guard let recipients = recipients(for: audience, senderOnly: saved?.senderOnly == true),
+        guard let recipients = verifiedRecipients(for: audience),
             saved == nil || saved == recipients
         else {
             throw Problem("Recipients changed or could not be verified. Check recipients before replying.")

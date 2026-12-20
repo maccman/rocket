@@ -217,6 +217,7 @@ struct ActionNotice: Identifiable {
     var delivery: MailDelivery?
     struct RecipientReview: Identifiable {
         let id: Audience
+        var unfinished = false
     }
     var recipientReview: RecipientReview?
     var messageDetailsID: String?

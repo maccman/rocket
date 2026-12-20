@@ -1,7 +1,6 @@
 import Foundation
 
-/// Keep popover edits local until Done. A reply can include inferred teammates
-/// who aren't part of the current Team draft.
+/// Preview conversation-wide team changes independently of per-reply address edits.
 package struct ReplyRecipientReview {
     private let mode: Audience
     private var edited = false

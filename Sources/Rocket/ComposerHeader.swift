@@ -3,19 +3,13 @@ import SwiftUI
 
 extension Conversation {
     @MainActor func replyName(for mode: Audience, model: Model) -> String {
-        switch mode {
-        case .followUp, .external:
-            return displayedRecipients(for: mode)?.to.map { email in
-                model.toName(for: email, account: account, thread: item)
-                    ?? item.posts.last(where: { $0.mail?.from == email })?.author ?? email
-            }.joined(separator: ", ") ?? "External recipients"
-        case .customer(let id):
-            guard let email = customer(for: mode) else { return "Recipient unavailable" }
-            return model.toName(for: email, account: account, thread: item)
-                ?? item.posts.first(where: { $0.id == id })?.author ?? email
-        case .team:
-            return "Team"
-        }
+        if mode == .team { return "Team" }
+        guard let targets = displayedRecipients(for: mode)?.to, !targets.isEmpty else { return "recipients" }
+        return targets.map { email in
+            model.toName(for: email, account: account, thread: item)
+                ?? members.first { $0.email == email }?.name
+                ?? (item.sample ? item.posts.last { $0.mail?.from == email }?.author : nil) ?? email
+        }.joined(separator: ", ")
     }
 
     @MainActor func placeholder(for mode: Audience, model: Model) -> String {
@@ -48,119 +42,68 @@ extension View {
 struct ComposerHeader: View {
     let draft: InlineReply
     let replyAudience: Audience?
+    let writing: Bool
     let review: () -> Void
+    let focusBody: () -> Void
     let select: (Audience) -> Void
     let cleanup: CleanupButton?
     let claim: () -> Void
 
-    private var m: Model { draft.model }
     private var c: Conversation { draft.conversation }
     private var mode: Audience { draft.mode }
-    private var recipients: ConversationRecipients? { draft.recipients }
-    private var sending: Bool { draft.outgoing != nil }
-
     private var earlier: Bool {
         if case .customer = mode { return mode != c.latestReply }
         return false
     }
     private var replyLabel: String {
         if case .external = replyAudience { return "External" }
-        return replyAll ? "Reply All" : "Reply"
-    }
-    private var replyAll: Bool {
-        guard let replyAudience, let list = c.displayedRecipients(for: replyAudience) else { return false }
-        return !list.cc.isEmpty || !list.bcc.isEmpty
+        return "Reply"
     }
 
-    private var caption: String {
-        guard let recipients else { return "Check recipients" }
-        if mode == .team {
-            if recipients.to.isEmpty { return "Select teammates" }
-            return recipients.to.map { email in
-                c.members.first(where: { $0.email == email })?.name ?? email
-            }.joined(separator: ", ")
+    @ViewBuilder private var audiencePicker: some View {
+        if let reply = replyAudience, !c.members.isEmpty {
+            Picker("Audience", selection: Binding(get: { mode }, set: { select($0) })) {
+                Text("\(replyLabel)\(draftMark(reply))").tag(reply)
+                    .accessibilityLabel(replyLabel)
+                Text("Team\(draftMark(.team))").tag(Audience.team)
+                    .accessibilityLabel("Team")
+            }.pickerStyle(.segmented).labelsHidden().fixedSize()
+        } else if mode == .team {
+            Label("Team only", systemImage: "lock.fill").font(.callout.weight(.medium))
+        } else {
+            Label(replyLabel, systemImage: "arrowshape.turn.up.left")
+                .font(.callout.weight(.medium)).foregroundStyle(.secondary).fixedSize()
         }
-        return "To " + c.replyName(for: mode, model: m)
-    }
-
-    private var details: String {
-        guard let recipients else { return "Check the original email in Gmail" }
-        var lines = ["From  \(c.account)", "To  " + recipients.to.joined(separator: ", ")]
-        if !recipients.cc.isEmpty { lines.append("Cc  " + recipients.cc.joined(separator: ", ")) }
-        if !recipients.bcc.isEmpty { lines.append("Bcc  " + recipients.bcc.joined(separator: ", ")) }
-        return lines.joined(separator: "\n")
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                if let reply = replyAudience, !c.members.isEmpty {
-                    Picker("Audience", selection: Binding(get: { mode }, set: { select($0) })) {
-                        Text("\(replyLabel)\(draftMark(reply))").tag(reply)
-                            .accessibilityLabel(replyLabel)
-                        Text("Team\(draftMark(.team))").tag(Audience.team)
-                            .accessibilityLabel("Team")
-                    }.pickerStyle(.segmented).labelsHidden().fixedSize()
-                } else if mode == .team {
-                    Label("Team only", systemImage: "lock.fill").font(.callout.weight(.medium))
-                } else {
-                    Label(
-                        replyLabel,
-                        systemImage: replyAll ? "arrowshape.turn.up.left.2" : "arrowshape.turn.up.left"
-                    )
-                    .font(.callout.weight(.medium)).foregroundStyle(.secondary).fixedSize()
-                }
-                Button(action: review) {
-                    HStack(spacing: 6) {
-                        if mode == .team && replyAudience != nil { Image(systemName: "lock.fill").font(.caption) }
-                        Text(caption).lineLimit(1).truncationMode(.middle)
-                        if let recipients {
-                            if !recipients.cc.isEmpty {
-                                Text("· Cc \(recipients.cc.count)").fixedSize()
-                            }
-                            if !recipients.bcc.isEmpty { Text("· Bcc \(recipients.bcc.count)").fixedSize() }
-                        }
-                        Image(systemName: "chevron.down").font(.system(size: 9, weight: .medium))
-                    }.font(.callout.weight(.medium)).padding(.horizontal, 4).frame(height: 26)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(Hover()).help(details).accessibilityValue(details)
-                .foregroundStyle(mode == .team ? Color.paired(0x157143, 0x72db9e) : Color.letterBlue)
-                .disabled(recipients == nil || sending)
-                .replyFrom(m.db.mailboxAddress(for: c.item))
-                Spacer(minLength: 0)
-                if mode == .team, c.replyOwner == nil, !c.teamRecipients.isEmpty, !c.customers.isEmpty,
-                    !c.item.hasDraft(for: .team)
-                {
-                    Button("I’ll reply", action: claim).buttonStyle(.link).help(
-                        "Draft a team message saying you’ll reply")
-                }
-                cleanup
-            }
-            if let added = recipients?.added, !added.isEmpty {
+            if let recipients = draft.recipients {
+                ReplyRecipientEditor(
+                    draft: draft, list: recipients, writing: writing,
+                    review: review, focusBody: focusBody, select: select
+                ) {
+                    audiencePicker
+                } trailing: {
+                    if mode == .team, c.replyOwner == nil, !c.teamRecipients.isEmpty, !c.customers.isEmpty,
+                        !c.item.hasDraft(for: .team)
+                    {
+                        Button("I’ll reply", action: claim).buttonStyle(.link).help(
+                            "Draft a team message saying you’ll reply")
+                    }
+                    cleanup
+                }.id(mode)
+            } else {
                 HStack {
-                    Label("External", systemImage: "envelope").foregroundStyle(Color.discussionInk)
-                    ScrollView(.horizontal) {
-                        HStack {
-                            ForEach(added, id: \.self) { email in
-                                Button {
-                                    remove(email)
-                                } label: {
-                                    HStack(spacing: 4) {
-                                        Text(verbatim: email)
-                                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
-                                    }
-                                }.buttonStyle(.plain).disabled(sending).help("Remove " + email)
-                            }
-                        }
-                    }.scrollIndicators(.hidden)
-                }.font(.callout).padding(.horizontal, 4)
+                    audiencePicker
+                    Text("Check recipients").foregroundStyle(.secondary)
+                }
             }
             if let external = c.externalDraft, let latest = c.latestReply {
                 let other = replyAudience == external ? latest : external
                 Button(other == external ? "Continue external draft" : "Reply to latest" + draftMark(latest)) {
                     select(other)
-                }.buttonStyle(.link).font(.callout)
+                }.buttonStyle(.link).font(.callout).disabled(draft.model.recipientReview?.unfinished == true)
             }
             if earlier, case .customer(let id) = mode {
                 HStack {
@@ -170,116 +113,14 @@ struct ComposerHeader: View {
                     Spacer()
                     if let latest = c.latestReply {
                         Button("Reply to latest") { select(latest) }.buttonStyle(.link).fixedSize()
+                            .disabled(draft.model.recipientReview?.unfinished == true)
                     }
                 }.font(.callout).padding(.horizontal, 4)
             }
         }
     }
 
-    private func remove(_ email: String) {
-        do {
-            let target = try draft.remove(email)
-            if target != mode { select(target) }
-        } catch { m.error = error.localizedDescription }
-    }
-
     private func draftMark(_ option: Audience) -> String {
         mode != option && c.item.hasDraft(for: option) ? " •" : ""
-    }
-}
-
-struct RecipientPicker: View {
-    let m: Model
-    let c: Conversation
-    let mode: Audience
-    let done: () -> Void
-    @State private var review: ReplyRecipientReview
-    @Environment(\.dismiss) private var dismiss
-
-    init(m: Model, c: Conversation, mode: Audience, done: @escaping () -> Void) {
-        self.m = m
-        self.c = c
-        self.mode = mode
-        self.done = done
-        _review = State(initialValue: ReplyRecipientReview(in: c, for: mode))
-    }
-
-    var body: some View {
-        let (all, proposed) = review.preview(in: c)
-        VStack(alignment: .leading, spacing: 12) {
-            if case .customer = mode, let all, review.senderOnly || !all.cc.isEmpty || !all.bcc.isEmpty {
-                Picker("Reply recipients", selection: $review.senderOnly) {
-                    Text("Reply All").tag(false)
-                    Text("Sender Only").tag(true)
-                }.pickerStyle(.segmented).labelsHidden()
-            }
-            if c.recipientsChanged(for: mode) {
-                Text("Recipients changed. Check the new addresses before continuing.").foregroundStyle(
-                    Color.discussionInk)
-            }
-            if let proposed {
-                let addresses = Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 6) {
-                    row("From", [c.account])
-                    row("To", proposed.to)
-                    row("Cc", proposed.cc)
-                    row("Bcc", proposed.bcc)
-                }.textSelection(.enabled)
-                ViewThatFits(in: .vertical) {
-                    addresses.fixedSize(horizontal: false, vertical: true)
-                    ScrollView { addresses.frame(maxWidth: .infinity, alignment: .leading) }
-                }.frame(maxHeight: 160).fixedSize(horizontal: false, vertical: true)
-            } else {
-                Text("Couldn’t verify this reply. Check the original email in Gmail.")
-            }
-            if !c.members.isEmpty && !review.senderOnly && !c.item.sample {
-                Divider()
-                Text("Conversation team").font(.headline)
-                Text(
-                    "Selected teammates receive team posts and copies of replies to all. Private addresses stay on Bcc."
-                )
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 10) {
-                        ForEach(c.members) { person in
-                            Toggle(
-                                isOn: Binding(
-                                    get: { review.selected.contains(person.email) },
-                                    set: { review.include(person.email, $0) })
-                            ) {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(person.name + (person.kind == .agent ? " · Agent" : "")).fontWeight(.medium)
-                                    Text(person.email).font(.caption).foregroundStyle(Color.dim)
-                                }
-                            }
-                        }
-                    }.frame(maxWidth: .infinity, alignment: .leading)
-                }.frame(height: min(200, CGFloat(c.members.count) * 47))
-            }
-            HStack {
-                if !c.item.sample && !c.members.isEmpty {
-                    Button("People…") {
-                        dismiss()
-                        m.navigate(Route(page: .people))
-                    }
-                }
-                Spacer()
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Done") {
-                    guard let proposed else { return }
-                    m.edit(c.item.id) { review.apply(proposed, to: &$0) }
-                    done()
-                }.keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).disabled(proposed == nil)
-            }
-        }.padding(18).frame(width: 360)
-    }
-
-    @ViewBuilder
-    private func row(_ label: String, _ addresses: [String]) -> some View {
-        if !addresses.isEmpty {
-            GridRow(alignment: .firstTextBaseline) {
-                Text(label).foregroundStyle(.secondary).fixedSize()
-                Text(verbatim: addresses.joined(separator: ", ")).fixedSize(horizontal: false, vertical: true)
-            }
-        }
     }
 }
