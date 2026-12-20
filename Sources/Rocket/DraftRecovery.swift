@@ -2,17 +2,28 @@ import Foundation
 import RocketCore
 
 extension Model {
+    func discardNewMessage(_ id: UUID) {
+        guard let draft = newMessage, draft.id == id, !composeImport.busy, delivery?.draftID != id else { return }
+        leaveNewMessage()
+        // The editor can be ahead of autosave. Remove the saved copy by ID and keep the latest edits for Undo.
+        discardDraft(draft, at: db.drafts.firstIndex { $0.id == id })
+    }
+
     func discardDraft(_ draft: MailDraft) {
         guard delivery?.draftID != draft.id, let position = db.drafts.firstIndex(of: draft) else { return }
+        discardDraft(draft, at: position)
+    }
+
+    private func discardDraft(_ draft: MailDraft, at position: Int?) {
         if let intent = draft.intent {
             edit(intent.root) { $0.clearReply(matching: draft) }
         }
-        db.outbox?.remove(at: position)
+        if let position { db.outbox?.remove(at: position) }
         save()
         // Submitted delivery records must never be revived as editable drafts.
-        guard draft.intent == nil, draft.attempted == nil, draft.accepted == nil else { return }
+        guard !draft.isEmpty, draft.intent == nil, draft.attempted == nil, draft.accepted == nil else { return }
         let undo = Reversal(route: route, selection: selection) { model in
-            guard model.db.restoreDiscarded(draft, at: position) else {
+            guard model.db.restoreDiscarded(draft, at: position ?? 0) else {
                 model.notify("A draft already exists for this conversation.")
                 return false
             }

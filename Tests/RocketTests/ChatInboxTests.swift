@@ -249,6 +249,52 @@ import Testing
     }
 }
 
+@Test @MainActor func discardingNewMessageClearsTheSidebarAndRestoresTheLatestEditsOnUndo() async throws {
+    try await withInbox { model in
+        model.open("sample-support")
+        model.compose(address: "sam@example.org")
+        let saved = try #require(model.newMessage)
+        model.db.keep(saved)
+        model.save()
+
+        model.composing?.cc = "lee@example.org"
+        model.composing?.subject = "Notes"
+        model.composing?.text = "Please review"
+        model.composing?.files = [MailFile(name: "notes.txt", data: Data("Notes".utf8))]
+        model.composing?.addRequest(selectedText: "Review", recipients: [saved.to])
+        let edited = try #require(model.newMessage)
+        model.discardNewMessage(edited.id)
+        #expect(model.composing == nil && model.draftRow == nil)
+        #expect(model.item?.id == "sample-support")
+        #expect(try model.store.load().drafts.isEmpty)
+
+        model.compose()
+        let fresh = try #require(model.newMessage)
+        #expect(fresh.id != edited.id && fresh.isEmpty)
+        model.discardNewMessage(fresh.id)
+        model.undo()
+        #expect(model.draftRow == edited && model.newMessage == nil)
+        #expect(try model.store.load().drafts == [edited])
+    }
+}
+
+@Test @MainActor func discardingRecipientsOnlyAffectsTheActiveDraft() async throws {
+    try await withInbox { model in
+        model.compose(address: "earlier@example.org")
+        let earlier = try #require(model.newMessage)
+        model.closeNewMessage(earlier.id)
+        model.compose(address: "current@example.org")
+        let current = try #require(model.newMessage)
+        model.db.keep(current)
+
+        model.discardNewMessage(earlier.id)
+        #expect(model.newMessage == current && model.db.drafts == [current, earlier])
+        model.discardNewMessage(current.id)
+        #expect(model.newMessage == nil && model.draftRow == earlier)
+        #expect(try model.store.load().drafts == [earlier])
+    }
+}
+
 @Test @MainActor func newMessageAlwaysStartsFreshAndPreservesUnsentMail() async throws {
     try await withInbox { model in
         model.open("sample-support")
