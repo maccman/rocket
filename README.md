@@ -1,7 +1,4 @@
-<h1 align="center">
-  <img src="docs/icon.png" width="96" alt=""><br>
-  Rocket
-</h1>
+<h1 align="center"><img src="docs/icon.png" width="96" alt=""><br>Rocket</h1>
 
 <p align="center">
   <strong>Email that feels like chat.</strong><br>
@@ -47,9 +44,9 @@ With Gmail connected, **Team** sends a separate email. Your **Reply** to Anna le
 
 ## Connect Gmail
 
-1. Choose **Get started** on the welcome screen or **Connect Gmail** in the sample inbox.
-2. Choose **Copy instructions** for a browser agent or **Set up manually**. Follow the [Google setup guide](docs/GOOGLE.md#connect-a-personal-gmail-account) to create Desktop app credentials and enable the Gmail and People APIs.
-3. Import the JSON file you downloaded from Google Cloud directly into Rocket. Keep it out of chat.
+1. Click **Get started** on the welcome screen or **Connect Gmail** in the sample inbox.
+2. Choose **Copy instructions** for a browser agent or **Set up manually**. The [setup guide](docs/GOOGLE.md#connect-a-personal-gmail-account) walks you through creating Desktop app credentials and enabling the Gmail and People APIs.
+3. Drop the JSON file from Google Cloud into Rocket. Keep it out of chat.
 4. Click **Sign in with Google** and choose the account that created the credentials.
 
 Repeat setup for each address in **Settings → Connections → Add Gmail Account**. Hold **Option** to see which account received each message. Rocket replies from that account.
@@ -62,7 +59,7 @@ Rocket loads the 20 newest conversations in your Gmail inbox plus every starred 
 
 ## What stays on your Mac
 
-Rocket connects directly to Gmail. Your Mac stores synced mail and drafts in plain text. Keychain holds your credentials. Archiving and snoozing in Rocket leave your Gmail inbox unchanged.
+Rocket connects directly to Gmail without a separate Rocket account. Your Mac stores synced mail and drafts in plain text. Keychain holds your credentials. Archiving and snoozing in Rocket leave your Gmail inbox unchanged.
 
 AI is optional. Apple Intelligence can summarize conversations on your Mac. [Cloud sorting](docs/TRIAGE.md#choose-how-to-sort) sends message excerpts to the provider you choose. [Claude Code and Codex](docs/CONNECTIONS.md#claude-code-and-codex) can suggest replies and may share mail with their providers. Only you can send.
 
