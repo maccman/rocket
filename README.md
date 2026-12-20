@@ -17,7 +17,7 @@
   <a href="https://github.com/maccman/rocket/releases/latest">Release notes</a>
 </p>
 
-Conversations open at the latest message, with signatures and quoted replies folded away. Type your answer underneath and press **⌘Return**. Your reply appears in the thread with an **Undo** button for five seconds.
+Conversations open at the latest message, with signatures and quoted replies folded away. Type your answer underneath and press **⌘Return**. Your reply appears in the thread immediately. You have five seconds to click **Undo** in the notification at the top of the window.
 
 **Priority** picks out conversations that need your attention. Press **⇧P** to add or remove a thread. [Rocket learns from your choices](docs/TRIAGE.md#priority-learning). Switch to **All** to see every active conversation, newest first.
 

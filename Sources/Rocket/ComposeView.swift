@@ -169,7 +169,7 @@ struct ComposeView: View {
                     ChatBubble(
                         post: first.post, name: "You", agent: false,
                         mentions: Mention.sentHandles(in: first.post, people: m.db.people),
-                        outgoingStatus: OutgoingStatus(m: m, outgoing: first)
+                        outgoingDetails: OutgoingDetails(first)
                     )
                     .frame(maxWidth: 750).padding(18).frame(maxWidth: .infinity)
                 }
@@ -336,7 +336,10 @@ struct ComposeView: View {
                 Image(systemName: "envelope")
                 Text(draft.from).foregroundStyle(Color.dim)
             }.padding(.bottom, 16)
-            pendingSend.padding(.bottom, 10)
+            if m.pendingSend != nil, let notice = m.toolbarNotice {
+                NoticeBadge(model: m, notice: notice)
+                    .frame(maxWidth: .infinity, alignment: .trailing).padding(.bottom, 10)
+            }
             Divider()
             ReplyAddresses(m: m, draft: $draft, history: history, showCc: showCc, focus: $focus)
             HStack {
@@ -401,16 +404,6 @@ struct ComposeView: View {
                     .buttonStyle(.borderedProminent).disabled(sending || editor.cleanup.running)
             }.padding(.top, 15)
         }.padding(22).frame(width: 740, height: 536).background(Color.paper)
-    }
-
-    @ViewBuilder private var pendingSend: some View {
-        if let pending = m.pendingSend, pending.message.id != draft.id {
-            UndoSendBar(pending: pending) {
-                m.db.keep(draft)
-                m.composing = nil
-                m.undoSend(pending.id)
-            }
-        }
     }
 
     @ViewBuilder private var draftExtras: some View {

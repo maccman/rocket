@@ -25,7 +25,7 @@ struct EmailMessage: View {
     let directWorkNote: Bool
     let forward: ForwardDisclosure?
     let mentions: Set<String>
-    var outgoingStatus: OutgoingStatus?
+    var outgoingDetails: OutgoingDetails?
     let reply: () -> Void
     private var details: Bool { m.messageDetailsID == post.id }
     @State private var original = false
@@ -101,8 +101,8 @@ struct EmailMessage: View {
                         .equatable().sendDestination(post)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                if let outgoingStatus {
-                    outgoingStatus
+                if let outgoingDetails {
+                    outgoingDetails
                 } else if let mail = post.mail, !mail.attachments.isEmpty {
                     MailAttachments(
                         m: m, account: item.mailAccount ?? "", mail: mail, post: post.id,
@@ -200,7 +200,7 @@ struct TeamMessage: View {
     let m: Model
     let c: Conversation
     let post: Post
-    let status: OutgoingStatus?
+    let outgoingDetails: OutgoingDetails?
     let reply: () -> Void
 
     private var audience: String {
@@ -230,8 +230,8 @@ struct TeamMessage: View {
                     }.font(.callout)
                     MessageBody(post: post, mentions: Mention.sentHandles(in: post, people: c.members)).equatable()
                         .sendDestination(post)
-                    if let status {
-                        status
+                    if let outgoingDetails {
+                        outgoingDetails
                     } else if let mail = post.mail, !mail.attachments.isEmpty {
                         MailAttachments(m: m, account: c.account, mail: mail, post: post.id)
                     }

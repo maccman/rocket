@@ -1,9 +1,14 @@
 import RocketCore
 import SwiftUI
 
-struct OutgoingStatus: View {
-    let m: Model
+/// Local files are not downloadable Gmail parts yet. Blind copies stay on the draft.
+struct OutgoingDetails: View {
     let outgoing: OutgoingMessage
+
+    init?(_ outgoing: OutgoingMessage) {
+        guard !outgoing.message.files.isEmpty || !outgoing.message.bcc.isEmpty else { return nil }
+        self.outgoing = outgoing
+    }
 
     var body: some View {
         HStack(spacing: 8) {
@@ -11,55 +16,11 @@ struct OutgoingStatus: View {
                 let names = outgoing.message.files.map(\.name).joined(separator: ", ")
                 Label(names, systemImage: "paperclip").lineLimit(1).truncationMode(.middle).help(names)
             }
-            if outgoing.message.intent?.audience == .team {
-                Image(systemName: "lock.fill").accessibilityLabel("Team only").help(outgoing.recipients)
-            }
             if !outgoing.message.bcc.isEmpty {
                 Text("Bcc " + outgoing.message.bcc.joined(separator: ", ")).lineLimit(1).help(outgoing.recipients)
             }
-            if let pending = m.pendingSend, pending.message.id == outgoing.message.id {
-                UndoSendControl(pending: pending) { m.undoSend(pending.id) }
-            } else {
-                Text("Sending…")
-            }
         }
-        .font(.callout).foregroundStyle(.secondary).controlSize(.small)
-    }
-}
-
-struct UndoSendBar: View {
-    let pending: PendingSend
-    let undo: () -> Void
-
-    var body: some View {
-        let recipients = pending.outgoing.recipients
-        HStack(spacing: 12) {
-            Image(systemName: pending.message.intent?.audience == .team ? "lock.fill" : "paperplane.fill")
-                .foregroundStyle(Color.accentColor)
-            Text(verbatim: recipients).lineLimit(1).truncationMode(.middle).help(recipients)
-            UndoSendControl(pending: pending, undo: undo)
-        }
-        .padding(.leading, 16).padding(.trailing, 9).padding(.vertical, 8)
-        .glassEffect(.regular, in: .capsule)
-    }
-}
-
-private struct UndoSendControl: View {
-    let pending: PendingSend
-    let undo: () -> Void
-
-    var body: some View {
-        HStack(spacing: 8) {
-            TimelineView(.periodic(from: .now, by: 1)) { _ in
-                let left = max(1, SuspendingClock.now.duration(to: pending.deadline).components.seconds + 1)
-                let verb = pending.sample ? "Simulating" : "Sending"
-                Text(pending.outgoing.archive ? "\(verb) & archiving in \(left)s" : "\(verb) in \(left)s")
-                    .monospacedDigit().foregroundStyle(.secondary)
-            }.help(pending.outgoing.recipients)
-            Button("Undo", action: undo).buttonStyle(.borderedProminent)
-                .help("Undo send  ⌘Z").accessibilityLabel("Undo send")
-        }
-        .fixedSize()
+        .font(.callout).foregroundStyle(.secondary)
     }
 }
 

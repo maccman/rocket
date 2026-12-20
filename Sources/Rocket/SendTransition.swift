@@ -99,7 +99,7 @@ struct SendTransition: ViewModifier {
                     departure = nil
                     return
                 }
-                // Bound layout work for long pasted messages. The last lines land just above Undo.
+                // Bound layout work for long pasted messages. The last lines land above the composer.
                 departure = Departure(postID: post.id, editor: old.editor, text: String(post.messageText.suffix(4096)))
             }
             .overlayPreferenceValue(SendBounds.self) { anchors in

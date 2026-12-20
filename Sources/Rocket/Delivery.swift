@@ -8,6 +8,13 @@ struct PendingSend: Identifiable {
     let sample: Bool
     let deadline: SuspendingClock.Instant
     let job: Task<Void, Never>
+
+    var notice: ActionNotice {
+        let text = sample ? "Send simulated" : "Message sent"
+        let symbol = message.intent?.audience == .team ? "lock.fill" : "paperplane.fill"
+        return ActionNotice(
+            id: id, text: outgoing.archive ? text + " · Archiving" : text, symbol: symbol, undo: nil)
+    }
 }
 
 /// A Sent lookup and a send must never run concurrently. Only the queued
@@ -107,11 +114,7 @@ extension Model {
         }
         try db.items[index].simulate(message)
         continueWriting(after: outgoing, in: db.items[index].id)
-        if outgoing.archive {
-            archiveSent(db.items[index])
-        } else if !outgoing.belongs(to: item) {
-            notify("Sample reply saved locally")
-        }
+        if outgoing.archive { archiveSent(db.items[index]) }
         save()
     }
 
@@ -144,6 +147,11 @@ extension Model {
     func undoSend(_ id: UUID) {
         guard let pending = pendingSend, pending.id == id else { return }
         cancelPendingSend()
+        // The toolbar can still be reached after opening another draft.
+        if let composing, composing.id != pending.message.id {
+            db.keep(composing)
+            self.composing = nil
+        }
         if db.drafts.contains(where: { $0.id == pending.outgoing.nextDraftID }) {
             notify("Next message saved in \(Page.drafts.rawValue)")
         }
@@ -197,8 +205,6 @@ extension Model {
                 notify("Next message saved in \(Page.drafts.rawValue)")
             } else if outgoing.archive {
                 if delivering?.reconciled != true { notify("Sent with Gmail · Archive pending sync") }
-            } else if delivering?.belongs(to: item) != true && item?.posts.contains(where: frozen.matches) != true {
-                notify("Sent with Gmail")
             }
         } catch {
             self.error =

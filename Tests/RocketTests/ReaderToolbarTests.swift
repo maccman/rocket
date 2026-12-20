@@ -29,6 +29,14 @@ import Testing
         #expect(preview > label)
         #expect(preview == titleWidth(proposed: 800))
         #expect(preview <= 327)  // 315-point conversation title plus its leading inset.
+
+        let notice = try #require(model.toolbarNotice)
+        let badge = NSHostingController(rootView: NoticeBadge(model: model, notice: notice).fixedSize())
+        let size = badge.sizeThatFits(in: CGSize(width: 800, height: 52))
+        let toolbar = ReaderToolbar(model: model, compact: false)
+        #expect(toolbar.fits(size.width, detailWidth: 820, titleWidth: preview))
+        #expect(!toolbar.fits(size.width, detailWidth: 480, titleWidth: preview))
+        #expect(size.width <= 448 && size.height <= 52)
     }
 }
 
