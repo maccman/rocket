@@ -87,6 +87,7 @@ private struct SampleReader: View {
         }
         try receive("first", String(repeating: "Line item on the original invoice.\n", count: 36))
         model.open(box.threadID("invoice"))
+        let notifications = MailNotificationRecorder(model)
         model.appActive = true
         let window = ComposerWindow(hosting: SampleReader(model: model).environment(\.appearsActive, true))
         defer { window.close() }
@@ -95,6 +96,8 @@ private struct SampleReader: View {
         try receive("second", "Please keep the original invoice number.")
         #expect(model.rows.first?.unread == true && model.overview.priorityUnread == 1)
         try await waitForRead(model)
+        await notifications.finish(model)
+        #expect(notifications.posted.isEmpty)
         let current = try #require(model.item)
         #expect(current.lastReadPostID == "second")
         #expect(current.posts.last?.mail?.hints?.unread == true)
@@ -107,6 +110,8 @@ private struct SampleReader: View {
         model.undo()
         model.appActive = false
         try receive("third", "One more thing, could you check the date?")
+        await notifications.finish(model)
+        #expect(notifications.posted.map(\.identifier) == [current.id])
         try await Task.sleep(for: .milliseconds(700))
         #expect(model.rows.first?.unread == true && model.item?.lastReadPostID == "second")
         model.appActive = true

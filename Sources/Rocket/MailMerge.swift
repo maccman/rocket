@@ -104,7 +104,7 @@ extension Model {
         // A listing may have been classified before Gmail history confirmed its delivery.
         if !confirmed.isEmpty { messageHooks.enqueue(confirmed, in: self) }
         let activity = changed.union(listedArrivals.filter { lookup($0)?.initialGmailImport != true })
-        guard !activity.isEmpty else { return }
+        guard !activity.isEmpty || !confirmed.isEmpty else { return }
         let index = conversations
         var parents = [String: Bool]()
         for id in activity {
@@ -119,6 +119,7 @@ extension Model {
             decisions.cancel(id: id)
             edit(id) { $0.receiveTeamReply(isNew: hasNewReply) }
         }
+        if !confirmed.isEmpty { mailNotifications?.enqueue(confirmed) }
         let roots = changed.filter { index.parent[$0] == nil }
         let delivered = arrivals.map { roots.intersection($0) } ?? roots
         let eligible = roots.filter { index.discussions[$0] == nil }

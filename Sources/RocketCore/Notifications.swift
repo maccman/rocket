@@ -1,5 +1,19 @@
 import Foundation
 
+extension Item {
+    /// The thread may be unread because of a much older message. Check the
+    /// delivery itself before putting anything in macOS Notification Center.
+    package var mailNotificationSubject: String? {
+        guard source == .gmail, !sample, confirmedArrival == true, inInbox, unread,
+            let post = posts.last, !post.mine, post.id == revision, let mail = post.mail,
+            mail.hints?.inbox == true, mail.hints?.unread == true
+        else { return nil }
+        let subject = title.singleLine
+        if mail.hasPasscodeHeader == true || MailRoute.accessCode.matches(subject) { return "New message" }
+        return String(subject.prefix(180))
+    }
+}
+
 package enum RunStatus: String, Codable, Sendable {
     case success, failure
 }

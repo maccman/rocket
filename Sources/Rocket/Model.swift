@@ -253,6 +253,8 @@ struct ActionNotice: Identifiable {
     var focusSearch = 0
     var restoringGmail = false
     var appActive = false
+    @ObservationIgnored var mailNotifications: MailNotifications?
+    var notificationThread: String?
     var lastIdleCheck: [Connection: Date] = [:]
     @ObservationIgnored var syncTokens: [Connection: SyncToken] = [:]
     var keychainRequired: Set<Connection> = [] {
@@ -394,6 +396,7 @@ struct ActionNotice: Identifiable {
         syncTokens.removeAll()
         gmailSearch = nil
         messageHooks.stop()
+        mailNotifications?.stop()
         mcpBridge = nil
         mcpFeed = MCPFeed()
         cancelPendingSend()
