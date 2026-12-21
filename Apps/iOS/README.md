@@ -54,9 +54,22 @@ The app derives both the client ID and the callback scheme from the same build s
 - Automatic checks run while the app is active. Pull down to check manually. **Settings → Accounts** lets you pause sync, load older mail or remove a local account. Disconnecting deletes that account’s downloaded mail and unsent drafts on this device.
 - **Send** gives you five seconds to undo. Rocket requests [time to finish an explicit delivery](https://developer.apple.com/documentation/uikit/extending-your-app-s-background-execution-time) if you leave the app. If delivery is uncertain, open **Drafts → Check Sent** before trying again. Relaunching never submits an unsent draft automatically.
 - **Writing** uses Apple Intelligence when available. Suggested subjects and draft replies use the on-device model. Writing Tools are available through the system text selection menu. When unavailable, you can still write, edit and send. **Search by meaning** uses the device’s English sentence embedding when available. Keyword search works independently.
-- **AI Summaries** starts off. Choose **On Request** to tap **Summarize** in a conversation. **Automatic** prepares summaries for visible Priority conversations and longer threads you open. Turn off **Show preview** to show just the heading. Tap the heading to read or copy the full summary. Apple Intelligence uses up to ten recent messages on the device. Team discussions, private notes, attachments and drafts stay out.
-- **Triage** starts with local rules. **Gemini Decision 2** supports a separate [Google Cloud sign-in](../../docs/GOOGLE.md#iphone-and-ipad) or an AI Studio key. OpenAI and Jev use keys. Testing a connection uses a fictional message and can incur charges. Sharing excerpts of eligible new Gmail requires separate consent across syncing accounts. Sorting older mail requires an explicit batch. You can stop a batch in progress.
 - The iOS app has no shell command runner, agent hooks, MCP server, updater or Mac dependency. There is no push mail service or scheduled background polling.
+
+## Triage and AI summaries
+
+Tap the mailbox title and open **Settings**. Use **Triage** to choose which messages appear in Priority. Use **AI Summaries** to catch up on a conversation.
+
+<p align="center">
+  <img src="Screenshots/triage.webp" width="31%" alt="Triage starts with local rules. Gemini Decision 2, OpenAI and Jev appear in Cloud providers.">
+  <img src="Screenshots/gemini.webp" width="31%" alt="Gemini Decision 2 shows an example Google Cloud project and a separate switch for sorting new mail.">
+  <img src="Screenshots/summary.webp" width="31%" alt="A simulated summary of Anna’s request appears above the original messages in November invoice.">
+</p>
+
+- **Triage** starts with local rules. **Gemini Decision 2** supports a separate [Google Cloud sign-in](../../docs/GOOGLE.md#iphone-and-ipad) or an AI Studio key. OpenAI and Jev use keys. Testing a connection uses a fictional message and can incur charges. Sharing excerpts of eligible new Gmail requires separate consent across syncing accounts. Sorting older mail requires an explicit batch. You can stop a batch in progress.
+- **AI Summaries** is off by default. Choose **On Request** to tap **Summarize** in a conversation. **Automatic** prepares summaries for visible Priority conversations and longer threads you open. Turn off **Show preview** to show just the heading. Tap the heading to read or copy the full summary. Apple Intelligence uses up to ten recent messages on the device. Team discussions, private notes, attachments and drafts stay out.
+
+The screenshots use fictional mail, an example project ID and a simulated summary.
 
 ## Build and test
 

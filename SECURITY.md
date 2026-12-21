@@ -6,9 +6,11 @@ Rocket connects directly to the services you choose. There is no Rocket cloud se
 
 The [iOS app](Apps/iOS/README.md) uses the system sign-in window and a Google iOS client with PKCE. It stores Google credentials and optional sorting keys in Keychain using `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`. The local mailbox includes message text, drafts, notes, search data and rules. Rocket requests complete file protection for its database and attachment previews and excludes the mailbox folder from backup. Copies you export or share are independent. By default, Rocket covers its window in the app switcher.
 
-Search starts on the device. **Search Gmail** sends the query to Google. Google contact permissions and device contact photos are separate choices. Rocket uses device models for its own writing suggestions. The iOS app has no command runner, local agent server or unattended agent hooks.
+Search starts on the device. **Search Gmail** sends the query to Google. Google contact permissions and device contact photos are separate choices. Rocket uses on-device models for writing suggestions and optional summaries. Summaries are off by default. Changing modes clears the summary cache. The iOS app has no command runner, local agent server or unattended agent hooks.
 
-Cloud sorting starts off. A key test uses fictional mail. Enabling **Sort new Gmail** shares eligible subjects and excerpts with the selected provider across syncing accounts, including accounts added later. Excerpts can contain sensitive information. Sorting older mail takes separate confirmation. Disabling sorting stops further sharing and cannot retract previous requests.
+Cloud sorting is off by default. **Triage → Gemini Decision 2** accepts an API key or a separate Google Cloud sign-in. The latter requests the broad `cloud-platform` scope. Rocket uses this grant only for Gemini Decisions. Gmail, Gemini Cloud and API keys have separate Keychain entries. Disconnecting Gemini removes its local grant and leaves Gmail connected.
+
+Testing a connection sends a fictional message to the provider and may incur charges. Enabling **Sort new Gmail** shares eligible subjects and excerpts with the selected provider across syncing accounts, including accounts added later. Excerpts can contain sensitive information. Sorting older mail takes separate confirmation. Disabling sorting stops further sharing and cannot retract previous requests.
 
 The sections below describe the Mac app, which runs outside the app sandbox and can run local command-line programs. Those programs and their models have their own data policies.
 

@@ -326,13 +326,17 @@ import XCTest
         choices()
         XCTAssertTrue(app.buttons["summaries-On Request"].isSelected)
         app.buttons["summaries-Automatic"].tap()
-        XCTAssertTrue(app.switches["Show preview"].waitForExistence(timeout: 5))
+        reveal(app.switches["Show preview"], in: app)
         capture("Automatic summaries")
         closeSettings()
         invoice.tap()
         let preview = app.buttons["AI Summary"]
         XCTAssertTrue(preview.waitForExistence(timeout: 5))
         capture("Summary preview")
+        let latest = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH 'Finance can keep the original invoice number'")).firstMatch
+        XCTAssertTrue(latest.waitForExistence(timeout: 5))
+        XCTAssertLessThanOrEqual(latest.frame.maxY, app.buttons["reply-recipients"].frame.minY)
         preview.tap()
         XCTAssertTrue(app.buttons["Copy Summary"].waitForExistence(timeout: 5))
         app.buttons["Close summary"].tap()

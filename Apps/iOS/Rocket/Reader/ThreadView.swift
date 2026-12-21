@@ -91,6 +91,11 @@ struct ThreadView: View {
                     ConversationSummary(m: m, request: request)
                         .frame(maxWidth: 740).padding(.horizontal, 16).padding(.vertical, 6)
                         .frame(maxWidth: .infinity).background(Color.paper)
+                        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { before, after in
+                            // Growing a safe-area inset can obscure the end of the last message.
+                            guard before != after, atEnd, m.readerSearch == nil else { return }
+                            proxy.scrollTo("bottom", anchor: .bottom)
+                        }
                         .overlay(alignment: .bottom) {
                             LinearGradient(
                                 colors: [Color.paper, Color.paper.opacity(0)], startPoint: .top, endPoint: .bottom
