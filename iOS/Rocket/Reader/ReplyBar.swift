@@ -11,6 +11,9 @@ struct ReplyBar: View {
     @State private var issue: String?
     @FocusState private var focused: Audience?
     @State private var caret: TextSelection?
+    @State private var expanded = false
+    @State private var reviewOnClose: Audience?
+    @State private var expandedCaret: TextSelection?
     @Environment(\.verticalSizeClass) private var height
     @Environment(\.dynamicTypeSize) private var type
 
@@ -29,6 +32,20 @@ struct ReplyBar: View {
         .sheet(item: $m.recipientReview) { review in
             ReplyRecipients(reply: InlineReply(model: m, conversation: conversation, mode: review.id))
         }
+        .sheet(
+            isPresented: $expanded,
+            onDismiss: {
+                expandedCaret = nil
+                if let audience = reviewOnClose {
+                    reviewOnClose = nil
+                    if mode == audience { review(audience) }
+                }
+            }
+        ) {
+            if let mode {
+                fullEditor(InlineReply(model: m, conversation: conversation, mode: mode))
+            }
+        }
         .onAppear {
             if let mode, item.hasDraft(for: mode) { selection.select(mode) }
         }
@@ -36,7 +53,10 @@ struct ReplyBar: View {
             suggestion?.cancel()
             imports.cancel()
         }
-        .onChange(of: mode) { caret = nil }
+        .onChange(of: mode) {
+            caret = nil
+            expanded = false
+        }
         .onChange(of: focused) { _, selected in
             if let selected, selected == mode {
                 selection.select(selected)
@@ -111,22 +131,7 @@ struct ReplyBar: View {
                             issue = error.localizedDescription
                         }
                     }, compact: true)
-                if let list = reply.recipients, focused == reply.mode, !reply.changed, reply.outgoing == nil {
-                    MentionStrip(
-                        m: m, account: conversation.account, text: value.wrappedValue,
-                        selection: caret, visible: list.to + list.cc, hidden: list.bcc,
-                        thread: conversation, teamOnly: team, senderOnly: list.senderOnly
-                    ) { completion in
-                        do {
-                            guard !team || completion.person.team else { return }
-                            let audience = try reply.apply(completion)
-                            selection.select(audience)
-                            caret = TextSelection(insertionPoint: completion.caret)
-                            issue = nil
-                            if !list.fields.all.contains(completion.person.email) { review(audience) }
-                        } catch { issue = error.localizedDescription }
-                    }.disabled(imports.busy)
-                }
+                if focused == reply.mode { mentions(reply, caret: $caret) }
                 editor(reply, value: value)
             } else {
                 Text("Rocket couldn’t verify these recipients. Check the original email before replying.")
@@ -139,6 +144,67 @@ struct ReplyBar: View {
         .shadow(color: .black.opacity(0.06), radius: 10, y: 2)
         .padding(.horizontal, 12).padding(.bottom, 7)
         .background(Color.paper)
+    }
+
+    @ViewBuilder private func mentions(_ reply: InlineReply, caret: Binding<TextSelection?>) -> some View {
+        if let list = reply.recipients, !reply.changed, reply.outgoing == nil {
+            MentionStrip(
+                m: m, account: conversation.account, text: reply.initialText,
+                selection: caret.wrappedValue, visible: list.to + list.cc, hidden: list.bcc,
+                thread: conversation, teamOnly: reply.mode == .team, senderOnly: list.senderOnly
+            ) { completion in
+                do {
+                    guard reply.mode != .team || completion.person.team else { return }
+                    let audience = try reply.apply(completion)
+                    selection.select(audience)
+                    caret.wrappedValue = TextSelection(insertionPoint: completion.caret)
+                    issue = nil
+                    if !list.fields.all.contains(completion.person.email) {
+                        if expanded {
+                            reviewOnClose = audience
+                            expanded = false
+                        } else {
+                            review(audience)
+                        }
+                    }
+                } catch { issue = error.localizedDescription }
+            }.disabled(imports.busy)
+        }
+    }
+
+    // Both sizes write to the same pinned draft. Only the inline composer can send it.
+    private func fullEditor(_ reply: InlineReply) -> some View {
+        let team = reply.mode == .team
+        return NavigationStack {
+            VStack(alignment: .leading, spacing: 10) {
+                if let recipients = reply.recipients {
+                    HStack {
+                        if team { Image(systemName: "lock.fill") }
+                        Text(recipientNames(recipients, team: team)).lineLimit(1)
+                        if !recipients.bcc.isEmpty {
+                            Label("Bcc \(recipients.bcc.count)", systemImage: "lock.fill")
+                                .fontWeight(.medium).foregroundStyle(.indigo).fixedSize()
+                        }
+                    }.font(.subheadline).foregroundStyle(team ? Color.teamGreen : .accentColor)
+                }
+                Divider()
+                if let issue { Text(issue).font(.footnote).foregroundStyle(.secondary) }
+                TextEditor(text: reply.text(selection: $selection), selection: $expandedCaret)
+                    .writingToolsBehavior(.complete)
+                    .scrollDismissesKeyboard(.interactively)
+                    .accessibilityLabel(team ? "Team message" : "Reply")
+                    .accessibilityIdentifier("expanded-body")
+                mentions(reply, caret: $expandedCaret)
+            }
+            .padding(.horizontal, 20).padding(.vertical, 10).frame(maxWidth: 740)
+            .navigationTitle(team ? "Team only" : "Reply")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { expanded = false }.accessibilityIdentifier("close-expanded-draft")
+                }
+            }
+        }
     }
 
     @ViewBuilder private func header(_ reply: InlineReply) -> some View {
@@ -159,13 +225,17 @@ struct ReplyBar: View {
                 review(reply.mode)
             } label: {
                 HStack(spacing: 5) {
-                    if team {
-                        Image(systemName: "lock.fill").font(.caption2)
-                        Text("Team only").fontWeight(.semibold).fixedSize(horizontal: true, vertical: false)
-                    }
                     if let recipients = reply.recipients {
-                        Text(recipientNames(recipients, team: team)).lineLimit(type.isAccessibilitySize ? 3 : 1)
-                            .truncationMode(.tail)
+                        if team {
+                            Image(systemName: "lock.fill").font(.caption2)
+                            Text("Team only").fontWeight(.semibold).layoutPriority(1)
+                        }
+                        if team && type.isAccessibilitySize {
+                            Text("· \(recipients.to.count)")
+                                .accessibilityLabel(recipientNames(recipients, team: true))
+                        } else {
+                            Text(recipientNames(recipients, team: team)).lineLimit(1).truncationMode(.tail)
+                        }
                         if !recipients.bcc.isEmpty {
                             Spacer(minLength: 0)
                             Label("Bcc \(recipients.bcc.count)", systemImage: "lock.fill")
@@ -173,6 +243,8 @@ struct ReplyBar: View {
                                 .padding(5).foregroundStyle(.indigo)
                                 .background(.indigo.opacity(0.1), in: .rect(cornerRadius: 8))
                         }
+                    } else if team {
+                        Text("Team only")
                     }
                     if !reply.pending && reply.outgoing == nil {
                         Image(systemName: "chevron.down").font(.caption2.bold()).foregroundStyle(.secondary)
@@ -206,28 +278,47 @@ struct ReplyBar: View {
             !team && reply.mode == conversation.latestReply && reply.proposal == nil
             && reply.outgoing == nil && empty && m.summaries.available() && conversation.replyContext != nil
         let separate = type.isAccessibilitySize || (height != .compact && value.wrappedValue.count > 60)
+        let short = height == .compact || type.isAccessibilitySize
+        let lines = height == .compact ? 2 : type.isAccessibilitySize ? (focused == nil ? 3 : 2) : 6
         let field = TextField(team ? "Team message" : "Reply", text: value, selection: $caret, axis: .vertical)
             .textFieldStyle(.plain)
-            .lineLimit(1...(height == .compact ? 2 : 6))
+            .lineLimit(1...lines)
             .focused($focused, equals: reply.mode)
             .writingToolsBehavior(.complete)
             .accessibilityIdentifier("reply-body")
             .id(reply.mode)
         return ReplyLayout(expanded: separate) {
             field
-            AttachButton(
-                add: { sources in
-                    selection.select(reply.mode)
-                    imports.add(sources, store: m.attachments, files: { reply.files }, commit: reply.updateFiles)
-                }, actions: true, suggest: canSuggest ? { suggest() } : nil,
-                claim: team && !conversation.internalOnly && empty && reply.outgoing == nil
-                    ? {
-                        value.wrappedValue = Conversation.ownershipNote
-                        focused = .team
-                    } : nil
-            )
-            .foregroundStyle(.secondary).padding(.leading, -9)
+            HStack(spacing: 0) {
+                AttachButton(
+                    add: { sources in
+                        selection.select(reply.mode)
+                        imports.add(sources, store: m.attachments, files: { reply.files }, commit: reply.updateFiles)
+                    }, actions: true, suggest: canSuggest ? { suggest() } : nil,
+                    claim: team && !conversation.internalOnly && empty && reply.outgoing == nil
+                        ? {
+                            value.wrappedValue = Conversation.ownershipNote
+                            focused = .team
+                        } : nil
+                )
+                if (separate || height == .compact || value.wrappedValue.contains("\n")) && reply.outgoing == nil {
+                    Button {
+                        selection.select(reply.mode)
+                        focused = nil
+                        expanded = true
+                    } label: {
+                        Image(systemName: "arrow.up.left.and.arrow.down.right").frame(width: 44, height: 44)
+                    }.accessibilityLabel("Expand draft").disabled(imports.busy)
+                }
+            }.foregroundStyle(.secondary).padding(.leading, -9)
             HStack(spacing: 6) {
+                if short && focused != nil {
+                    Button {
+                        focused = nil
+                    } label: {
+                        Image(systemName: "keyboard.chevron.compact.down").frame(width: 44, height: 44)
+                    }.accessibilityLabel("Hide keyboard").foregroundStyle(.secondary)
+                }
                 if canSuggest && suggestion == nil {
                     Button {
                         suggest()

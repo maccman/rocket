@@ -32,13 +32,14 @@ struct InboxRow: View {
     }
 
     var body: some View {
+        let diameter: CGFloat = compact ? 37 : hit == nil ? 50 : 43
         HStack(alignment: hit == nil ? .center : .top, spacing: 11) {
             HStack(spacing: 5) {
                 Circle().fill(item.unread && hit == nil ? Color.accentColor : .clear).frame(width: 9, height: 9)
                     .accessibilityHidden(true)
                 ContactAvatar(
                     name: name, email: hit?.audience == .privateNote ? nil : sender,
-                    agent: hit?.agent == true, size: compact ? 37 : hit == nil ? 50 : 43)
+                    agent: hit?.agent == true, size: diameter)
             }
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 5) {
@@ -71,6 +72,7 @@ struct InboxRow: View {
         }
         .padding(.vertical, compact ? 9 : 13)
         .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 9 + 5 + diameter + 11 }
         .accessibilityElement(children: .combine)
         .accessibilityValue(item.unread ? "Unread" : "Read")
     }

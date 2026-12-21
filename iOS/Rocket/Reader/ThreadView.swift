@@ -13,6 +13,7 @@ struct ThreadView: View {
     @State private var expanded = false
     @State private var atEnd = true
     @State private var latestVisible = false
+    @State private var fitsJumpButton = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var conversation: Conversation {
@@ -80,6 +81,11 @@ struct ThreadView: View {
             .defaultScrollAnchor(.bottom, for: .initialOffset)
             .defaultScrollAnchor(atEnd && m.readerSearch == nil ? .bottom : nil, for: .sizeChanges)
             .defaultScrollAnchor(.top, for: .alignment)
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                geometry.containerSize.height - geometry.contentInsets.top - geometry.contentInsets.bottom > 96
+            } action: { _, fits in
+                fitsJumpButton = fits
+            }
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .top, spacing: 0) {
                 if let search = m.readerSearch {
@@ -94,7 +100,7 @@ struct ThreadView: View {
                         proxy.scrollTo("bottom", anchor: .bottom)
                     }
                     .overlay(alignment: .topTrailing) {
-                        if !atEnd {
+                        if !atEnd && fitsJumpButton {
                             Button {
                                 end(proxy)
                             } label: {

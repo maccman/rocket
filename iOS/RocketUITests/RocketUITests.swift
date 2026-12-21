@@ -18,6 +18,18 @@ import XCTest
         add(attachment)
     }
 
+    // Lists only create visible rows. On small phones and with Dynamic Type,
+    // the target can be below the fold before XCTest can even query for it.
+    private func reveal(
+        _ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        for _ in 0..<3 {
+            if element.waitForExistence(timeout: 1) { return }
+            app.swipeUp()
+        }
+        XCTAssertTrue(element.waitForExistence(timeout: 2), file: file, line: line)
+    }
+
     func testSettings() {
         let app = launch()
         let sample = app.buttons["Try the sample inbox"]
@@ -29,20 +41,22 @@ import XCTest
         capture("Inbox")
         mailboxes.tap()
         let settings = app.buttons["Settings"]
-        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        reveal(settings, in: app)
         capture("Mailboxes")
         settings.tap()
         let inbox = app.buttons["Inbox & Appearance"]
         XCTAssertTrue(inbox.waitForExistence(timeout: 5))
         capture("Settings")
         inbox.tap()
-        XCTAssertTrue(app.switches["Compact rows"].waitForExistence(timeout: 5))
+        reveal(app.switches["Compact rows"], in: app)
         capture("Inbox preferences")
         app.buttons["BackButton"].firstMatch.tap()
+        reveal(app.buttons["Writing"], in: app)
         app.buttons["Writing"].tap()
         XCTAssertTrue(app.navigationBars["Writing"].waitForExistence(timeout: 5))
         capture("Writing")
         app.buttons["BackButton"].firstMatch.tap()
+        reveal(app.buttons["Sorting & Priority"], in: app)
         app.buttons["Sorting & Priority"].tap()
         XCTAssertTrue(app.navigationBars["Sorting & Priority"].waitForExistence(timeout: 5))
         capture("Sorting")
@@ -178,6 +192,7 @@ import XCTest
     func testPeopleAndMessage() {
         let app = sampleInbox()
         app.buttons["mailboxes"].tap()
+        reveal(app.buttons["People"], in: app)
         app.buttons["People"].tap()
         let add = app.buttons["Add person"]
         XCTAssertTrue(add.waitForExistence(timeout: 5))
@@ -207,6 +222,7 @@ import XCTest
 
     private func settings(_ app: XCUIApplication) {
         app.buttons["mailboxes"].tap()
+        reveal(app.buttons["Settings"], in: app)
         app.buttons["Settings"].tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
     }
@@ -214,16 +230,18 @@ import XCTest
     func testCloudSortingIsOptIn() {
         let app = sampleInbox()
         settings(app)
+        reveal(app.buttons["Sorting & Priority"], in: app)
         app.buttons["Sorting & Priority"].tap()
         let sort = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sort with'")).firstMatch
         XCTAssertTrue(sort.waitForExistence(timeout: 5))
         sort.tap()
-        XCTAssertTrue(app.buttons["Gemini"].waitForExistence(timeout: 5))
+        reveal(app.buttons["Gemini"], in: app)
         capture("Sort with")
         app.buttons["Gemini"].tap()
         let key = app.secureTextFields["API key"]
         XCTAssertTrue(key.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Test and save"].isEnabled)
+        reveal(app.switches["Sort new Gmail"], in: app)
         XCTAssertFalse(app.switches["Sort new Gmail"].isEnabled)
         capture("Provider")
     }
@@ -239,15 +257,18 @@ import XCTest
         XCTAssertTrue(app.switches["Hide in app switcher"].waitForExistence(timeout: 5))
         capture("Privacy")
         app.buttons["BackButton"].firstMatch.tap()
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sample Inbox'")).firstMatch.tap()
+        let samples = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sample Inbox'")).firstMatch
+        reveal(samples, in: app)
+        samples.tap()
         let reset = app.buttons["Reset samples"]
-        XCTAssertTrue(reset.waitForExistence(timeout: 5))
+        reveal(reset, in: app)
         capture("Sample settings")
         reset.tap()
         XCTAssertTrue(app.alerts.buttons["Reset"].waitForExistence(timeout: 5))
         capture("Reset")
         app.alerts.buttons["Cancel"].tap()
         app.buttons["BackButton"].firstMatch.tap()
+        reveal(app.buttons["About Rocket"], in: app)
         app.buttons["About Rocket"].tap()
         XCTAssertTrue(app.navigationBars["About Rocket"].waitForExistence(timeout: 5))
         capture("About")
@@ -260,6 +281,7 @@ import XCTest
         let account = app.buttons.matching(NSPredicate(format: "label CONTAINS 'willow@studio.example'")).firstMatch
         XCTAssertTrue(account.waitForExistence(timeout: 5))
         capture("Account list")
+        reveal(app.buttons["Sorting & Priority"], in: app)
         app.buttons["Sorting & Priority"].tap()
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sorting rules'")).firstMatch.tap()
         app.buttons["New rule"].tap()
@@ -275,7 +297,7 @@ import XCTest
         app.buttons["BackButton"].firstMatch.tap()
         account.tap()
         let disconnect = app.buttons["Disconnect and remove data"]
-        XCTAssertTrue(disconnect.waitForExistence(timeout: 5))
+        reveal(disconnect, in: app)
         capture("Account")
         disconnect.tap()
         let confirm = app.alerts.buttons["Disconnect"]
@@ -311,10 +333,21 @@ import XCTest
         let privateDraft = "@maya Please check this number against the invoice we sent last month."
         XCTAssertEqual(body.value as? String, privateDraft)
         capture("Long team draft")
+        app.buttons["Expand draft"].tap()
+        let expanded = app.textViews["expanded-body"]
+        XCTAssertTrue(expanded.waitForExistence(timeout: 5))
+        XCTAssertEqual(expanded.value as? String, privateDraft)
+        capture("Expanded team draft")
+        expanded.tap()
+        expanded.typeText(" Thanks!")
+        app.buttons["close-expanded-draft"].tap()
+        XCTAssertTrue(body.waitForExistence(timeout: 5))
+        let revised = body.value as? String
+        XCTAssertTrue(revised?.contains("Thanks!") == true)
         app.segmentedControls.buttons["Reply"].tap()
         XCTAssertFalse((body.value as? String)?.contains("Please check") == true)
         app.segmentedControls.buttons["Team"].tap()
-        XCTAssertEqual(body.value as? String, privateDraft)
+        XCTAssertEqual(body.value as? String, revised)
     }
 
     func testComposeMentionAddressesTheDraft() {
@@ -332,5 +365,49 @@ import XCTest
         XCTAssertFalse(maya.exists)
         XCTAssertTrue(
             app.buttons.matching(NSPredicate(format: "label CONTAINS 'maya@studio.example'")).firstMatch.exists)
+    }
+
+    func testRotateWhileWritingToTheTeam() {
+        let app = sampleInbox()
+        app.buttons["thread-sample-support"].tap()
+        let body = app.descendants(matching: .any)["reply-body"].firstMatch
+        XCTAssertTrue(body.waitForExistence(timeout: 5))
+        body.tap()
+        body.typeText("Please review")
+        let device = XCUIDevice.shared
+        defer { if device.orientation != .portrait { device.orientation = .portrait } }
+        device.orientation = .landscapeLeft
+        XCTAssertTrue(body.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.segmentedControls.buttons["Team"].isSelected)
+        XCTAssertEqual(body.value as? String, "Please review")
+        capture("Landscape reply")
+        XCTAssertTrue(app.buttons["Simulate send"].wait(for: \.isHittable, toEqual: true, timeout: 5))
+        device.orientation = .portrait
+        XCTAssertTrue(body.waitForExistence(timeout: 5))
+        XCTAssertEqual(body.value as? String, "Please review")
+    }
+
+    func testPrivateNoteAndConversationDetails() {
+        let app = sampleInbox()
+        app.buttons["thread-sample-support"].tap()
+        let menu = app.buttons["More actions"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 5))
+        menu.tap()
+        app.buttons["Add private note"].tap()
+        let note = app.textViews["Note"]
+        XCTAssertTrue(note.waitForExistence(timeout: 5))
+        note.tap()
+        let text = "Ask Finance about the receipt."
+        note.typeText(text)
+        capture("Note")
+        app.buttons["Save note"].tap()
+        XCTAssertTrue(app.staticTexts[text].firstMatch.waitForExistence(timeout: 5))
+        capture("Private note")
+        if app.buttons["Dismiss"].firstMatch.exists { app.buttons["Dismiss"].firstMatch.tap() }
+        menu.tap()
+        app.buttons["Conversation details"].tap()
+        XCTAssertTrue(app.navigationBars["Conversation"].waitForExistence(timeout: 5))
+        reveal(app.staticTexts[text].firstMatch, in: app)
+        capture("Conversation details")
     }
 }

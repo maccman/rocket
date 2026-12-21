@@ -2,15 +2,27 @@
 
 Open [Rocket.xcodeproj](Rocket.xcodeproj) in Xcode 26 or later. Choose the **Rocket** scheme, an iPhone or iPad running iOS or iPadOS 26 or later, and **Run**. A simulator needs no signing team, Gmail account or provider key. All shared source files and artwork come from this repository.
 
+<p align="center">
+  <img src="Screenshots/inbox.webp" width="31%" alt="The Priority inbox with search and compose at the bottom.">
+  <img src="Screenshots/chat.webp" width="31%" alt="A team conversation with Maya and a photo preview.">
+  <img src="Screenshots/reply.webp" width="31%" alt="A suggested reply to Anna with two people on Bcc. Team mail and a private note appear above it.">
+</p>
+
 ## Try the sample inbox
 
 1. Choose **Try the sample inbox**. Open **Trail guide cover** and tap the photo to preview it. Send a team message with **Simulate send**, then tap **Undo** within five seconds.
-2. Open **November invoice**. Green locks mark a separate team email. **Only you** marks a private note. Choose **Review suggested reply**, then tap the recipient summary. See who is on Bcc or choose **Sender only**. Switching between **Team** and **Reply** keeps separate drafts.
+2. Open **November invoice**. Green locks mark a separate team email. **Only you** marks a private note. Choose **Review suggested reply**, then tap the recipient summary. See who is on Bcc or choose **Sender only**. Switching between **Team** and **Reply** keeps separate drafts. Tap the diagonal arrows to expand a long draft. Tap **Done** to return to the conversation and review it before sending.
 3. Tap **Search mail** and enter `invoice`. Choose an excerpt to jump to that message. Mail stays on this device during local search. With an account connected, **Search Gmail** explicitly sends a query to Google.
 4. Swipe left on a conversation for **Archive** and **Snooze**. Tap the mailbox title to find **Later**, **Drafts**, **People** or **Settings**. On iPad, open conversations alongside the list.
 5. Tap the compose button to write a local draft. Choose a photo or a file, up to 18 MB total. Use the checklist to assign a request to a recipient in **To**. After connecting Gmail, select an account in **From** to send a local draft.
 
 A simulated reply stays in its sample conversation, even with Gmail connected. Resetting samples removes edits to fictional conversations. It leaves connected accounts and separate drafts alone.
+
+Type `@ma` in a team message to see matching teammates. Tapping a suggestion can add an address. Typing or pasting a handle by itself leaves the recipient list alone. Team messages only suggest teammates. Customer replies keep hidden copies out of the suggestion list.
+
+<p align="center">
+  <img src="Screenshots/ipad.webp" width="74%" alt="On iPad, the selected message stays highlighted in the inbox alongside the open conversation.">
+</p>
 
 ## Enable Gmail in a personal build
 

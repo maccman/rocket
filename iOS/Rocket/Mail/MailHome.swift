@@ -38,8 +38,9 @@ struct MailHome: View {
         }
         .overlay(alignment: .top) {
             if let notice = m.toolbarNotice {
-                MailNotice(m: m, notice: notice).padding(.horizontal, 16).padding(.top, 6)
-                    .transition(.move(edge: .top).combined(with: .opacity)).id(notice.id)
+                // Keep Undo and Dismiss out of the navigation bar's hit targets.
+                MailNotice(m: m, notice: notice).padding(.horizontal, 16).padding(.top, 62)
+                    .transition(.opacity).id(notice.id)
             }
         }
         .animation(.snappy, value: m.toolbarNotice?.id)
@@ -91,8 +92,11 @@ struct MailNotice: View {
                     .font(.headline).frame(minHeight: 44).fixedSize(horizontal: true, vertical: false)
             }
             if m.pendingSend == nil {
-                Button("Dismiss", systemImage: "xmark") { m.dismissToolbarNotice(notice.id) }
-                    .labelStyle(.iconOnly).foregroundStyle(.secondary).frame(width: 36, height: 44)
+                Button {
+                    m.dismissToolbarNotice(notice.id)
+                } label: {
+                    Image(systemName: "xmark").frame(width: 44, height: 44).contentShape(.rect)
+                }.accessibilityLabel("Dismiss").foregroundStyle(.secondary)
             }
         }
         .padding(.horizontal, 18).frame(minHeight: 50)

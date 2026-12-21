@@ -8,7 +8,6 @@ struct InboxView: View {
     @Binding var settings: Bool
     @FocusState private var focused: Bool
     @AppStorage("inboxTint") private var tint = InboxTint.dawn
-    @Environment(\.horizontalSizeClass) private var size
     @Environment(\.verticalSizeClass) private var height
 
     private var isSearch: Bool { m.route.page == .search }
@@ -209,7 +208,7 @@ struct InboxView: View {
 
     @ViewBuilder private func conversation(_ item: Item, hit: MessageMatch?) -> some View {
         let preview = m.lookup(item.id) == nil
-        let highlighted = size == .regular && item.id == m.route.thread && (hit == nil || hit?.id == m.selectedMatch)
+        let highlighted = item.id == m.route.thread && (hit == nil || hit?.id == m.selectedMatch)
         Button {
             focused = false
             m.open(item.id, match: hit?.id)
@@ -217,12 +216,10 @@ struct InboxView: View {
             InboxRow(m: m, item: item, hit: hit, preview: preview)
         }
         .buttonStyle(.plain)
-        .listRowBackground(highlighted ? Color.accentColor.opacity(0.10) : Color.clear)
+        .listRowBackground(highlighted ? Color.accentColor.opacity(0.14) : Color.clear)
         .listRowInsets(EdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 20))
-        .listRowSeparator(.hidden)
-        .overlay(alignment: .bottom) {
-            Divider().padding(.leading, 74).allowsHitTesting(false)
-        }
+        .listRowSeparator(.hidden, edges: .top)
+        .listRowSeparator(.visible, edges: .bottom)
         .accessibilityIdentifier("thread-\(item.id)")
         .contextMenu { if !preview { MessageActions(m: m, item: item, rule: $rule) } }
         .swipeActions(edge: .trailing) {

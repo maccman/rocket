@@ -31,31 +31,38 @@ struct InboxSettings: View {
     @AppStorage("inboxTint") private var tint = InboxTint.dawn
     @AppStorage("showPreviews") private var previews = true
     @AppStorage("compactRows") private var compact = false
+    @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
         Form {
             Section("Appearance") {
-                HStack(spacing: 8) {
-                    ForEach(["System", "Light", "Dark"], id: \.self) { name in
-                        let selected = m.db.preferences.appearance == name
-                        Button {
-                            m.db.preferences.appearance = name
-                        } label: {
-                            VStack(spacing: 8) {
-                                Miniature(appearance: name, tint: tint)
-                                    .padding(3)
-                                    .overlay {
-                                        if selected {
-                                            RoundedRectangle(cornerRadius: 16).stroke(.tint, lineWidth: 2)
+                if type.isAccessibilitySize {
+                    Picker("Appearance", selection: $m.db.preferences.appearance) {
+                        ForEach(["System", "Light", "Dark"], id: \.self) { name in Text(name) }
+                    }.pickerStyle(.navigationLink)
+                } else {
+                    HStack(spacing: 8) {
+                        ForEach(["System", "Light", "Dark"], id: \.self) { name in
+                            let selected = m.db.preferences.appearance == name
+                            Button {
+                                m.db.preferences.appearance = name
+                            } label: {
+                                VStack(spacing: 8) {
+                                    Miniature(appearance: name, tint: tint)
+                                        .padding(3)
+                                        .overlay {
+                                            if selected {
+                                                RoundedRectangle(cornerRadius: 16).stroke(.tint, lineWidth: 2)
+                                            }
                                         }
-                                    }
-                                Text(name).font(.subheadline.weight(selected ? .semibold : .regular))
-                                    .foregroundStyle(selected ? Color.accentColor : .primary)
-                            }.frame(maxWidth: .infinity)
+                                    Text(name).font(.subheadline.weight(selected ? .semibold : .regular))
+                                        .foregroundStyle(selected ? Color.accentColor : .primary)
+                                }.frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
                         }
-                        .buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
-                    }
-                }.padding(.vertical, 8)
+                    }.padding(.vertical, 8)
+                }
                 LabeledContent("Inbox tint") {
                     HStack(spacing: 0) {
                         ForEach(InboxTint.allCases, id: \.self) { choice in
