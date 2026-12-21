@@ -31,13 +31,25 @@ package enum TeamForward: Equatable {
             let note = post.readableText
             if search.range(in: note, from: note.startIndex) == nil { return nil }
         }
-        guard let forward = ForwardedEmail(raw, marker: divider), !forward.introduction.isEmpty else {
-            // HTML can hide a forward even when its headers are missing. Never hide visible text.
-            guard let cleaned = mail.unquotedHTMLText, ForwardedEmail.dividerRange(in: cleaned) == nil,
-                raw[..<divider.lowerBound].contains(where: { !$0.isWhitespace }),
-                raw[divider.upperBound...].contains(where: { !$0.isWhitespace })
-            else { return nil }
-            self = .original(raw[divider.lowerBound...])
+        let introduction = raw[..<divider.lowerBound]
+        guard introduction.contains(where: { !$0.isWhitespace }),
+            raw[divider.upperBound...].contains(where: { !$0.isWhitespace })
+        else { return nil }
+        // A forward inside an older reply may not be from the teammate who wrote the note.
+        let earlier = Self.replyStart(in: introduction)
+        guard let forward = ForwardedEmail(raw, marker: divider) else {
+            // Incomplete headers can leave the opening visible but fold a nested reply.
+            if let html = mail.unquotedHTMLText, ForwardedEmail.dividerRange(in: html) == nil {
+                self = .original(raw[(earlier ?? divider.lowerBound)...])
+            } else if let hidden = MailBody.removingQuotesAndSignature(raw).quoted {
+                self = .original(hidden)
+            } else {
+                return nil
+            }
+            return
+        }
+        if let earlier {
+            self = .original(raw[earlier...])
             return
         }
         // A reply below an HTML quote belongs in the note. Never attribute it to the quoted sender.
@@ -50,6 +62,12 @@ package enum TeamForward: Equatable {
         } else {
             self = .original(forward.quotedText)
         }
+    }
+
+    private static func replyStart(in text: Substring) -> String.Index? {
+        let lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+        guard let i = MailBody.replyBoundary(in: lines.map { String($0).trimmed }) else { return nil }
+        return lines[i].startIndex
     }
 
     /// Keep the calendar day as written. Gmail's quoted dates have no reliable time zone.
@@ -114,7 +132,7 @@ package enum TeamForward: Equatable {
         func finish() -> Bool {
             let text = lines.joined(separator: "\n").trimmed
             guard !text.isEmpty, ForwardedEmail.dividerRange(in: text) == nil,
-                !MailBody.hasReplyBoundary(in: lines.map(\.trimmed))
+                MailBody.replyBoundary(in: lines.map(\.trimmed)) == nil
             else { return false }
             messages.append(Message(author: header.name, address: header.address, date: header.date, text: text))
             lines.removeAll(keepingCapacity: true)
