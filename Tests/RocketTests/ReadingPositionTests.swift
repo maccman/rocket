@@ -93,6 +93,9 @@ private struct SampleReader: View {
         defer { window.close() }
         try await Task.sleep(for: .milliseconds(150))
 
+        // The reader can regain focus while the system is checking permission.
+        model.appActive = false
+        notifications.onNextAuthorization = { model.appActive = true }
         try receive("second", "Please keep the original invoice number.")
         #expect(model.rows.first?.unread == true && model.overview.priorityUnread == 1)
         try await waitForRead(model)

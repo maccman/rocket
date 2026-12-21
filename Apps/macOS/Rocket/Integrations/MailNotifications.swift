@@ -50,6 +50,9 @@ extension Model {
     private let remove: ([String]) -> Void
     private var requesting: Task<Bool, Never>?
     private(set) var pending = [String: Task<Void, Never>]()
+    // One visible conversation can have several Gmail threads. Only retain
+    // the confirmed revision in each, so a sent copy can invalidate just one.
+    private var revisions = [String: [String: String]]()
     private var delivered = Set<String>()
 
     static func install(in model: Model) {
@@ -104,52 +107,66 @@ extension Model {
 
     func enqueue(_ arrivals: [String]) {
         guard let model, model.canNotifyAboutMail else { return }
-        let decisions = model.decisions
-        // A linked discussion and its parent can both arrive in one sync.
-        // A newer sent copy in either thread is not an incoming candidate.
-        var candidates = [String: Item]()
         for id in arrivals {
             let thread = model.conversations.parent[id] ?? id
             guard let arrival = delivery(id, in: thread),
-                decisions.liveGmailIDs.contains(thread) || model.isUnreadPriority(thread)
+                model.decisions.liveGmailIDs.contains(thread) || model.isUnreadPriority(thread)
             else { continue }
-            if let prior = candidates[thread], prior.date > arrival.item.date { continue }
-            candidates[thread] = arrival.item
+            revisions[thread, default: [:]][id] = arrival.item.revision
+            guard pending[thread] == nil else { continue }
+            pending[thread] = Task { [weak self] in await self?.deliverPending(in: thread) }
         }
-        for (thread, arrival) in candidates {
-            let id = arrival.id
-            let revision = arrival.revision
-            let reading = model.canReadReply && model.route.thread == thread
-            pending[thread]?.cancel()
-            pending[thread] = Task { [weak self] in
-                guard let self else { return }
-                defer { if !Task.isCancelled { pending[thread] = nil } }
-                if decisions.liveGmailIDs.contains(thread) {
-                    let sorting = Observations { decisions.liveGmailIDs.contains(thread) }
-                    for await busy in sorting {
-                        if !busy || Task.isCancelled { break }
-                    }
-                }
-                guard !Task.isCancelled, self.model?.isUnreadPriority(thread) == true else { return }
-                let access = requestAccess()
-                // Let the reader mark a visible reply read. A reply below the
-                // fold or behind a sheet still deserves a banner.
-                if reading { try? await Task.sleep(for: .milliseconds(700)) }
-                guard await access.value, !Task.isCancelled, self.model?.isUnreadPriority(thread) == true,
-                    let (item, subject) = delivery(id, in: thread), item.revision == revision
-                else { return }
-                let content = UNMutableNotificationContent()
-                content.title = String(item.sender.singleLine.prefix(100))
-                content.body = subject
-                content.sound = .default
-                let request = UNNotificationRequest(identifier: thread, content: content, trigger: nil)
-                do {
-                    try await post(request)
-                    delivered.insert(thread)
-                    removeStale()
-                } catch { self.model?.notify("Couldn’t show a new mail notification") }
+    }
+
+    private func deliverPending(in thread: String) async {
+        defer {
+            if !Task.isCancelled {
+                pending[thread] = nil
+                revisions[thread] = nil
             }
         }
+        guard let decisions = model?.decisions else { return }
+        while !Task.isCancelled, revisions[thread] != nil {
+            if decisions.liveGmailIDs.contains(thread) {
+                let sorting = Observations { decisions.liveGmailIDs.contains(thread) }
+                for await busy in sorting {
+                    if !busy || Task.isCancelled { break }
+                }
+            }
+            guard !Task.isCancelled, model?.isUnreadPriority(thread) == true,
+                await requestAccess().value, !Task.isCancelled
+            else { return }
+            // The reader can regain focus while sorting or requesting access.
+            // Give it time to mark a visible reply read before posting.
+            if model?.canReadReply == true, model?.route.thread == thread {
+                try? await Task.sleep(for: .milliseconds(700))
+            }
+            // A new delivery or a retry can have started another review.
+            if decisions.liveGmailIDs.contains(thread) { continue }
+            guard !Task.isCancelled, model?.isUnreadPriority(thread) == true,
+                let (item, subject) = takeLatest(in: thread)
+            else { return }
+            let content = UNMutableNotificationContent()
+            content.title = String(item.sender.singleLine.prefix(100))
+            content.body = subject
+            content.sound = .default
+            let request = UNNotificationRequest(identifier: thread, content: content, trigger: nil)
+            do {
+                try await post(request)
+                delivered.insert(thread)
+                removeStale()
+            } catch { model?.notify("Couldn’t show a new mail notification") }
+        }
+    }
+
+    private func takeLatest(in thread: String) -> (item: Item, subject: String)? {
+        var newest: (item: Item, subject: String)?
+        for (id, revision) in revisions.removeValue(forKey: thread) ?? [:] {
+            guard let next = delivery(id, in: thread), next.item.revision == revision else { continue }
+            if let newest, newest.item.date > next.item.date { continue }
+            newest = next
+        }
+        return newest
     }
 
     private func delivery(_ id: String, in thread: String) -> (item: Item, subject: String)? {
@@ -172,6 +189,7 @@ extension Model {
     func stop() {
         for task in pending.values { task.cancel() }
         pending.removeAll()
+        revisions.removeAll()
     }
 
     nonisolated func userNotificationCenter(

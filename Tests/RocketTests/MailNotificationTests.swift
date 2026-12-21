@@ -9,6 +9,7 @@ import UserNotifications
 @MainActor final class MailNotificationRecorder {
     var allowed = true
     var authorizations = 0
+    var onNextAuthorization: (() -> Void)?
     var posted = [UNNotificationRequest]()
     var removed = [String]()
 
@@ -17,6 +18,8 @@ import UserNotifications
             model: model,
             authorize: {
                 self.authorizations += 1
+                self.onNextAuthorization?()
+                self.onNextAuthorization = nil
                 return self.allowed
             },
             post: { self.posted.append($0) },
@@ -183,6 +186,17 @@ private func mail(
     await center.finish(model)
     #expect(queue.issue == "Offline" && model.dockUnread == 2)
     #expect(center.posted.map(\.identifier) == [update.id, fallback.id])
+
+    // Retrying a skipped review while the notification prompt is up can
+    // overturn the local guess before the alert goes out.
+    let retry = try mail(box, thread: "retry", subject: "Routine")
+    center.onNextAuthorization = {
+        model.classify(Set(queue.takeSkipped().filter { $0.id == retry.id }.map(\.id)))
+    }
+    model.mergeMail([retry], arrivals: [retry.id])
+    await center.finish(model)
+    #expect(queue.count == 0 && model.dockUnread == 2)
+    #expect(center.posted.count == 2)
 }
 
 @Test @MainActor func confirmedMailAlertsOnceEvenWhenListedFirstAndReplayedAfterRelaunch() async throws {
@@ -312,6 +326,41 @@ private func mail(
         model.openMailNotification(root.id)
         #expect(model.item?.id == root.id && model.route.page == .inbox)
         #expect(model.dockUnread == 0)
+    }
+}
+
+@Test @MainActor func aSupersededTeamReplyDoesNotCancelAnUnreadCustomerAlert() async throws {
+    try await withInbox { model in
+        let center = MailNotificationRecorder(model)
+        model.db = linkedInbox()
+        var parent = model.db.items[0]
+        var team = model.db.items[1]
+        let hints = try mail(model.db.mailboxes[0]).posts[0].mail?.hints
+        let posts = Samples.support().posts
+        var customer = posts[3]
+        customer.date = team.date.addingTimeInterval(1)
+        customer.mail?.hints = hints
+        parent.posts.append(customer)
+        parent.revision = customer.id
+        model.mergeMail([parent], arrivals: [parent.id])
+
+        var reply = posts[2]
+        reply.date = customer.date.addingTimeInterval(1)
+        reply.mail?.hints = hints
+        team.posts.append(reply)
+        team.revision = reply.id
+        model.mergeMail([team], arrivals: [team.id])
+        var sent = posts[4]
+        sent.date = reply.date.addingTimeInterval(1)
+        team.posts.append(sent)
+        team.revision = sent.id
+        model.mergeMail([team], arrivals: [team.id])
+
+        try #require(model.conversations.parent[team.id] == parent.id)
+        await center.finish(model)
+        #expect(model.dockUnread == 1)
+        #expect(center.posted.map(\.identifier) == [parent.id])
+        #expect(center.posted.map(\.content.body) == [parent.title])
     }
 }
 
