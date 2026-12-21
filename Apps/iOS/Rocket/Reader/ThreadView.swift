@@ -78,10 +78,12 @@ struct ThreadView: View {
             .defaultScrollAnchor(.bottom, for: .initialOffset)
             .defaultScrollAnchor(atEnd && m.readerSearch == nil ? .bottom : nil, for: .sizeChanges)
             .defaultScrollAnchor(.top, for: .alignment)
-            .onScrollGeometryChange(for: Bool.self) { geometry in
-                geometry.containerSize.height - geometry.contentInsets.top - geometry.contentInsets.bottom > 96
-            } action: { _, fits in
-                fitsJumpButton = fits
+            .onScrollGeometryChange(for: ReaderViewport.self, of: { ReaderViewport($0) }) { before, after in
+                fitsJumpButton = after.height > 96
+                guard m.readerSearch == nil, before.height != after.height,
+                    before.atBottom, !after.atBottom
+                else { return }
+                proxy.scrollTo("bottom", anchor: .bottom)
             }
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .top, spacing: 0) {
@@ -91,11 +93,6 @@ struct ThreadView: View {
                     ConversationSummary(m: m, request: request)
                         .frame(maxWidth: 740).padding(.horizontal, 16).padding(.vertical, 6)
                         .frame(maxWidth: .infinity).background(Color.paper)
-                        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { before, after in
-                            // Growing a safe-area inset can obscure the end of the last message.
-                            guard before != after, atEnd, m.readerSearch == nil else { return }
-                            proxy.scrollTo("bottom", anchor: .bottom)
-                        }
                         .overlay(alignment: .bottom) {
                             LinearGradient(
                                 colors: [Color.paper, Color.paper.opacity(0)], startPoint: .top, endPoint: .bottom
@@ -206,5 +203,18 @@ struct ThreadView: View {
                 Rectangle().frame(height: 0.5)
             }.foregroundStyle(.tint)
         }
+    }
+}
+
+/// A new summary can shrink the visible area before row visibility callbacks fire.
+/// Follow the bottom only if it was visible before the resize.
+private struct ReaderViewport: Equatable {
+    let height: CGFloat
+    let atBottom: Bool
+
+    init(_ geometry: ScrollGeometry) {
+        height = geometry.containerSize.height
+        let bottom = geometry.visibleRect.maxY - geometry.contentInsets.bottom
+        atBottom = bottom >= geometry.contentSize.height - 1
     }
 }
