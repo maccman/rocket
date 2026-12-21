@@ -6,6 +6,7 @@
   "build": {
     "preview": {
       "distribution": "internal",
+      "environment": "preview",
       "ios": {
         "scheme": "Rocket-iOS",
         "buildConfiguration": "Release",

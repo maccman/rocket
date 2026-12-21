@@ -4,6 +4,21 @@
 
 Use Xcode for [local development](../../Apps/iOS/README.md#build-and-test). An internal build is only needed to install a preview on a physical device.
 
+## Automatic previews from GitHub
+
+The [iOS preview workflow](../../Apps/.eas/workflows/ios-preview.yml) requests one internal iOS build when a push to `main` changes the app, shared Swift code, bundled artwork or build configuration. It uses the `preview` profile and environment. Opening a pull request, pushing a tag and changing only Mac code or documentation leave signing idle. The workflow has no submission step.
+
+In [Expo’s GitHub settings](https://expo.dev/accounts/maccman/projects/rocket/github), connect `maccman/rocket` with **Base directory** set to `Apps`. The [Expo GitHub App](https://docs.expo.dev/build/building-from-github/) needs access to that repository. Avoid adding a second dashboard trigger for the same pushes. The workflow paths are relative to the repository root so changes in `Sources/RocketCore` also count.
+
+From `Apps`, check the connection and validate the workflow before changing triggers.
+
+```sh
+npx --yes eas-cli@28.5.0 integrations:github:status
+npx --yes eas-cli@28.5.0 workflow:validate .eas/workflows/ios-preview.yml
+```
+
+After a merge, match the commit on the [Expo builds page](https://expo.dev/accounts/maccman/projects/rocket/builds) before sharing a link or starting another build. Environment-only changes in Expo have no GitHub push. Use the manual build command below to pick them up. Update the workflow filters alongside [.easignore](../../.easignore) when adding new build inputs.
+
 ## Google sign-in
 
 Register an [iOS OAuth client](https://developers.google.com/identity/sign-in/ios/start-integrating) for the Release bundle identifier `app.reflect.rocket` and the team in [app.json](../../Apps/app.json). Leave the App Store ID empty for an unpublished app. Enable [Gmail](https://console.cloud.google.com/apis/library/gmail.googleapis.com) and [People](https://console.cloud.google.com/apis/library/people.googleapis.com) in each client’s project. Keep desktop credentials separate.
@@ -48,7 +63,7 @@ The app requests [Gmail modify](https://developers.google.com/workspace/gmail/ap
 
 To prefill an editable billing project for [Gemini Decision 2](../GOOGLE.md#iphone-and-ipad), set `GEMINI_PROJECT_ID` in the same preview environment. This is a public project ID. Leave it unset to show an empty field. Cloud authorization and permission to sort mail both happen on the device.
 
-## Build
+## Manual build
 
 1. Confirm the registered devices are included in Rocket’s provisioning profile. For a new device, use [Expo device registration](https://docs.expo.dev/build/internal-distribution/#manage-devices), then update Rocket’s profile or re-sign a compatible build. Device registration alone does not change an existing IPA.
 2. Set the version and build number on the Rocket app target. Keep the marketing version in [app.json](../../Apps/app.json) in sync. Run the unit and UI tests.
