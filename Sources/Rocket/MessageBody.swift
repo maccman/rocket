@@ -31,7 +31,7 @@ struct MessageBody: View, Equatable {
     var body: some View {
         let compact = readingCopy
         let styled = speaker == nil && post.mail != nil
-        let text = displayText(compact, styled: styled)
+        let text = MailTypography.readingCopy(compact, of: post, mentions: mentions, bubble: !styled, search: phrase)
         // A selectable SwiftUI Text can show its own system menu instead of ours.
         // Keep the message actions on the text itself when the reading copy omits content.
         let folded = post.mail != nil && compact != post.messageText
@@ -61,21 +61,6 @@ struct MessageBody: View, Equatable {
             Button("Show Original", systemImage: "doc.plaintext") { original = true }
             Button("Copy Full Message", systemImage: "doc.on.doc") { post.copyFullMessage() }
         }
-    }
-
-    private func displayText(_ compact: String, styled: Bool) -> AttributedString {
-        let displayed = MailTypography.message(compact, mentions: mentions, bubble: !styled, search: phrase)
-        guard let phrase else { return displayed }
-        let text = String(displayed.characters)
-        // The local index includes folded quotes and signatures. Reveal them only
-        // when needed, without exposing Rocket's transport record as message text.
-        if phrase.range(in: text, from: text.startIndex) == nil {
-            let full = post.messageText
-            if phrase.range(in: full, from: full.startIndex) != nil {
-                return phrase.highlighted(AttributedString(full))
-            }
-        }
-        return phrase.highlighted(displayed)
     }
 }
 

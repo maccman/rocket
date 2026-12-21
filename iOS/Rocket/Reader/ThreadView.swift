@@ -49,7 +49,7 @@ struct ThreadView: View {
                         VStack(spacing: 12) {
                             separators(entry, previous: offset == 0 ? nil : entries[index - 1])
                             MessageView(
-                                m: m, thread: thread, entry: entry,
+                                m: m, thread: thread, entry: entry, reader: proxy,
                                 next: index + 1 < entries.count ? entries[index + 1] : nil,
                                 outgoing: outgoing,
                                 reply: { target in
@@ -88,7 +88,7 @@ struct ThreadView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .top, spacing: 0) {
-                if let search = m.readerSearch {
+                if let search = m.readerSearch, search.matches.count > 1 {
                     MatchControls(m: m, search: search).padding(.top, 4).padding(.bottom, 8)
                 }
             }

@@ -256,6 +256,33 @@ extension Samples {
         trail.teamTo = [maya]
         trail.reason = "Team reply"
         trail.priority = 4
-        return [trail] + make(now: now).filter { $0.source == .gmail }
+
+        let forward = message(
+            1800,
+            """
+            I’ve set the samples on your desk. Let’s go with the ivory.
+
+            ---------- Forwarded message ---------
+            From: Jo Wilson <jo@print.example>
+            Date: Feb 18, 2026 at 4:45 PM
+            Subject: Re: Paper stock
+            To: Maya Chen <maya@studio.example>
+
+            Yes, I sent both colors this morning. The ivory has a warmer finish.
+
+            On Feb 17, 2026 at 1:05 PM Maya Chen <maya@studio.example> wrote:
+            > Can we see the ivory next to the bright white?
+            >
+            > On Feb 16, 2026 at 9:15 AM Jo Wilson <jo@print.example> wrote:
+            >> I’d use cotton paper for the letterpress edition.
+            """)
+        var paper = Item(
+            id: "sample-forward", source: .gmail, sender: forward.author, title: "Paper stock",
+            posts: [forward], destination: .sample, revision: forward.id)
+        paper.mailAccount = me
+        paper.teamTo = [maya]
+        paper.bucket = .closed
+        paper.unread = false
+        return [trail, paper] + make(now: now).filter { $0.source == .gmail }
     }
 }

@@ -5,6 +5,7 @@ struct MessageView: View {
     let m: Model
     let thread: Conversation
     let entry: ReaderEntry
+    let reader: ScrollViewProxy
     let next: ReaderEntry?
     let outgoing: OutgoingMessage?
     let reply: (Audience) -> Void
@@ -34,21 +35,28 @@ struct MessageView: View {
         }
     }
     private var message: AttributedString {
-        let text = original ? post.text : post.readableText
-        let styled = MailTypography.message(
-            text, mentions: Set(thread.members.map(\.handle)),
+        MailTypography.readingCopy(
+            post.readableText, of: post, mentions: Set(thread.members.map(\.handle)),
             bubble: thread.internalOnly, search: m.searchPhrase)
-        return m.searchPhrase?.highlighted(styled) ?? styled
+    }
+
+    @ViewBuilder private func text(_ copy: AttributedString) -> some View {
+        if let search = m.readerSearch, search.current.id == entry.id {
+            MatchedText(copy: copy, search: search, reader: reader)
+        } else {
+            Text(copy)
+        }
     }
 
     var body: some View {
+        let forward = team && entry.messageIndex != nil ? TeamForward(post, search: m.searchPhrase) : nil
         Group {
             if entry.kind == .note {
                 privateNote
             } else if thread.internalOnly && team {
-                bubble
+                bubble(forward)
             } else {
-                email
+                email(forward)
             }
         }
         .contextMenu {
@@ -60,18 +68,17 @@ struct MessageView: View {
             if !post.text.isEmpty {
                 Button("Copy text", systemImage: "doc.on.doc") { UIPasteboard.general.string = post.text }
             }
-            if let mail = post.mail {
+            if post.mail != nil {
                 Button("Show addresses", systemImage: "person.text.rectangle") { addresses = true }
-                if mail.visibleAttachments.isEmpty && post.readableText != post.text {
-                    Button(original ? "Show reading copy" : "Show original", systemImage: "text.alignleft") {
-                        original.toggle()
-                    }
+                if post.readableText != post.messageText {
+                    Button("Show original", systemImage: "text.alignleft") { original = true }
                 }
             }
         }
         .sheet(isPresented: $addresses) {
             if let mail = post.mail { EnvelopeDetails(mail: mail, date: post.date) }
         }
+        .sheet(isPresented: $original) { ExpandedMail(post: post, messages: []) }
     }
 
     private var privateNote: some View {
@@ -84,12 +91,13 @@ struct MessageView: View {
                     Spacer()
                     Text(post.date, style: .time)
                 }.font(.caption).foregroundStyle(.secondary)
-                Text(post.text, highlighting: m.searchPhrase).font(.subheadline).textSelection(.enabled)
+                let note = AttributedString(post.text)
+                text(m.searchPhrase?.highlighted(note) ?? note).font(.subheadline).textSelection(.enabled)
             }
         }.padding(.vertical, 6)
     }
 
-    private var bubble: some View {
+    private func bubble(_ forward: TeamForward?) -> some View {
         let grouped = next.map { $0.kind != .note && thread.groups(post, with: $0.post) } ?? false
         return HStack(alignment: .bottom, spacing: 9) {
             if post.mine {
@@ -99,14 +107,18 @@ struct MessageView: View {
                     .opacity(grouped ? 0 : 1)
             }
             VStack(alignment: post.mine ? .trailing : .leading, spacing: 5) {
+                if case .exchange(let messages) = forward {
+                    ForwardPreview(author: author, post: post, messages: messages)
+                }
                 if !post.mine {
                     HStack(spacing: 6) {
                         Text(author).fontWeight(.medium)
                         Text(post.date, style: .time)
                     }.font(.caption).foregroundStyle(.secondary).padding(.horizontal, 10)
                 }
-                if !message.characters.isEmpty {
-                    Text(message)
+                let copy = message
+                if !copy.characters.isEmpty {
+                    text(copy)
                         .textSelection(.enabled)
                         .foregroundStyle(post.mine ? Color.white : .primary)
                         .padding(BubbleShape.padding)
@@ -115,6 +127,7 @@ struct MessageView: View {
                             in: BubbleShape(mine: post.mine, tail: files.isEmpty && !grouped))
                 }
                 attachments
+                disclosure(forward)
                 if post.mine && !grouped {
                     Text(post.date, style: .time).font(.caption).foregroundStyle(.secondary)
                         .padding(.trailing, 6)
@@ -125,7 +138,7 @@ struct MessageView: View {
         }
     }
 
-    private var email: some View {
+    private func email(_ forward: TeamForward?) -> some View {
         VStack(alignment: .leading, spacing: 9) {
             if team {
                 Label {
@@ -162,20 +175,29 @@ struct MessageView: View {
                     .foregroundStyle(team ? Color.teamGreen : .secondary)
                 }
             }
-            if !message.characters.isEmpty {
-                Text(message).textSelection(.enabled).lineSpacing(2)
+            if case .exchange(let messages) = forward {
+                ForwardPreview(author: author, post: post, messages: messages)
             }
+            let copy = message
+            if !copy.characters.isEmpty { text(copy).textSelection(.enabled).lineSpacing(2) }
             attachments
-            if post.readableText != post.text {
-                Button(original ? "Hide original" : "Show original") { original.toggle() }
-                    .font(.footnote).foregroundStyle(.secondary)
-            }
+            disclosure(forward)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(team ? 14 : 5)
         .background(team ? Color.teamGreen.opacity(0.075) : Color.clear, in: .rect(cornerRadius: 20))
         .overlay {
             if team { RoundedRectangle(cornerRadius: 20).stroke(Color.teamGreen.opacity(0.2)) }
+        }
+    }
+
+    @ViewBuilder private func disclosure(_ forward: TeamForward?) -> some View {
+        if case .original = forward {
+            Button("Show forwarded message", systemImage: "arrowshape.turn.up.right") { original = true }
+                .font(.subheadline).frame(minHeight: 44)
+        } else if forward == nil && post.readableText != post.messageText {
+            Button("Show original") { original = true }
+                .font(.subheadline).foregroundStyle(.secondary).frame(minHeight: 44)
         }
     }
 

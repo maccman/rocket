@@ -171,6 +171,55 @@ import XCTest
         capture("Search result")
     }
 
+    func testForwardedExchange() {
+        let app = sampleInbox()
+        app.buttons["mailboxes"].tap()
+        let archive = app.buttons["Archive"]
+        XCTAssertTrue(archive.waitForExistence(timeout: 5))
+        archive.tap()
+        let row = app.buttons["thread-sample-forward"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        let preview = app.buttons["forward-preview"]
+        XCTAssertTrue(preview.waitForExistence(timeout: 5))
+        capture("Forward preview")
+        preview.tap()
+        let earliest = app.staticTexts["I’d use cotton paper for the letterpress edition."]
+        XCTAssertTrue(earliest.waitForExistence(timeout: 5))
+        capture("Forwarded messages")
+        XCTAssertTrue(app.staticTexts["February 16, 2026"].exists)
+        XCTAssertFalse(app.staticTexts["February 15, 2026"].exists)
+        app.buttons["Show original"].tap()
+        XCTAssertTrue(app.navigationBars["Original message"].waitForExistence(timeout: 5))
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["reply-recipients"].waitForExistence(timeout: 5))
+        app.buttons["reply-recipients"].tap()
+        XCTAssertTrue(app.navigationBars["Team recipients"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["jo@print.example"].exists)
+    }
+
+    func testSearchInForwardedMail() {
+        let app = sampleInbox()
+        app.buttons["Search mail"].tap()
+        let field = app.textFields["Search mail"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("letterpress\n")
+        let hit = app.buttons["thread-sample-forward"].firstMatch
+        XCTAssertTrue(hit.waitForExistence(timeout: 5))
+        hit.tap()
+        let body = app.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS 'I’d use cotton paper for the letterpress'")
+        ).firstMatch
+        XCTAssertTrue(body.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["forward-preview"].exists)
+        // The search hit is on the last line, even after wrapping on iPhone SE.
+        let recipients = app.buttons["reply-recipients"]
+        XCTAssertTrue(recipients.waitForExistence(timeout: 5))
+        XCTAssertLessThan(body.frame.maxY, recipients.frame.minY)
+        capture("Quoted match")
+    }
+
     func testSnoozeAndUndo() {
         let app = sampleInbox()
         let row = app.buttons["thread-sample-trail"]

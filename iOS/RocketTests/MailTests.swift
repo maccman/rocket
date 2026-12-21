@@ -27,6 +27,31 @@ import Testing
         }
     }
 
+    @Test func forwardedMailKeepsRepliesInternalAndRevealsHiddenMatches() throws {
+        let item = try #require(Samples.mail(cover: nil).first { $0.id == "sample-forward" })
+        let thread = Conversation(item: item, linked: [], team: Samples.members)
+        let post = try #require(thread.posts.first)
+        guard case .exchange(let messages) = TeamForward(post) else {
+            Issue.record("Expected three quoted emails")
+            return
+        }
+        #expect(messages.map(\.author) == ["Jo Wilson", "Maya Chen", "Jo Wilson"])
+        #expect(thread.internalOnly && thread.defaultAudience == .team)
+        #expect(thread.customers.isEmpty && thread.teamRecipients == ["maya@studio.example"])
+        #expect(thread.visible(to: "jo@print.example").isEmpty)
+        let phrase = try #require(SearchPhrase("letterpress"))
+        #expect(!post.readableText.contains("letterpress"))
+        #expect(TeamForward(post, search: phrase) == nil)
+        for bubble in [true, false] {
+            let displayed = MailTypography.readingCopy(
+                post.readableText, of: post, mentions: [], bubble: bubble, search: phrase)
+            #expect(String(displayed.characters) == post.messageText)
+            let compact = MailTypography.readingCopy(
+                post.readableText, of: post, mentions: [], bubble: bubble, search: SearchPhrase("desk"))
+            #expect(String(compact.characters) == post.readableText)
+        }
+    }
+
     @Test func teamDraftIsNotSentWithTheCustomerReply() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         let m = try makeModel(transport: offline)

@@ -20,6 +20,8 @@ A simulated reply stays in its sample conversation, even with Gmail connected. R
 
 Type `@ma` in a team message to see matching teammates. Tapping a suggestion can add an address. Typing or pasting a handle by itself leaves the recipient list alone. Team messages only suggest teammates. Customer replies keep hidden copies out of the suggestion list.
 
+In **Archive**, open **Paper stock**. Tap the two-message preview above Maya’s note to read the whole forwarded exchange. Quoted senders stay out of your team reply. Searching for `letterpress` reveals the matching line in the original email.
+
 <p align="center">
   <img src="Screenshots/ipad.webp" width="74%" alt="On iPad, the selected message stays highlighted in the inbox alongside the open conversation.">
 </p>

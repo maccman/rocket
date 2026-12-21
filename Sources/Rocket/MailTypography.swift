@@ -27,6 +27,23 @@ enum MailTypography {
         listMarker.firstMatch(in: line, range: NSRange(line.startIndex..., in: line))?.range.length
     }
 
+    /// The search index includes folded quotes and signatures. Reveal a hidden match once,
+    /// keeping Rocket's request metadata out of the displayed text on both platforms.
+    static func readingCopy(
+        _ compact: String, of post: Post, mentions: Set<String>, bubble: Bool, search: SearchPhrase?
+    ) -> AttributedString {
+        let displayed = message(compact, mentions: mentions, bubble: bubble, search: search)
+        guard let search else { return displayed }
+        let text = String(displayed.characters)
+        if search.range(in: text, from: text.startIndex) == nil {
+            let full = post.messageText
+            if search.range(in: full, from: full.startIndex) != nil {
+                return search.highlighted(AttributedString(full))
+            }
+        }
+        return search.highlighted(displayed)
+    }
+
     /// Match against the final display string because mail reflow and emphasis
     /// can move a handle. Chat bubbles keep the original text and line breaks.
     static func message(_ body: String, mentions: Set<String>, bubble: Bool = false, search: SearchPhrase? = nil)
