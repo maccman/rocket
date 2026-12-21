@@ -137,21 +137,6 @@ struct Connections: View {
     }
 }
 
-extension Model {
-    func refreshContacts(account: String, connection: Connection) {
-        Task {
-            do {
-                let credential = try await self.access.read(connection, true)
-                guard self.db.mailbox(for: account)?.id == connection, !self.paused(connection) else {
-                    return
-                }
-                self.photos.refresh(
-                    account: account, credential: credential, transport: self.access.transport)
-            } catch { self.error = error.localizedDescription }
-        }
-    }
-}
-
 extension DesktopClient {
     static func readFile(_ url: URL) throws -> DesktopClient {
         let invalid = Problem("Choose a JSON file downloaded from Google Cloud for a Desktop app.")

@@ -1,7 +1,10 @@
-import AppKit
 import RocketCore
-import RocketMetal
 import SwiftUI
+
+#if os(macOS)
+    import AppKit
+    import RocketMetal
+#endif
 
 struct ActionNotice: Identifiable {
     let id: UUID
@@ -26,7 +29,9 @@ struct ActionNotice: Identifiable {
                 scheduleIndex()
             }
             invalidateGmailSearch()
-            messageHooks.checkAccess(in: self)
+            #if os(macOS)
+                messageHooks.checkAccess(in: self)
+            #endif
             scheduleSave()
         }
     }
@@ -42,7 +47,9 @@ struct ActionNotice: Identifiable {
     @ObservationIgnored var literalEdits = InboxSearch.Edits(since: 0)
     @ObservationIgnored var semanticGeneration = 0
     let finder = InboxSearch()
-    let searchFile: ModelFile
+    #if os(macOS)
+        let searchFile: ModelFile
+    #endif
     var semantic: SemanticSearch?
     var searchInstalled = false
     var searchDownload: Double?
@@ -63,7 +70,9 @@ struct ActionNotice: Identifiable {
     var quickLookup: Lookup? {
         didSet { if quickLookup != nil { gmailSearch?.cancelOpening() } }
     }
-    let contactBook = ContactBook()
+    #if os(macOS)
+        let contactBook = ContactBook()
+    #endif
     var showingContacts: Bool { route.page == .people && newMessage == nil && firstMessage == nil }
     var recentIDs: [String] = []
     var toggleSidebar = 0
@@ -149,7 +158,9 @@ struct ActionNotice: Identifiable {
     // Window selection is independent of inbox navigation and its back stack.
     var settingsSection: SettingsSection = .general
     var settingsRequest = 0
-    @ObservationIgnored weak var gmailSheet: AccountSetup?
+    #if os(macOS)
+        @ObservationIgnored weak var gmailSheet: AccountSetup?
+    #endif
     func showSettings(_ section: SettingsSection) {
         settingsSection = section
         settingsRequest += 1
@@ -159,9 +170,11 @@ struct ActionNotice: Identifiable {
     var forwardStack: [Route] = []
     var selection: String?
     var newest = false
-    let updates = Updates()
+    #if os(macOS)
+        let updates = Updates()
+        let deviceModel: DeviceModel
+    #endif
     let summaries: SummaryQueue
-    let deviceModel: DeviceModel
     let decisions: DecisionQueue
     private(set) var notice: ActionNotice?
     private var dismissedSendID: UUID?
@@ -175,6 +188,11 @@ struct ActionNotice: Identifiable {
     // Only the current notice offers a button. Keyboard undo survives notices and their timers.
     var reversal: Reversal? { notice?.undo }
     var undoHistory: [Reversal] = []
+    var showsAgentNotifications: Bool {
+        get { db.preferences.showAgentNotifications != false }
+        set { db.preferences.showAgentNotifications = newValue }
+    }
+
     var showKeys = false
     var showSamples = false
     var customSnooze: Item?
@@ -268,9 +286,11 @@ struct ActionNotice: Identifiable {
     let photos: Portraits
     let writer: InboxWriter
     let store: Persistence
-    @ObservationIgnored var mcpBridge: MCPBridge?
-    @ObservationIgnored var mcpFeed = MCPFeed()
-    let messageHooks = MessageHooks()
+    #if os(macOS)
+        @ObservationIgnored var mcpBridge: MCPBridge?
+        @ObservationIgnored var mcpFeed = MCPFeed()
+        let messageHooks = MessageHooks()
+    #endif
     var writable = true
     @ObservationIgnored private var saveJob: Task<Void, Never>?
     @ObservationIgnored private var noticeJob: Task<Void, Never>?
@@ -311,16 +331,20 @@ struct ActionNotice: Identifiable {
         summaries: SummaryQueue = SummaryQueue(), access: AccountAccess = AccountAccess(),
         semantic: SemanticSearch? = nil, decisions: DecisionQueue? = nil, attachments: AttachmentStore? = nil
     ) {
-        searchFile = .search(in: folder)
         self.summaries = summaries
         self.access = access
         self.attachments = attachments ?? AttachmentStore(access: access)
-        let classifier = DeviceClassifier(folder: folder)
-        deviceModel = DeviceModel(classifier: classifier)
-        self.decisions =
-            decisions
-            ?? DecisionQueue(
-                onDevice: { try await classifier.classify($0) }, credential: Vault.decisionCredential)
+        #if os(macOS)
+            searchFile = .search(in: folder)
+            let classifier = DeviceClassifier(folder: folder)
+            deviceModel = DeviceModel(classifier: classifier)
+            self.decisions =
+                decisions
+                ?? DecisionQueue(
+                    onDevice: { try await classifier.classify($0) }, credential: Vault.decisionCredential)
+        #else
+            self.decisions = decisions ?? DecisionQueue(credential: Vault.decisionCredential)
+        #endif
         photos = Portraits(folder: folder, permission: contactPermission)
         store = Persistence(url: folder.appendingPathComponent("inbox-v2.sqlite"))
         writer = InboxWriter(url: store.url)
@@ -336,7 +360,16 @@ struct ActionNotice: Identifiable {
         photos.updateLocalAccess(enabled: useMacPhotos)
         restoringGmail = !db.activeMailboxes.isEmpty
         updateBrandAccess()
-        searchInstalled = searchFile.installed
+        #if os(macOS)
+            searchInstalled = searchFile.installed
+        #else
+            // A fresh Mac inbox offers a desktop sign-in. On iOS only an explicit provider choice can enable it.
+            switch db.preferences.triage {
+            case .local, .appleIntelligence, .gemini, .api, .jev: break
+            default: db.preferences.selectTriage(.local)
+            }
+            searchInstalled = true
+        #endif
         if let semantic {
             self.semantic = semantic
         } else if db.preferences.semanticSearch == true {
@@ -350,7 +383,11 @@ struct ActionNotice: Identifiable {
     }
 
     var useMacPhotos: Bool {
-        photos.supportsAppleContacts && db.preferences.useMacPhotos != false && !db.connections.isEmpty
+        #if os(iOS)
+            photos.supportsAppleContacts && db.preferences.useMacPhotos == true && !db.connections.isEmpty
+        #else
+            photos.supportsAppleContacts && db.preferences.useMacPhotos != false && !db.connections.isEmpty
+        #endif
     }
 
     func refreshContactPhotos() async {
@@ -393,15 +430,19 @@ struct ActionNotice: Identifiable {
         dismissNotice()
         syncTokens.removeAll()
         gmailSearch = nil
-        messageHooks.stop()
-        mcpBridge = nil
-        mcpFeed = MCPFeed()
+        #if os(macOS)
+            messageHooks.stop()
+            mcpBridge = nil
+            mcpFeed = MCPFeed()
+        #endif
         cancelPendingSend()
         summaries.clear()
         composeImport.cancel()
         attachments.clear()
         decisions.cancel()
-        deviceModel.cancel()
+        #if os(macOS)
+            deviceModel.cancel()
+        #endif
         searchTransfer?.cancel()
         indexJob?.cancel()
         for job in jobs.values { job.cancel() }
@@ -638,15 +679,17 @@ struct ActionNotice: Identifiable {
             $0.draftedBy = nil
         }
     }
-    func export(_ item: Item) {
-        let panel = NSSavePanel()
-        panel.nameFieldStringValue = String(item.title.replacingOccurrences(of: "/", with: "-").prefix(80)) + ".md"
-        panel.canCreateDirectories = true
-        if panel.runModal() == .OK, let url = panel.url {
-            do {
-                try item.markdown.write(to: url, atomically: true, encoding: .utf8)
-                notify("Markdown saved")
-            } catch { self.error = error.localizedDescription }
+    #if os(macOS)
+        func export(_ item: Item) {
+            let panel = NSSavePanel()
+            panel.nameFieldStringValue = String(item.title.replacingOccurrences(of: "/", with: "-").prefix(80)) + ".md"
+            panel.canCreateDirectories = true
+            if panel.runModal() == .OK, let url = panel.url {
+                do {
+                    try item.markdown.write(to: url, atomically: true, encoding: .utf8)
+                    notify("Markdown saved")
+                } catch { self.error = error.localizedDescription }
+            }
         }
-    }
+    #endif
 }

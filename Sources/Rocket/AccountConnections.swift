@@ -112,3 +112,18 @@ extension Model {
     func paused(_ connection: Connection) -> Bool { db.paused(connection) }
 
 }
+
+extension Model {
+    func refreshContacts(account: String, connection: Connection) {
+        Task {
+            do {
+                let credential = try await self.access.read(connection, true)
+                guard self.db.mailbox(for: account)?.id == connection, !self.paused(connection) else {
+                    return
+                }
+                self.photos.refresh(
+                    account: account, credential: credential, transport: self.access.transport)
+            } catch { self.error = error.localizedDescription }
+        }
+    }
+}

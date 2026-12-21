@@ -165,26 +165,53 @@ extension Model {
         }
     }
 
-    @discardableResult func importReports() -> Bool {
-        guard writable else { return false }
-        do {
-            let files = try store.reports { [weak self] in self?.reportIssue = true }
-            guard !files.isEmpty else { return false }
-            // Keep files in place on failure. Stable IDs make the next import idempotent.
-            var changed = Set<String>()
-            try persistChanges { inbox in
-                _ = inbox.receive(Array(files.values), changed: &changed)
+    #if os(macOS)
+        @discardableResult func importReports() -> Bool {
+            guard writable else { return false }
+            do {
+                let files = try store.reports { [weak self] in self?.reportIssue = true }
+                guard !files.isEmpty else { return false }
+                // Keep files in place on failure. Stable IDs make the next import idempotent.
+                var changed = Set<String>()
+                try persistChanges { inbox in
+                    _ = inbox.receive(Array(files.values), changed: &changed)
+                }
+                let received = changed.count
+                if received > 0 { classify(changed) }
+                for file in files.keys { try FileManager.default.removeItem(at: file) }
+                if received > 0 && showsAgentNotifications {
+                    notify(received == 1 ? "New agent notification" : "\(received) new agent notifications")
+                }
+                return true
+            } catch {
+                self.error = "Unable to import local reports. \(error.localizedDescription)"
+                return false
             }
-            let received = changed.count
-            if received > 0 { classify(changed) }
-            for file in files.keys { try FileManager.default.removeItem(at: file) }
-            if received > 0 && showsAgentNotifications {
-                notify(received == 1 ? "New agent notification" : "\(received) new agent notifications")
-            }
-            return true
-        } catch {
-            self.error = "Unable to import local reports. \(error.localizedDescription)"
-            return false
         }
+    #endif
+}
+
+extension Mailbox {
+    var importTitle: String {
+        if loadingOlder { return "Earlier mail" }
+        if preparing { return "Importing Gmail" }
+        if loadingRecent { return "Syncing 30 days" }
+        return "Updating Gmail"
+    }
+
+    var importDescription: String {
+        if loadingOlder { return "Loading earlier mail · \(remaining) left" }
+        if preparing { return "Finding recent and starred Inbox conversations…" }
+        if loadingRecent {
+            return remaining == 0 ? "Finding the last 30 days of mail…" : "Syncing the last 30 days · \(remaining) left"
+        }
+        return "Updating Gmail · \(remaining) left"
+    }
+}
+
+extension Model {
+    var activeImport: Mailbox? {
+        guard !restoringGmail else { return nil }
+        return db.activeMailboxes.first { $0.importing && issues[$0.id] == nil && !keychainRequired.contains($0.id) }
     }
 }

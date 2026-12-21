@@ -1,7 +1,10 @@
-import CoreServices
 import Foundation
 import RocketCore
 import UniformTypeIdentifiers
+
+#if os(macOS)
+    import CoreServices
+#endif
 
 struct MailAttachment: Identifiable, Sendable {
     let account: String
@@ -198,11 +201,15 @@ struct MailAttachment: Identifiable, Sendable {
         }
         try bytes.write(to: url, options: replace ? .atomic : .withoutOverwriting)
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
-        try (url as NSURL).setResourceValue(
-            [
-                kLSQuarantineAgentNameKey as String: "Rocket",
-                kLSQuarantineTypeKey as String: kLSQuarantineTypeEmailAttachment,
-            ],
-            forKey: .quarantinePropertiesKey)
+        #if os(macOS)
+            try (url as NSURL).setResourceValue(
+                [
+                    kLSQuarantineAgentNameKey as String: "Rocket",
+                    kLSQuarantineTypeKey as String: kLSQuarantineTypeEmailAttachment,
+                ],
+                forKey: .quarantinePropertiesKey)
+        #else
+            try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: url.path)
+        #endif
     }
 }

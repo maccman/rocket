@@ -12,11 +12,6 @@ struct SuggestionGrant: Equatable {
 }
 
 extension Model {
-    var showsAgentNotifications: Bool {
-        get { db.preferences.showAgentNotifications != false }
-        set { db.preferences.showAgentNotifications = newValue }
-    }
-
     func suggestionGrant(for agent: MessageHook.Harness, account: Connection) -> SuggestionGrant? {
         guard messageHooks.installer != nil, agent.source != nil,
             let executable = agent.executable(in: db.preferences),

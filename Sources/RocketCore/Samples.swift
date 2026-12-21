@@ -226,3 +226,36 @@ extension Item {
         revision = event.id
     }
 }
+
+extension Samples {
+    /// A mail-only walkthrough with a real photo attachment and no connected accounts.
+    package static func mail(now: Date = .now, cover: MailFile?) -> [Item] {
+        let me = "support@studio.example"
+        let maya = "maya@studio.example"
+        func message(_ minutes: Int, _ body: String, mine: Bool = false, files: [MailFile] = []) -> Post {
+            let id = "trail-\(minutes)"
+            var post = Post(
+                mine ? "You" : "Maya Chen", body, at: now.addingTimeInterval(-Double(minutes) * 60), mine: mine, id: id)
+            let from = mine ? me : maya
+            post.mail = Envelope(
+                from: from, to: [mine ? maya : me], cc: [], replyTo: [from], messageID: "<\(id)@studio.example>",
+                references: [], attachments: files.map(\.part), authenticated: true)
+            return post
+        }
+        let posts = [
+            message(20, "The printer needs our cover by Monday. Any favorites?"),
+            message(16, "Do you still have that sunrise from the ridge?", mine: true),
+            message(8, "This one?", files: [cover].compactMap { $0 }),
+            message(6, "That’s the one. Can it wrap around the spine?", mine: true),
+            message(0, "Yes! Proofs on Friday."),
+        ]
+        var trail = Item(
+            id: "sample-trail", source: .gmail, sender: "Maya Chen", title: "Trail guide cover",
+            posts: posts, destination: .sample, revision: posts.last!.id)
+        trail.mailAccount = me
+        trail.teamTo = [maya]
+        trail.reason = "Team reply"
+        trail.priority = 4
+        return [trail] + make(now: now).filter { $0.source == .gmail }
+    }
+}

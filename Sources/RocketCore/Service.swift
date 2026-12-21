@@ -146,7 +146,11 @@ package struct Service: Sendable {
         guard let address = url.url else { throw Problem("Invalid service address.") }
         var req = URLRequest(url: address, timeoutInterval: 30)
         req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        req.setValue("Rocket-macOS", forHTTPHeaderField: "User-Agent")
+        #if os(iOS)
+            req.setValue("Rocket-iOS", forHTTPHeaderField: "User-Agent")
+        #else
+            req.setValue("Rocket-macOS", forHTTPHeaderField: "User-Agent")
+        #endif
         if let body {
             req.httpMethod = "POST"
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")

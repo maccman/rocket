@@ -1,9 +1,16 @@
-import AppKit
 import Contacts
 import ImageIO
 import RocketCore
 import SwiftUI
 import UniformTypeIdentifiers
+
+#if os(macOS)
+    import AppKit
+    typealias PortraitImage = NSImage
+#else
+    import UIKit
+    typealias PortraitImage = UIImage
+#endif
 
 /// Only Google People API results can nominate a remote contact photo. No mail token, cookies or redirects.
 private final class PortraitSession: NSObject, URLSessionTaskDelegate {
@@ -13,6 +20,16 @@ private final class PortraitSession: NSObject, URLSessionTaskDelegate {
         newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void
     ) {
         completionHandler(nil)
+    }
+}
+
+extension CNAuthorizationStatus {
+    fileprivate var allowsPhotos: Bool {
+        #if os(iOS)
+            self == .authorized || self == .limited
+        #else
+            self == .authorized
+        #endif
     }
 }
 
@@ -36,7 +53,7 @@ private enum Thumbnails {
     static func local(_ email: String) async -> Data? {
         await Task.detached(priority: .utility) {
             let status = CNContactStore.authorizationStatus(for: .contacts)
-            guard status == .authorized else { return nil as Data? }
+            guard status.allowsPhotos else { return nil as Data? }
             let keys = [CNContactEmailAddressesKey, CNContactThumbnailImageDataKey] as [CNKeyDescriptor]
             let predicate = CNContact.predicateForContacts(matchingEmailAddress: email)
             let results = try? CNContactStore().unifiedContacts(matching: predicate, keysToFetch: keys)
@@ -109,7 +126,7 @@ struct ContactPhotoPermission {
     private let permission: ContactPhotoPermission?
     private var requestedLocalAccess = false
     @ObservationIgnored private var jobs = [String: Task<Void, Never>]()
-    @ObservationIgnored private var cache = NSCache<NSString, NSImage>()
+    @ObservationIgnored private var cache = NSCache<NSString, PortraitImage>()
     @ObservationIgnored private var logos: [String: (expires: Date, task: Task<Data?, Never>)] = [:]
     private let loadLogo: @Sendable (String) async -> Data?
     var useBrandLogos = false {
@@ -122,12 +139,20 @@ struct ContactPhotoPermission {
     private let base: URL
     init(
         folder: URL, permission: ContactPhotoPermission?,
-        loadLogo: @escaping @Sendable (String) async -> Data? = BrandLogo.load
+        loadLogo: @escaping @Sendable (String) async -> Data? = Portraits.brandImage
     ) {
         self.permission = permission
         self.loadLogo = loadLogo
         base = folder.appendingPathComponent("Photos")
     }
+    nonisolated private static func brandImage(_ domain: String) async -> Data? {
+        #if os(macOS)
+            return await BrandLogo.load(domain)
+        #else
+            return nil
+        #endif
+    }
+
     private var remote: URL { base.appendingPathComponent("Google") }
     private var personal: URL { base.appendingPathComponent("Custom") }
 
@@ -176,9 +201,9 @@ struct ContactPhotoPermission {
     func updateLocalAccess(enabled: Bool) {
         let status = enabled ? permission?.status() : nil
         guard status != localAccess else { return }
-        let wasAuthorized = localAccess == .authorized
+        let wasAuthorized = localAccess?.allowsPhotos == true
         localAccess = status
-        if wasAuthorized != (status == .authorized) { reset() }
+        if wasAuthorized || status?.allowsPhotos == true { reset() }
     }
 
     func refresh(account: String, credential: Credential, transport: Transport = .live) {
@@ -253,53 +278,67 @@ struct ContactPhotoPermission {
         FileManager.default.fileExists(atPath: file(email, in: personal).path)
     }
 
-    func customize(_ email: String, remove: Bool = false) throws {
-        let key = try Address.email(email)
-        let url = file(key, in: personal)
-        if remove {
-            if hasCustom(key) { try FileManager.default.removeItem(at: url) }
-        } else {
-            let panel = NSOpenPanel()
-            panel.allowedContentTypes = [.image]
-            guard panel.runModal() == .OK, let chosen = panel.url else { return }
-            guard (try chosen.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? .max) <= 12_000_000,
-                let data = Thumbnails.prepare(try Data(contentsOf: chosen))
-            else { throw Problem("Choose an image under 12 MB.") }
-            try write(data, to: url)
+    #if os(macOS)
+        func customize(_ email: String, remove: Bool = false) throws {
+            let key = try Address.email(email)
+            let url = file(key, in: personal)
+            if remove {
+                if hasCustom(key) { try FileManager.default.removeItem(at: url) }
+            } else {
+                let panel = NSOpenPanel()
+                panel.allowedContentTypes = [.image]
+                guard panel.runModal() == .OK, let chosen = panel.url else { return }
+                guard (try chosen.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? .max) <= 12_000_000,
+                    let data = Thumbnails.prepare(try Data(contentsOf: chosen))
+                else { throw Problem("Choose an image under 12 MB.") }
+                try write(data, to: url)
+            }
+            reset()
         }
-        reset()
-    }
+    #else
+        func customize(_ email: String, with bytes: Data?) throws {
+            let key = try Address.email(email)
+            let url = file(key, in: personal)
+            if let bytes {
+                guard let data = Thumbnails.prepare(bytes) else { throw Problem("Choose an image under 12 MB.") }
+                try write(data, to: url)
+            } else if hasCustom(key) {
+                try FileManager.default.removeItem(at: url)
+            }
+            reset()
+        }
+    #endif
 
     private func clearLogos() {
         for entry in logos.values { entry.task.cancel() }
         logos.removeAll()
     }
 
-    private func logo(_ domain: String) async -> NSImage? {
+    private func logo(_ domain: String) async -> PortraitImage? {
         if let entry = logos[domain], entry.expires > .now {
-            return await entry.task.value.flatMap(NSImage.init(data:))
+            return await entry.task.value.flatMap({ PortraitImage(data: $0) })
         }
         if logos.count >= 256, let oldest = logos.min(by: { $0.value.expires < $1.value.expires }) {
             logos.removeValue(forKey: oldest.key)?.task.cancel()
         }
         let task = Task(priority: .utility) { [loadLogo] in await loadLogo(domain) }
         logos[domain] = (Date.now.addingTimeInterval(900), task)
-        return await task.value.flatMap(NSImage.init(data:))
+        return await task.value.flatMap({ PortraitImage(data: $0) })
     }
 
-    func image(_ email: String, brandDomain: String? = nil) async -> NSImage? {
+    func image(_ email: String, brandDomain: String? = nil) async -> PortraitImage? {
         let current = revision
         if let cached = cache.object(forKey: email as NSString) { return cached }
-        var result = NSImage(contentsOf: file(email, in: personal))
-        if result == nil, localAccess == .authorized, let data = await Thumbnails.local(email) {
-            result = NSImage(data: data)
+        var result = PortraitImage(contentsOfFile: file(email, in: personal).path)
+        if result == nil, localAccess?.allowsPhotos == true, let data = await Thumbnails.local(email) {
+            result = PortraitImage(data: data)
         }
         if result == nil, let url = googlePhoto(email), current == revision, !Task.isCancelled {
             let thumb = file(email + "\n" + url.absoluteString, in: remote)
-            result = NSImage(contentsOf: thumb)
+            result = PortraitImage(contentsOfFile: thumb.path)
             if result == nil, let bytes = try? await Thumbnails.download(url), current == revision, !Task.isCancelled {
                 try? write(bytes, to: thumb)
-                result = NSImage(data: bytes)
+                result = PortraitImage(data: bytes)
             }
         }
         guard current == revision, !Task.isCancelled else { return nil }

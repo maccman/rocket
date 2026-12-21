@@ -93,24 +93,30 @@ extension Model {
 
     func periodicCheck() {
         tick()
-        importReports()
+        #if os(macOS)
+            importReports()
+        #endif
         // Recheck wall-clock deadlines if the system clock jumped during a sleep.
         refresh(manual: false)
     }
 
     func refresh(manual: Bool, only: Connection? = nil, immediateGmail: Bool = false) {
-        // Local reports have a separate timer and distributed notification.
-        let imported = (manual || immediateGmail) && importReports()
-        if db.connections.isEmpty {
-            if manual && !imported {
-                if db.items.contains(where: { $0.isNotification }) {
-                    notify("No new agent notifications")
-                } else {
-                    showSettings(.connections)
+        #if os(macOS)
+            // Local reports have a separate timer and distributed notification.
+            let imported = (manual || immediateGmail) && importReports()
+            if db.connections.isEmpty {
+                if manual && !imported {
+                    if db.items.contains(where: { $0.isNotification }) {
+                        notify("No new agent notifications")
+                    } else {
+                        showSettings(.connections)
+                    }
                 }
+                return
             }
-            return
-        }
+        #else
+            guard !db.connections.isEmpty else { return }
+        #endif
         for connection in db.connections where only == nil || only == connection {
             if !manual {
                 guard let date = nextSync(connection, immediateGmail: immediateGmail), date <= .now else { continue }

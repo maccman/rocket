@@ -41,29 +41,31 @@ extension Model {
             deliver: { [weak self] input, result in self?.applyDecision(result, for: input) })
     }
 
-    func draftReply(_ item: Item, instruction: String) {
-        guard item.source == .gmail, jobs[item.id] == nil, !instruction.trimmed.isEmpty else { return }
-        let prefs = db.preferences
-        let source = prefs.agent
-        let path = prefs.paths[source.rawValue] ?? ""
-        let prompt = Agent.draftPrompt(item: item, instruction: instruction, voice: prefs.voice)
-        jobs[item.id] = Task {
-            defer { jobs[item.id] = nil }
-            do {
-                let result = try await Agent.run(source, path: path, prompt: prompt)
-                try Task.checkCancellation()
-                edit(item.id) {
-                    if $0.draft == item.draft && $0.revision == item.revision {
-                        $0.draft = result
-                        $0.draftedBy = source.rawValue
-                    } else {
-                        $0.notes.append(Post(source.rawValue, result))
+    #if os(macOS)
+        func draftReply(_ item: Item, instruction: String) {
+            guard item.source == .gmail, jobs[item.id] == nil, !instruction.trimmed.isEmpty else { return }
+            let prefs = db.preferences
+            let source = prefs.agent
+            let path = prefs.paths[source.rawValue] ?? ""
+            let prompt = Agent.draftPrompt(item: item, instruction: instruction, voice: prefs.voice)
+            jobs[item.id] = Task {
+                defer { jobs[item.id] = nil }
+                do {
+                    let result = try await Agent.run(source, path: path, prompt: prompt)
+                    try Task.checkCancellation()
+                    edit(item.id) {
+                        if $0.draft == item.draft && $0.revision == item.revision {
+                            $0.draft = result
+                            $0.draftedBy = source.rawValue
+                        } else {
+                            $0.notes.append(Post(source.rawValue, result))
+                        }
                     }
+                    if route.thread != item.id { notify("\(source.rawValue) finished · \(item.title)") }
+                } catch {
+                    if !Task.isCancelled { self.error = error.localizedDescription }
                 }
-                if route.thread != item.id { notify("\(source.rawValue) finished · \(item.title)") }
-            } catch {
-                if !Task.isCancelled { self.error = error.localizedDescription }
             }
         }
-    }
+    #endif
 }

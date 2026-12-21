@@ -8,7 +8,7 @@ struct ContactAvatar: View {
     var agent = false
     var group = false
     @Environment(Portraits.self) private var portraits
-    @State private var image: NSImage?
+    @State private var image: PortraitImage?
     @State private var loadedKey: String?
     private var key: String { (email ?? "") + "/" + (brandDomain ?? "") + "/" + String(portraits.revision) }
 
@@ -39,7 +39,7 @@ struct ContactAvatar: View {
         ZStack {
             Circle().fill(color.gradient)
             if loadedKey == key, let image {
-                Image(nsImage: image).resizable().scaledToFill().frame(width: size, height: size).clipShape(Circle())
+                Image(portrait: image).resizable().scaledToFill().frame(width: size, height: size).clipShape(Circle())
             } else if agent {
                 Image(systemName: "sparkles").font(.system(size: size * 0.49, weight: .medium))
             } else if group {
@@ -66,5 +66,15 @@ struct ContactAvatar: View {
                 image = found
             }
         }
+    }
+}
+
+extension Image {
+    init(portrait: PortraitImage) {
+        #if os(macOS)
+            self.init(nsImage: portrait)
+        #else
+            self.init(uiImage: portrait)
+        #endif
     }
 }

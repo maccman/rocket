@@ -1,31 +1,6 @@
 import RocketCore
 import SwiftUI
 
-extension Mailbox {
-    var importTitle: String {
-        if loadingOlder { return "Earlier mail" }
-        if preparing { return "Importing Gmail" }
-        if loadingRecent { return "Syncing 30 days" }
-        return "Updating Gmail"
-    }
-
-    var importDescription: String {
-        if loadingOlder { return "Loading earlier mail · \(remaining) left" }
-        if preparing { return "Finding recent and starred Inbox conversations…" }
-        if loadingRecent {
-            return remaining == 0 ? "Finding the last 30 days of mail…" : "Syncing the last 30 days · \(remaining) left"
-        }
-        return "Updating Gmail · \(remaining) left"
-    }
-}
-
-extension Model {
-    var activeImport: Mailbox? {
-        guard !restoringGmail else { return nil }
-        return db.activeMailboxes.first { $0.importing && issues[$0.id] == nil && !keychainRequired.contains($0.id) }
-    }
-}
-
 /// Imports and AI review can run at the same time, with different destinations and controls.
 struct MailActivity: View {
     let m: Model

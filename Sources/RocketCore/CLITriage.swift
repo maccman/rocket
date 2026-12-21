@@ -1,33 +1,5 @@
 import Foundation
 
-package enum TriageEngine: String, Codable, CaseIterable, Sendable {
-    case local, codex, claude, api, onDevice, jev, gemini, geminiOAuth, appleIntelligence
-
-    package var runsOnMac: Bool { self == .onDevice || self == .appleIntelligence }
-
-    package var localModelName: String {
-        self == .appleIntelligence ? "Apple Intelligence" : "d3"
-    }
-
-    package var decisionAPI: DecisionAPI? {
-        switch self {
-        case .api: .openAI
-        case .jev: .jev
-        case .gemini: .gemini
-        case .geminiOAuth: .geminiOAuth
-        case .local, .onDevice, .appleIntelligence, .codex, .claude: nil
-        }
-    }
-
-    package var agent: Source? {
-        switch self {
-        case .codex: .codex
-        case .claude: .claude
-        case .local, .api, .onDevice, .appleIntelligence, .jev, .gemini, .geminiOAuth: nil
-        }
-    }
-}
-
 package struct CLITriage: Sendable {
     let agent: Source
     let path: String

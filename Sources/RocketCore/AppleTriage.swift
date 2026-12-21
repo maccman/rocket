@@ -183,7 +183,7 @@ package enum AppleTriage {
 
     package static func isMessageIssue(_ error: any Error) -> Bool {
         #if canImport(FoundationModels, _version: 2.0)
-            if #available(macOS 27, *), let error = error as? LanguageModelError {
+            if #available(macOS 27, iOS 27, *), let error = error as? LanguageModelError {
                 switch error {
                 case .guardrailViolation, .refusal, .unsupportedLanguageOrLocale, .contextSizeExceeded: return true
                 default: return false

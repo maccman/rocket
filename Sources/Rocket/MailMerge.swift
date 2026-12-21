@@ -101,8 +101,10 @@ extension Model {
             db.merge(items, contacts: contacts, arrivals: arrivals ?? [], initial: initial) {
                 confirmed.append($0)
             })
-        // A listing may have been classified before Gmail history confirmed its delivery.
-        if !confirmed.isEmpty { messageHooks.enqueue(confirmed, in: self) }
+        #if os(macOS)
+            // A listing may have been classified before Gmail history confirmed its delivery.
+            if !confirmed.isEmpty { messageHooks.enqueue(confirmed, in: self) }
+        #endif
         let activity = changed.union(listedArrivals.filter { lookup($0)?.initialGmailImport != true })
         guard !activity.isEmpty else { return }
         let index = conversations
