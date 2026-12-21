@@ -4,6 +4,7 @@
 !Apps/app.json
 !Apps/eas.json
 !Apps/package.json
+!Apps/package-lock.json
 !Apps/.eas
 !Apps/.eas/build
 !Apps/.eas/build/preview.yml
