@@ -31,8 +31,11 @@ Search timings include one first query per term and the 95th percentile across 2
 ```sh
 export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"
 work="$(mktemp -d)"
+swift build --disable-keychain --target PublicHTTPS
 swiftc -parse-as-library -O -swift-version 6 -package-name Rocket \
-  -module-name RocketCore Sources/RocketCore/*.swift \
+  -module-name RocketCore -I .build/debug/PublicHTTPS.build \
+  .build/debug/PublicHTTPS.build/PublicHTTPS.c.o -lcurl \
+  Sources/RocketCore/*.swift Sources/RocketCore/macOS/*.swift \
   scripts/benchmark-search.swift -o "$work/bench"
 "$work/bench" 20000
 ```

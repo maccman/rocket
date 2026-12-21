@@ -1,27 +1,40 @@
 # Contributing
 
-Open `Package.swift` in Xcode 26 or [build from Terminal](README.md#build-from-source). Swift Package Manager resolves the pinned versions of Sparkle and llama.cpp. The build script packages the icon, service marks, helper and release metadata. Local builds use ad hoc signing by default. See the [release guide](docs/RELEASING.md) for distribution builds.
+Open [Rocket.xcworkspace](Rocket.xcworkspace) in Xcode 26 or later. **Rocket** runs the Swift package on My Mac. **Rocket-iOS** targets iPhone and iPad. Both use Swift 6. A Mac build can also start from [Package.swift](Package.swift), and the [iOS project](Apps/iOS/Rocket.xcodeproj) opens without fetching Mac dependencies.
 
-- `Sources/Rocket` contains SwiftUI views, AppKit integration, Sparkle updates, Keychain access and Google sign-in.
-- `Sources/RocketCore` contains the data model, inbox rules, storage, connectors, report import and CLI runner. Keep provider logic and other testable behavior here.
-- `Sources/RocketMetal` contains the local search encoder, optional d3 downloader and Metal runtime.
+## Where changes belong
+
+| Directory | Contents |
+| --- | --- |
+| [Apps/macOS/Rocket](Apps/macOS/Rocket) | Mac entry point, SwiftUI and AppKit, onboarding, local integrations and updater |
+| [Apps/iOS/Rocket](Apps/iOS/Rocket) | Touch interface, navigation, system sign-in and device services |
+| [Apps/Shared](Apps/Shared) | App state, accounts, message delivery, attachments, sync and search used by both targets |
+| [Sources/RocketCore](Sources/RocketCore) | Swift mail model, storage, connectors and rules. The [macOS](Sources/RocketCore/macOS) subfolder holds the CLI, reports and desktop-only integrations. |
+| [Sources/RocketMetal](Sources/RocketMetal) | Local search encoder, optional d3 download and Mac Metal runtime |
+| [Sources/LoginKeychain](Sources/LoginKeychain) and [Sources/PublicHTTPS](Sources/PublicHTTPS) | Native Mac helpers for Keychain and HTTPS |
+| [Resources](Resources) | Shared artwork, Mac app packaging, licenses and bundled skills |
+
+Both apps organize views under `Mail`, `Reader`, `Compose`, `People` and `Settings`. Put reusable logic in RocketCore and keep platform adapters in the apps. SwiftPM and Xcode both compile the files in `Apps/Shared` directly. The iOS target links RocketCore as a static library and excludes its macOS subfolder.
 
 ## Build and test
 
-Before submitting a change, run
+Use the [Mac build guide](Apps/macOS/README.md#build-from-source) or the [iOS build and test commands](Apps/iOS/README.md#build-and-test). Changes to shared sources need both test suites. Mac tests live in [Tests](Tests). Mobile tests live in [RocketTests](Apps/iOS/RocketTests) and [RocketUITests](Apps/iOS/RocketUITests).
+
+Run these from the repository root for the Mac app.
 
 ```sh
-xcrun swift-format format --in-place --recursive Sources Tests
-swift test --disable-keychain -Xswiftc -warnings-as-errors
+swift test --no-parallel --disable-keychain --force-resolved-versions -Xswiftc -warnings-as-errors
 ./scripts/build-app.sh debug
 open build/Rocket.app
 ```
+
+Format changed Swift files with `xcrun swift-format format --in-place`. See the [Mac release guide](docs/RELEASING.md) for distribution builds and the [iOS distribution guide](docs/ios/DISTRIBUTION.md) for internal previews.
 
 To include the offline MiniLM retrieval tests, run `./scripts/search-model.sh` before `swift test`. The script caches the verified test model under `.build/`. The Swift test job runs it automatically. App builds omit the model. To test related results in the app, choose **Settings → General → Semantic search → Download & Enable**. Once indexing finishes, search the sample inbox for **shipping status** and check for Parcel Post.
 
 Use fixture data and stub transports in tests. Avoid real credentials, raw inbox files and personal screenshots. For a new connector, cover both imports and outbound requests, verify the exact reply destination, and include at least one failure case. Keep Gmail delivery behind Send and the Undo countdown. Require confirmation before sending replies through any new connector.
 
-For interface changes, check both appearances, keyboard navigation, sample reset, an empty list, a long subject and a resized window. Describe the behavior you verified and any remaining limitations.
+For interface changes, check both appearances, sample reset, an empty list and a long subject. Try keyboard navigation and a resized window on Mac. Check a small phone, large Dynamic Type, rotation during a reply and the split view on iPad. Describe the behavior you verified and any remaining limitations.
 
 ## Local Preview
 

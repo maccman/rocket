@@ -1,12 +1,18 @@
 # Rocket for iPhone and iPad
 
-Open [Rocket.xcodeproj](Rocket.xcodeproj) in Xcode 26 or later. Choose the **Rocket-iOS** scheme, an iPhone or iPad running iOS or iPadOS 26 or later, and **Run**. A simulator needs no signing team, Gmail account or provider key. All shared source files and artwork come from this repository.
+Open [Rocket.xcworkspace](../../Rocket.xcworkspace) or the standalone [Rocket.xcodeproj](Rocket.xcodeproj) in Xcode 26 or later. Choose **Rocket-iOS**, select an iPhone or iPad running iOS or iPadOS 26 or later and press **Run**. A simulator needs no signing team, Gmail account or provider key.
 
 <p align="center">
   <img src="Screenshots/inbox.webp" width="31%" alt="The Priority inbox with search and compose at the bottom.">
   <img src="Screenshots/chat.webp" width="31%" alt="A team conversation with Maya and a photo preview.">
   <img src="Screenshots/reply.webp" width="31%" alt="A suggested reply to Anna with two people on Bcc. Team mail and a private note appear above it.">
 </p>
+
+## Install an internal preview
+
+Open your Expo build link in Safari on a registered device. Tap **Install**, confirm and open Rocket from the Home Screen. It runs independently of Expo Go and your Mac. A build only installs on devices included in its signing profile.
+
+Choose **Connect Gmail** if the build has a Google iOS client for your account. A preview that opens with **Gmail setup** instead supports the sample inbox. The [distribution guide](../../docs/ios/DISTRIBUTION.md) covers new devices, signing and Google configuration.
 
 ## Try the sample inbox
 
@@ -30,7 +36,7 @@ In **Archive**, open **Paper stock**. Tap the two-message preview above Maya’s
 
 1. Choose a unique app bundle identifier. In Google Cloud, enable the Gmail API and People API, configure the OAuth consent screen, and add your account as a test user if the project is in testing.
 2. [Create an iOS OAuth client](https://developers.google.com/identity/sign-in/ios/start-integrating) for that exact bundle identifier. Copy the part before `.apps.googleusercontent.com` from its client ID. For example, the prefix of `123-example.apps.googleusercontent.com` is `123-example`.
-3. Create an untracked `Apps/iOS/Local.xcconfig` alongside [Configuration.xcconfig](Configuration.xcconfig). Replace these example values. Include your signing team for a physical device.
+3. For a **Debug** build, create an untracked `Apps/iOS/Local.xcconfig` alongside [Configuration.xcconfig](Configuration.xcconfig). Replace these example values. Include your signing team for a physical device.
 
 ```xcconfig
 ROCKET_BUNDLE_ID = org.example.Rocket
@@ -40,7 +46,7 @@ DEVELOPMENT_TEAM = YOURTEAMID
 
 4. Rebuild, open **Connect Gmail** or **Settings → Add Gmail account**, then sign in. Gmail access is required for sync and sending. Google contact permissions are optional. Device contact photos have a separate opt-in under **Privacy**.
 
-The app derives both the client ID and the callback scheme from the same build setting. It uses the system web authentication session, a per-attempt state value and PKCE. See the [iOS redirect configuration](https://github.com/openid/AppAuth-iOS/blob/master/Examples/README-Google.md). Keep Mac desktop client JSON, secrets, tokens and provider keys out of the build. Without a client ID, the app explains setup and the sample inbox remains available.
+The app derives both the client ID and the callback scheme from the same build setting. It uses the system web authentication session, a per-attempt state value and PKCE. See the [iOS redirect configuration](https://github.com/openid/AppAuth-iOS/blob/master/Examples/README-Google.md). Keep Mac desktop client JSON, secrets, tokens and provider keys out of the build. The **Release** configuration uses the registered preview bundle ID. A fork distributing under a different team needs its own Release identifier and matching iOS OAuth client.
 
 ## On this device
 

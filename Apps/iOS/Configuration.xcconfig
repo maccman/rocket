@@ -1,4 +1,5 @@
-// Override these in an untracked Local.xcconfig for a signed build with Gmail.
+// Debug builds use this identifier. Release has the registered EAS bundle ID.
+// Put personal overrides in an untracked Local.xcconfig.
 ROCKET_BUNDLE_ID = app.rocket.ios
 GOOGLE_CLIENT_ID_PREFIX = unconfigured
 #include? "Local.xcconfig"

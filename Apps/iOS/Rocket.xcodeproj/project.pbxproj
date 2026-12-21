@@ -60,15 +60,7 @@
 		7711B559E377AEB9549E1A4D /* Exceptions for "../../Sources/RocketCore" folder in "RocketCore" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
-				Agent.swift,
-				BrandLogo.swift,
-				CLITriage.swift,
-				DraftCleanup.swift,
-				InboxCLI.swift,
-				MCPSetup.swift,
-				MarkCertificate.swift,
-				Reports.swift,
-				Skills.swift,
+				macOS,
 			);
 			target = 15E339F2BB5D3BBE7DE69D4D /* RocketCore */;
 		};
@@ -86,6 +78,9 @@
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				7711B559E377AEB9549E1A4D /* Exceptions for "../../Sources/RocketCore" folder in "RocketCore" target */,
+			);
+			explicitFolders = (
+				macOS,
 			);
 			path = ../../Sources/RocketCore;
 			sourceTree = "<group>";

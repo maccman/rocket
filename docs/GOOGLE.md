@@ -1,5 +1,9 @@
 # Google sign-in for Rocket
 
+## iPhone and iPad
+
+An iOS build uses a Google **iOS** OAuth client registered for its exact bundle identifier. On a configured build, choose **Connect Gmail** and review the permissions in Google's sign-in window. If you see **Gmail setup**, use the [personal Xcode build instructions](../Apps/iOS/README.md#enable-gmail-in-a-personal-build) or ask the maintainer for a [configured preview](ios/DISTRIBUTION.md#google-sign-in). The desktop JSON import below is specific to the Mac.
+
 ## Connect a personal Gmail account
 
 Open **Get started** or **Settings → Connections → Add Gmail Account**. Choose **Use a browser agent** to preview and copy instructions, or **Set up manually**. The agent can prepare the form and check the APIs. Review Google’s terms, download the credentials and approve Gmail access yourself. Keep the JSON file, tokens and screenshots of the credentials out of chat.
