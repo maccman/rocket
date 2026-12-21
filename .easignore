@@ -2,6 +2,7 @@
 *
 !Apps
 !Apps/app.json
+!Apps/prepare_ios.py
 !Apps/eas.json
 !Apps/package.json
 !Apps/package-lock.json
@@ -24,6 +25,8 @@
 !Apps/iOS/Rocket/Settings
 !Apps/iOS/Rocket/**/*.swift
 !Apps/iOS/Rocket/PrivacyInfo.xcprivacy
+!Apps/iOS/Rocket/Triage.xcassets
+!Apps/iOS/Rocket/Triage.xcassets/**
 !Apps/Shared
 !Apps/Shared/*.swift
 !Sources

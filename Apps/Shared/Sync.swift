@@ -14,6 +14,7 @@ extension Model {
             do {
                 let credential = try await (read ?? access.read)(box.id, false)
                 guard !Task.isCancelled, active(box.id) else { continue }
+                gmailClientIDs[box.id] = credential.clientID
                 photos.refresh(account: box.email, credential: credential, transport: access.transport)
             } catch is Vault.InteractionRequired {
                 if !Task.isCancelled, active(box.id) { requireKeychain(box.id) }
@@ -129,6 +130,7 @@ extension Model {
             throw SyncFailure.signIn
         }
         guard active(connection) else { return nil }
+        gmailClientIDs[connection] = credential.clientID
         let unlocked = keychainRequired.remove(connection) != nil
         if mode != .archive, let email = db.mailbox(for: connection)?.email, unlocked || photos.google[email] == nil {
             photos.refresh(account: email, credential: credential, transport: access.transport)

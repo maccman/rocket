@@ -2,7 +2,9 @@ import Foundation
 import RocketCore
 
 extension Model {
-    func connect(credential: Credential, reconnecting: Connection? = nil) async throws {
+    func connect(
+        credential: Credential, reconnecting: Connection? = nil, matchesAccount: (String) -> Bool = { _ in true }
+    ) async throws {
         guard writable else { throw Problem("The local inbox must be writable to connect an account.") }
         if let reconnecting, !syncing.insert(reconnecting).inserted { throw Problem("Already syncing.") }
         var start: Connection?
@@ -19,6 +21,9 @@ extension Model {
         let service = Service(token: credential.token, transport: access.transport)
         let mailbox = try await service.verifiedMailbox(previous: prior)
         try Task.checkCancellation()
+        guard matchesAccount(mailbox.email) else {
+            throw Problem("This sign-in belongs to a different mailbox. Choose the matching Google account.")
+        }
         let connection = mailbox.id
         var updated = db
         if let prior {
@@ -27,6 +32,7 @@ extension Model {
             _ = try updated.addMailbox(mailbox)
         }
         try access.save(connection.key, credential)
+        gmailClientIDs[connection] = credential.clientID
         syncTokens[connection] = nil
         lastIdleCheck[connection] = nil
         let firstConnection = db.mailboxes.isEmpty
@@ -68,6 +74,7 @@ extension Model {
         }
         do {
             try access.remove(connection.key)
+            gmailClientIDs[connection] = nil
             syncTokens[connection] = nil
             lastIdleCheck[connection] = nil
             keychainRequired.remove(connection)

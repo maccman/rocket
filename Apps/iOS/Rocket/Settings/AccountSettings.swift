@@ -2,6 +2,10 @@ import RocketCore
 import SwiftUI
 
 extension Model {
+    func needsPrivateSignIn(_ box: Mailbox) -> Bool {
+        GoogleClients.bundled.needsReconnect(box, currentID: gmailClientIDs[box.id])
+    }
+
     func accountStatus(_ box: Mailbox) -> String {
         let id = box.id
         if paused(id) { return "Sync paused" }
@@ -37,6 +41,10 @@ struct AccountLabel: View {
                     }
                     Text(m.accountStatus(box)).lineLimit(2)
                 }.font(.footnote).foregroundStyle(.secondary)
+                if m.needsPrivateSignIn(box) {
+                    Label("Reconnect for private sign-in", systemImage: "lock.fill")
+                        .font(.footnote).foregroundStyle(.tint)
+                }
             }
         }.padding(.vertical, 4).accessibilityElement(children: .combine)
     }
@@ -61,11 +69,26 @@ struct AccountSettings: View {
                     if let name, name != box.email { Text(name).font(.title2.bold()) }
                     Text(verbatim: box.email).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
                 }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                if m.needsPrivateSignIn(box) {
+                    Section {
+                        NavigationLink {
+                            ConnectGmail(m: m, reconnecting: connection)
+                        } label: {
+                            Label("Reconnect for private sign-in", systemImage: "lock.fill")
+                        }.disabled(busy)
+                    } footer: {
+                        Text(
+                            "Sign in once to stop weekly renewals. Your messages, notes and drafts stay here."
+                        )
+                    }
+                }
                 sync(box)
                 contacts(box)
                 Section {
-                    NavigationLink("Reconnect") {
-                        ConnectGmail(m: m, reconnecting: connection)
+                    if !m.needsPrivateSignIn(box) {
+                        NavigationLink("Reconnect") {
+                            ConnectGmail(m: m, reconnecting: connection)
+                        }
                     }
                     Button("Disconnect and remove data", role: .destructive) { removing = true }
                 }.disabled(busy)

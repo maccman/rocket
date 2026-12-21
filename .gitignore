@@ -15,6 +15,8 @@ client_secret*.json
 GoogleDesktopClient.json
 xcuserdata/
 Apps/iOS/Local.xcconfig
+Apps/iOS/Preview.xcconfig
+Apps/iOS/Preview-Info.plist
 !Apps/.eas/build/
 .expo/
 node_modules/

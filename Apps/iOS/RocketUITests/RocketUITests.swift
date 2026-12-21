@@ -1,11 +1,12 @@
 import XCTest
 
 @MainActor final class RocketUITests: XCTestCase {
-    private func launch(account: Bool = false, summaries: Bool = false) -> XCUIApplication {
+    private func launch(account: Bool = false, summaries: Bool = false, provider: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchEnvironment["ROCKET_TEST_INBOX"] = UUID().uuidString
         if account { app.launchEnvironment["ROCKET_TEST_ACCOUNT"] = "1" }
+        if provider { app.launchEnvironment["ROCKET_TEST_PROVIDER"] = "1" }
         if summaries { app.launchEnvironment["ROCKET_TEST_SUMMARIES"] = "1" }
         app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
@@ -347,8 +348,18 @@ import XCTest
         settings(app)
         reveal(app.buttons["Triage"], in: app)
         app.buttons["Triage"].tap()
+        let choices = ["Local rules", "Apple Intelligence", "Gemini Decision 2", "OpenAI", "Jev"]
+        let local = app.buttons["Local rules"]
+        XCTAssertTrue(local.waitForExistence(timeout: 5))
+        XCTAssertTrue(local.isSelected)
+        for name in choices.dropFirst() {
+            let option = app.buttons[name]
+            reveal(option, in: app)
+            XCTAssertFalse(option.isSelected)
+        }
+        XCTAssertFalse(app.staticTexts["Cloud providers"].exists)
+        capture("Sorting choices")
         let gemini = app.buttons["Gemini Decision 2"]
-        reveal(gemini, in: app)
         gemini.tap()
         XCTAssertTrue(app.navigationBars["Gemini Decision 2"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.textFields["Cloud project ID"].waitForExistence(timeout: 5))
@@ -360,9 +371,60 @@ import XCTest
         let key = app.secureTextFields["API key"]
         XCTAssertTrue(key.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Test and save"].isEnabled)
-        reveal(app.switches["Sort new Gmail"], in: app)
-        XCTAssertFalse(app.switches["Sort new Gmail"].isEnabled)
+        let use = app.buttons["Use for new mail"]
+        reveal(use, in: app)
+        XCTAssertFalse(use.isEnabled)
         capture("Provider")
+        app.buttons["BackButton"].firstMatch.tap()
+        XCTAssertTrue(local.waitForExistence(timeout: 5))
+        XCTAssertTrue(local.isSelected)
+        XCTAssertFalse(gemini.isSelected)
+    }
+
+    func testTriageChoosesOneMethodOnlyAfterConsent() {
+        let app = launch(account: true, provider: true)
+        settings(app)
+        reveal(app.buttons["Triage"], in: app)
+        app.buttons["Triage"].tap()
+        let local = app.buttons["Local rules"]
+        let gemini = app.buttons["Gemini Decision 2"]
+        let openAI = app.buttons["OpenAI"]
+        reveal(gemini, in: app)
+        XCTAssertTrue(local.isSelected)
+        capture("Triage with account")
+        gemini.tap()
+        let use = app.buttons["Use for new mail"]
+        reveal(use, in: app)
+        XCTAssertTrue(use.isEnabled)
+        capture("Connected provider")
+        use.tap()
+        let allow = app.buttons["Use Gemini Decision 2"]
+        reveal(allow, in: app)
+        capture("Triage consent")
+        allow.tap()
+        XCTAssertTrue(app.navigationBars["Triage"].waitForExistence(timeout: 5))
+        XCTAssertTrue(gemini.wait(for: \.isSelected, toEqual: true, timeout: 5))
+        XCTAssertFalse(local.isSelected)
+        XCTAssertFalse(openAI.isSelected)
+        capture("Gemini selected")
+        openAI.tap()
+        reveal(use, in: app)
+        use.tap()
+        let cancel = app.buttons["Cancel"]
+        reveal(cancel, in: app)
+        cancel.tap()
+        app.buttons["BackButton"].firstMatch.tap()
+        XCTAssertTrue(gemini.waitForExistence(timeout: 5))
+        XCTAssertTrue(gemini.isSelected)
+        XCTAssertFalse(openAI.isSelected)
+        local.tap()
+        XCTAssertTrue(local.wait(for: \.isSelected, toEqual: true, timeout: 5))
+        XCTAssertFalse(gemini.isSelected)
+        XCTAssertFalse(openAI.isSelected)
+        app.buttons["BackButton"].firstMatch.tap()
+        let triage = app.buttons["Triage"]
+        reveal(triage, in: app)
+        XCTAssertTrue(triage.label.contains("Local rules") || (triage.value as? String) == "Local rules")
     }
 
     func testPrivacySearchAndSampleSettings() {
@@ -420,6 +482,16 @@ import XCTest
         app.buttons["BackButton"].firstMatch.tap()
         app.buttons["BackButton"].firstMatch.tap()
         account.tap()
+        let upgrade = app.buttons["Reconnect for private sign-in"]
+        if upgrade.waitForExistence(timeout: 1) {
+            capture("Upgrade account")
+            upgrade.tap()
+            XCTAssertTrue(app.staticTexts["Reconnect Gmail"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.staticTexts["willow@studio.example"].exists)
+            XCTAssertFalse(app.segmentedControls["google-account-picker"].exists)
+            capture("Reconnect")
+            app.buttons["BackButton"].firstMatch.tap()
+        }
         let disconnect = app.buttons["Disconnect and remove data"]
         reveal(disconnect, in: app)
         capture("Account")
@@ -451,6 +523,16 @@ import XCTest
         } else {
             XCTAssertTrue(app.buttons["Sign in with Google"].waitForExistence(timeout: 5))
             XCTAssertFalse(app.buttons["sample-from-gmail"].exists)
+            let profiles = app.segmentedControls["google-account-picker"]
+            if profiles.exists {
+                let first = profiles.buttons.element(boundBy: 0)
+                let second = profiles.buttons.element(boundBy: 1)
+                XCTAssertTrue(first.isSelected)
+                second.tap()
+                XCTAssertTrue(second.isSelected)
+                XCTAssertFalse(first.isSelected)
+                capture("Second sign-in")
+            }
         }
     }
 

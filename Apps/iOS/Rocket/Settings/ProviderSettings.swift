@@ -35,7 +35,8 @@ struct ProviderSettings: View {
     let m: Model
     @State private var engine: TriageEngine
     @Environment(\.webAuthenticationSession) private var browser
-    private let access = TriageAccess()
+    @Environment(\.dismiss) private var dismiss
+    private let access = TriageAccess.phone
     @State private var saved = false
     @State private var key = ""
     @State private var project = ""
@@ -50,7 +51,7 @@ struct ProviderSettings: View {
     }
 
     private var cloud: Bool { engine == .geminiOAuth }
-    private var enabled: Bool { m.db.preferences.triage == engine && m.sortsNewGmail }
+    private var enabled: Bool { m.activeSorting == engine }
     private var validProject: Bool { GoogleAccess.validProject(project.trimmed) }
     private var editing: Bool {
         cloud ? project.trimmed != m.db.preferences.geminiProject : !key.isEmpty
@@ -73,28 +74,25 @@ struct ProviderSettings: View {
                 }
                 connection(api)
                 Section {
-                    Toggle(
-                        "Sort new Gmail",
-                        isOn: Binding(
-                            get: { enabled },
-                            set: { if $0 { consent = true } else { m.disableSorting() } }
-                        )
-                    ).disabled(task != nil || (!enabled && (!saved || editing || m.db.mailboxes.isEmpty)))
-                } header: {
-                    Text("Gmail")
+                    if enabled {
+                        Label("Selected for new mail", systemImage: "checkmark.circle.fill")
+                            .foregroundStyle(.tint)
+                        Button("Switch to local rules") {
+                            m.chooseSorting(.local)
+                            dismiss()
+                        }.disabled(task != nil)
+                    } else {
+                        Button("Use for new mail") { consent = true }
+                            .disabled(task != nil || !saved || editing || m.db.mailboxes.isEmpty)
+                    }
                 } footer: {
-                    VStack(alignment: .leading, spacing: 6) {
-                        if m.db.mailboxes.isEmpty {
-                            Text("Connect Gmail to enable sorting.")
-                        } else if !enabled && m.sortsNewGmail {
-                            let current = m.db.preferences.triage
-                            let name =
-                                current == .gemini
-                                ? "Gemini with an API key" : current.decisionAPI?.rawValue ?? current.phoneName
-                            Text("Turning this on replaces \(name) for new mail.")
-                        }
+                    if m.db.mailboxes.isEmpty {
+                        Text("Connect Gmail before choosing a cloud service.")
+                    } else if !enabled {
+                        Text("You’ll review what to share before switching from \(m.activeSorting.phoneName).")
+                    } else {
                         Text(
-                            "When you turn this on, \(api.rawValue) receives the subject and an excerpt of each eligible new message. Attachments stay out."
+                            "\(api.rawValue) receives the subject and an excerpt of eligible new mail. Attachments stay on this device."
                         )
                     }
                 }
@@ -110,8 +108,13 @@ struct ProviderSettings: View {
             task?.cancel()
             key = ""
         }
-        .sheet(isPresented: $consent) {
-            consentSheet.presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+        .sheet(
+            isPresented: $consent,
+            onDismiss: {
+                if enabled { dismiss() }
+            }
+        ) {
+            consentSheet.presentationDetents([.height(520), .large]).presentationDragIndicator(.visible)
         }
         .confirmationDialog(
             cloud ? "Disconnect Gemini from Google Cloud?" : "Remove the \(engine.phoneName) API key?",
@@ -177,6 +180,9 @@ struct ProviderSettings: View {
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
                 if cloud {
+                    if let name = GoogleClients.bundled.primary?.name {
+                        Text("Use your \(name) account for Google Cloud.")
+                    }
                     Text(
                         "This sign-in is separate from Gmail. Google grants broad Cloud access. Rocket uses it only for Gemini Decisions."
                     )
@@ -209,14 +215,15 @@ struct ProviderSettings: View {
                 if cloud, let project = m.db.preferences.geminiProject {
                     Text("Google will bill the project \(project).").fontWeight(.medium)
                 }
-                Text("Rocket excludes attachments and skips recognized passcodes. Your provider may charge for usage.")
+                Text("Rocket excludes attachments and skips recognized passcodes.")
                     .foregroundStyle(.secondary)
+                if !cloud { Text("Your provider may charge for usage.").fontWeight(.medium) }
                 Button {
                     m.enableSorting(engine, consent: engine.decisionAPI, access: access)
                     consent = false
                     if !enabled { result = "Save a valid connection and connect Gmail before enabling sorting." }
                 } label: {
-                    Text("Allow cloud sorting").font(.headline).frame(maxWidth: .infinity, minHeight: 40)
+                    Text("Use \(engine.phoneName)").font(.headline).frame(maxWidth: .infinity, minHeight: 40)
                 }.buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
                 Button("Cancel", role: .cancel) { consent = false }.frame(minHeight: 44)
             }.padding(24)

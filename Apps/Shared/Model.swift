@@ -273,6 +273,9 @@ struct ActionNotice: Identifiable {
     var appActive = false
     var lastIdleCheck: [Connection: Date] = [:]
     @ObservationIgnored var syncTokens: [Connection: SyncToken] = [:]
+    // Record the public client ID when a grant is already in use. Account settings
+    // can then offer an upgrade without prompting Keychain to read credentials.
+    var gmailClientIDs: [Connection: String] = [:]
     var keychainRequired: Set<Connection> = [] {
         didSet { invalidateGmailSearch() }
     }
@@ -432,6 +435,7 @@ struct ActionNotice: Identifiable {
     func stop() {
         dismissNotice()
         syncTokens.removeAll()
+        gmailClientIDs.removeAll()
         gmailSearch = nil
         #if os(macOS)
             messageHooks.stop()

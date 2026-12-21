@@ -1,7 +1,9 @@
 """Build the native preview inputs without an Expo account or signing keys."""
 
+import hashlib
 import json
 import plistlib
+import runpy
 import shutil
 import subprocess
 import tempfile
@@ -23,9 +25,45 @@ def preview_files():
             raise SystemExit(f"Mac source included in the iOS upload: {path}")
     mobile = tracked("--", "Apps/Shared", "Apps/iOS/Rocket", "Sources/RocketCore")
     for path in mobile - included:
-        if path.suffix == ".swift" and "macOS" not in path.parts:
+        if (path.suffix == ".swift" or "Triage.xcassets" in path.parts) and "macOS" not in path.parts:
             raise SystemExit(f"Include {path} in .easignore so EAS builds the same sources as Xcode")
     return included
+
+
+def check_google_setup(apps):
+    ios = apps / "iOS"
+    for name in ("Local.xcconfig", "Preview.xcconfig", "Preview-Info.plist"):
+        if (ios / name).exists():
+            raise SystemExit(f"{name} must stay out of the preview upload")
+    prepare = runpy.run_path(str(apps / "prepare_ios.py"))["prepare"]
+    config = ios / "Preview.xcconfig"
+    prepare(ios, {})
+    if config.read_text().strip():
+        raise SystemExit("A sample build must work without Google configuration")
+    shared = {"GOOGLE_CLIENT_ID_PREFIX": "123-example", "GEMINI_PROJECT_ID": "example-cloud"}
+    prepare(ios, shared)
+    if "GOOGLE_CLIENT_ID_PREFIX = 123-example" not in config.read_text():
+        raise SystemExit("A shared build must keep its registered iOS client")
+
+    def profile(name, prefix, email):
+        return {"name": name, "prefix": prefix, "match": hashlib.sha256(email.encode()).hexdigest()}
+
+    first = profile("Personal", "456-personal", "hello@example.org")
+    second = profile("Work", "789-work", "willow@studio.example")
+    invalid = [[], [dict(first, match="hello@example.org")], [dict(first, prefix="bad.example")]]
+    invalid.extend([first, dict(second, **{key: first[key]})] for key in first)
+    for entries in invalid:
+        try:
+            prepare(ios, dict(shared, GOOGLE_PERSONAL_CLIENTS=json.dumps(entries)))
+        except ValueError:
+            continue
+        raise SystemExit("Invalid Personal clients must stop the build")
+
+    clients = [first, second]
+    prepare(ios, dict(shared, GOOGLE_PERSONAL_CLIENTS=json.dumps(clients)))
+    if "123-example" in config.read_text():
+        raise SystemExit("A private build must replace the shared client")
+    return clients
 
 
 def check(work):
@@ -38,10 +76,7 @@ def check(work):
     profile = json.loads((apps / "eas.json").read_text())["build"]["preview"]["ios"]
     if not (apps / ".eas/build" / profile["config"]).is_file():
         raise SystemExit("Missing EAS workflow in the preview upload")
-    config = apps / "iOS/Local.xcconfig"
-    if config.exists():
-        raise SystemExit("Local.xcconfig must stay out of the preview upload")
-    config.write_text("GOOGLE_CLIENT_ID_PREFIX = 123-example\nGEMINI_PROJECT_ID = example-cloud\n")
+    clients = check_google_setup(apps)
 
     subprocess.run([
         "xcodebuild", "-quiet", "-project", str(apps / "iOS/Rocket.xcodeproj"),
@@ -56,9 +91,12 @@ def check(work):
         raise SystemExit("Keep the app target and Expo version in sync")
     if info["GeminiProjectID"] != "example-cloud":
         raise SystemExit("Missing Google Cloud project in the preview")
-    if (info["GoogleClientID"] != "123-example.apps.googleusercontent.com"
-            or info["CFBundleURLTypes"][0]["CFBundleURLSchemes"] != ["com.googleusercontent.apps.123-example"]):
-        raise SystemExit("The iOS client ID and Google callback must match")
+    profiles = [{"name": c["name"], "clientID": c["prefix"] + ".apps.googleusercontent.com",
+                 "match": c["match"]} for c in clients]
+    schemes = ["com.googleusercontent.apps." + c["prefix"] for c in clients]
+    if (info.get("GooglePersonalClients") != profiles or info["GoogleClientID"] != profiles[0]["clientID"]
+            or info["CFBundleURLTypes"][0]["CFBundleURLSchemes"] != schemes):
+        raise SystemExit("Every private iOS client needs its own registered Google callback")
 
 
 if __name__ == "__main__":

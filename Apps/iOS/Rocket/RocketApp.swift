@@ -52,6 +52,10 @@ struct RocketApp: App {
                     let mailbox = Mailbox(email: "willow@studio.example", cursor: "1")
                     _ = try m.db.addMailbox(mailbox)
                     m.db.setPaused(true, for: mailbox.id)
+                    m.gmailClientIDs[mailbox.id] = "previous-client"
+                    if ProcessInfo.processInfo.environment["ROCKET_TEST_PROVIDER"] == "1" {
+                        m.db.preferences.geminiProject = "example-cloud"
+                    }
                     m.finishWelcome(samples: false)
                 }
                 return m

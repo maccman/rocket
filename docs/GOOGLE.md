@@ -4,9 +4,11 @@
 
 An iOS build uses a Google **iOS** OAuth client registered for its exact bundle identifier. On a configured build, choose **Connect Gmail** and review the permissions in Google's sign-in window. If you see **Gmail setup**, use the [personal Xcode build instructions](../Apps/iOS/README.md#enable-gmail-in-a-personal-build) or ask the maintainer for a [configured preview](ios/DISTRIBUTION.md#google-sign-in). The desktop JSON import below is specific to the Mac.
 
+For two accounts in different organizations, a [private preview](ios/DISTRIBUTION.md#private-previews) can include a separate Personal client for each account. Choose the matching label in Rocket and sign in as the account that created that client. If Google reports `client_user_mismatch`, check that both selections match. Workspace administrators can still restrict Gmail or Contacts access. To replace a testing grant, tap the existing address in Settings and reconnect once. Keep the app installed and the mailbox connected.
+
 For optional cloud sorting, open **Settings → Triage → Gemini Decision 2**. Choose **Google sign-in** and check the project that Google will bill. Use the [Cloud setup](#gemini-decision-2) below for billing, API access and permissions. The iOS client requests Cloud access separately from Gmail. It never needs a desktop client file. Alternatively, choose **API key** and use a [Gemini API key](https://aistudio.google.com/apikey) from a paid project.
 
-**Sign in and test** or **Test and save** sends a fictional message to the Gemini Decisions API. Google may charge for it. Rocket saves a successful connection in this device’s Keychain. Turn on **Sort new Gmail** and confirm to share excerpts of eligible new messages. Sorting existing mail requires a separate choice. Changing the connection turns sharing off for that provider.
+**Sign in and test** or **Test and save** sends a fictional message to the Gemini Decisions API. Google may charge for it. Rocket saves a successful connection in this device’s Keychain. Choose **Use for new mail** and confirm to share excerpts of eligible new messages. The checkmark in **Triage** moves to Gemini. Selecting **Local rules** stops sharing. Sorting existing mail requires a separate choice. Replacing the connection turns sharing off for that provider.
 
 ## Connect a personal Gmail account
 

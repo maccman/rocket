@@ -16,12 +16,15 @@ struct SettingsHome: View {
                             AccountLabel(m: m, box: box)
                         }
                     }
-                    NavigationLink {
-                        ConnectGmail(m: m) {
-                            if m.db.mailboxes.count == 1 { dismiss() }
+                    if !GoogleClients.bundled.personal || !GoogleClients.bundled.available(for: m.db.mailboxes).isEmpty
+                    {
+                        NavigationLink {
+                            ConnectGmail(m: m) {
+                                if m.db.mailboxes.count == 1 { dismiss() }
+                            }
+                        } label: {
+                            Label("Add Gmail account", systemImage: "plus.circle.fill").foregroundStyle(.tint)
                         }
-                    } label: {
-                        Label("Add Gmail account", systemImage: "plus.circle.fill").foregroundStyle(.tint)
                     }
                 }
                 Section {
@@ -53,7 +56,7 @@ struct SettingsHome: View {
                         TriageSettings(m: m)
                     } label: {
                         LabeledContent {
-                            Text(m.sortsNewGmail ? m.db.preferences.triage.phoneName : "Local rules")
+                            Text(m.activeSorting.phoneName)
                         } label: {
                             PreferenceLabel("Triage", "line.3.horizontal.decrease", .orange)
                         }.accessibilityIdentifier("Triage")

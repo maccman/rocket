@@ -7,16 +7,7 @@ build:
         command: |
           # EAS looks for ios in lower case, including on case-sensitive volumes.
           test -d ios || mv iOS ios
-          prefix="$(printenv GOOGLE_CLIENT_ID_PREFIX || true)"
-          if [[ -n "$prefix" ]]; then
-            [[ "$prefix" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ && "$prefix" != unconfigured ]] || exit 1
-            printf 'GOOGLE_CLIENT_ID_PREFIX = %s\n' "$prefix" > ios/Local.xcconfig
-          fi
-          project="$(printenv GEMINI_PROJECT_ID || true)"
-          if [[ -n "$project" ]]; then
-            [[ "$project" =~ ^[a-z][a-z0-9-]{4,28}[a-z0-9]$ ]] || exit 1
-            printf 'GEMINI_PROJECT_ID = %s\n' "$project" >> ios/Local.xcconfig
-          fi
+          python3 prepare_ios.py ios
     # Use the checked-in SwiftUI project. There are no pods or JS bundles.
     - eas/configure_ios_credentials
     - eas/generate_gymfile_from_template:

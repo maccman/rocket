@@ -14,6 +14,8 @@ Open your Expo build link in Safari on a registered device. Tap **Install**, con
 
 Choose **Connect Gmail** if the build has a Google iOS client for your account. A preview that opens with **Gmail setup** instead supports the sample inbox. The [distribution guide](../../docs/ios/DISTRIBUTION.md) covers new devices, signing and Google configuration.
 
+In a private preview, choose the matching account label before signing in to Google. Rocket shows only the remaining option when you connect a second mailbox. If you used a testing build, install the update over it. Open **Settings → Accounts**, tap your address and choose **Reconnect for private sign-in** once per account. Reconnecting keeps local mail, drafts and notes. Disconnecting deletes that account’s local data.
+
 ## Try the sample inbox
 
 1. Choose **Try the sample inbox**. Open **Trail guide cover** and tap the photo to preview it. Send a team message with **Simulate send**, then tap **Undo** within five seconds.
@@ -34,8 +36,8 @@ In **Archive**, open **Paper stock**. Tap the two-message preview above Maya’s
 
 ## Enable Gmail in a personal build
 
-1. Choose a unique app bundle identifier. In Google Cloud, enable the Gmail API and People API, configure the OAuth consent screen, and add your account as a test user if the project is in testing.
-2. [Create an iOS OAuth client](https://developers.google.com/identity/sign-in/ios/start-integrating) for that exact bundle identifier. Copy the part before `.apps.googleusercontent.com` from its client ID. For example, the prefix of `123-example.apps.googleusercontent.com` is `123-example`.
+1. Choose a unique app bundle identifier. With the account you want to connect, use [Personal mode](https://console.cloud.google.com/auth/overview/personal?clientType=ios) to create an **iOS** OAuth client for that bundle ID. Enable the Gmail API and People API in that project. Only the account that created the Personal app can sign in.
+2. Copy the part before `.apps.googleusercontent.com` from the client ID. For example, the prefix of `123-example.apps.googleusercontent.com` is `123-example`. For multiple private accounts, see [private previews](../../docs/ios/DISTRIBUTION.md#private-previews).
 3. For a **Debug** build, create an untracked `Apps/iOS/Local.xcconfig` alongside [Configuration.xcconfig](Configuration.xcconfig). Replace these example values. Include your signing team for a physical device.
 
 ```xcconfig
@@ -61,12 +63,13 @@ The app derives both the client ID and the callback scheme from the same build s
 Tap the mailbox title and open **Settings**. Use **Triage** to choose which messages appear in Priority. Use **AI Summaries** to catch up on a conversation.
 
 <p align="center">
-  <img src="Screenshots/triage.webp" width="31%" alt="Triage starts with local rules. Gemini Decision 2, OpenAI and Jev appear in Cloud providers.">
-  <img src="Screenshots/gemini.webp" width="31%" alt="Gemini Decision 2 shows an example Google Cloud project and a separate switch for sorting new mail.">
+  <img src="Screenshots/triage.webp" width="31%" alt="Local rules has the only checkmark in a list of five ways to sort new mail.">
+  <img src="Screenshots/gemini.webp" width="31%" alt="Gemini Decision 2 offers Google sign-in and API key setup. Use for new mail is disabled until setup is complete.">
   <img src="Screenshots/summary.webp" width="31%" alt="A simulated summary of Anna’s request appears above the original messages in November invoice.">
 </p>
 
-- **Triage** starts with local rules. **Gemini Decision 2** supports a separate [Google Cloud sign-in](../../docs/GOOGLE.md#iphone-and-ipad) or an AI Studio key. OpenAI and Jev use keys. Testing a connection uses a fictional message and can incur charges. Sharing excerpts of eligible new Gmail requires separate consent across syncing accounts. Sorting older mail requires an explicit batch. You can stop a batch in progress.
+- **Triage** shows one checkmark under **Sort new mail with**. Start with **Local rules** or tap **Apple Intelligence** on a supported device. For a cloud service, open its row, connect it, tap **Use for new mail** and review what you’ll share. Going back or cancelling keeps the current choice. Select **Local rules** to stop cloud sorting while keeping saved connections.
+- **Gemini Decision 2** supports a separate [Google Cloud sign-in](../../docs/GOOGLE.md#iphone-and-ipad) or an AI Studio key. OpenAI and Jev use keys. Testing sends a fictional message and may incur charges. Sharing excerpts of eligible new mail requires separate consent across syncing accounts. Sorting older mail requires an explicit batch. You can stop a batch in progress.
 - **AI Summaries** is off by default. Choose **On Request** to tap **Summarize** in a conversation. **Automatic** prepares summaries for visible Priority conversations and longer threads you open. Turn off **Show preview** to show just the heading. Tap the heading to read or copy the full summary. Apple Intelligence uses up to ten recent messages on the device. Team discussions, private notes, attachments and drafts stay out.
 
 The screenshots use fictional mail, an example project ID and a simulated summary.

@@ -9,9 +9,35 @@ extension TriageEngine {
     }
 }
 
+extension TriageAccess {
+    static var phone: TriageAccess {
+        #if DEBUG
+            let env = ProcessInfo.processInfo.environment
+            if LocalPaths.testID != nil {
+                // Exercise provider selection without opening Keychain or sending anything.
+                var fixture = TriageAccess()
+                fixture.contains = { _ in env["ROCKET_TEST_PROVIDER"] == "1" }
+                fixture.read = { _ in throw DecisionError.offline }
+                fixture.save = { _, _ in throw DecisionError.offline }
+                fixture.remove = { _ in throw DecisionError.offline }
+                fixture.verify = { _, _ in throw DecisionError.offline }
+                return fixture
+            }
+        #endif
+        return TriageAccess()
+    }
+}
+
 extension Model {
     var sortsNewGmail: Bool {
         db.preferences.triage != .local && db.preferences.triageSources?.contains(.gmail) == true
+    }
+
+    /// A saved connection is not a selection until sorting is authorized.
+    var activeSorting: TriageEngine {
+        let engine = db.preferences.triage
+        guard sortsNewGmail, engine == .appleIntelligence || engine.decisionAPI != nil else { return .local }
+        return engine
     }
 
     /// Switching engines always invalidates work and permission for the old provider.
@@ -30,7 +56,7 @@ extension Model {
         save()
     }
 
-    func enableSorting(_ engine: TriageEngine, consent: DecisionAPI? = nil, access: TriageAccess = TriageAccess()) {
+    func enableSorting(_ engine: TriageEngine, consent: DecisionAPI? = nil, access: TriageAccess = .phone) {
         guard !db.mailboxes.isEmpty else { return }
         if let api = engine.decisionAPI {
             guard consent == api, access.contains(api) else { return }
@@ -50,51 +76,35 @@ struct TriageSettings: View {
     @Bindable var m: Model
     @State private var testing: Task<Void, Never>?
     @State private var testResult: String?
-    private var engine: TriageEngine { m.db.preferences.triage }
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var unavailable = AppleTriage.unavailableReason
+    @State private var configuring: TriageEngine?
+    private var engine: TriageEngine { m.activeSorting }
 
     var body: some View {
         Form {
             Section {
-                localOption(.local, "list.bullet", .teal)
-                localOption(.appleIntelligence, "sparkles", .purple)
-                    .disabled(AppleTriage.unavailableReason != nil && engine != .appleIntelligence)
-                if engine == .appleIntelligence {
-                    Toggle(
-                        "Sort new Gmail",
-                        isOn: Binding(
-                            get: { m.sortsNewGmail },
-                            set: { enabled in
-                                if enabled { m.enableSorting(.appleIntelligence) } else { m.disableSorting() }
-                            }
-                        )
-                    ).disabled(!m.sortsNewGmail && (m.db.mailboxes.isEmpty || AppleTriage.unavailableReason != nil))
-                }
+                choice(.local, "On device", "checklist", [.teal, .mint])
+                choice(
+                    .appleIntelligence,
+                    unavailable ?? (m.db.mailboxes.isEmpty ? "Connect Gmail to use this" : "On device"),
+                    "apple.intelligence", [.orange, .pink, .purple, .blue]
+                )
+                .disabled(unavailable != nil || m.db.mailboxes.isEmpty)
+                choice(
+                    m.db.preferences.triage == .gemini ? .gemini : .geminiOAuth,
+                    "Cloud · Google sign-in or API key", "sparkle", [.blue, .indigo, .purple])
+                choice(.api, "Cloud · API key", nil, [Color(white: 0.25), .black])
+                choice(.jev, "Cloud · API key", "bolt.fill", [.orange, .red])
             } header: {
-                Text("On this device")
+                Text("Sort new mail with")
             } footer: {
-                if let reason = AppleTriage.unavailableReason {
-                    Text(reason)
-                } else if engine == .appleIntelligence && m.db.mailboxes.isEmpty {
-                    Text("Connect Gmail to sort new mail with Apple Intelligence.")
-                } else {
+                if let api = engine.decisionAPI {
                     Text(
-                        "Your rules always take precedence. Apple Intelligence can sort incoming mail while Rocket is open."
+                        "Your rules apply first. \(api.rawValue) receives the subject and an excerpt of eligible new mail."
                     )
-                }
-            }
-            Section {
-                provider(engine == .gemini ? .gemini : .geminiOAuth, detail: "Google sign-in or API key")
-                provider(.api)
-                provider(.jev)
-            } header: {
-                Text("Cloud providers")
-            } footer: {
-                if let api = engine.decisionAPI, m.sortsNewGmail {
-                    Text("\(api.rawValue) receives a subject and excerpt from each eligible new Gmail message.")
                 } else {
-                    Text(
-                        "Connect a provider to help identify important mail. Sharing excerpts is off until you allow it. Charges may apply."
-                    )
+                    Text("Your rules apply first. Cloud services only receive mail after you give permission.")
                 }
             }
             Section {
@@ -165,38 +175,64 @@ struct TriageSettings: View {
             }
         }
         .navigationTitle("Triage").navigationBarTitleDisplayMode(.inline)
-        .onDisappear { testing?.cancel() }
-        .onChange(of: engine) { testResult = nil }
-    }
-
-    private func localOption(_ option: TriageEngine, _ icon: String, _ color: Color) -> some View {
-        let selected = engine == option || (option == .local && engine.decisionAPI != nil && !m.sortsNewGmail)
-        return Button {
-            m.chooseSorting(option)
-        } label: {
-            HStack {
-                PreferenceLabel(option.phoneName, icon, color)
-                Spacer()
-                if selected { Image(systemName: "checkmark").foregroundStyle(.tint) }
-            }
-        }.foregroundStyle(.primary).accessibilityAddTraits(selected ? .isSelected : [])
-    }
-
-    private func provider(_ option: TriageEngine, detail: String? = nil) -> some View {
-        NavigationLink {
+        .navigationDestination(item: $configuring) { option in
             ProviderSettings(m: m, engine: option)
-        } label: {
-            LabeledContent {
-                if engine == option {
-                    Text(m.sortsNewGmail ? "On" : "Off")
-                }
-            } label: {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(option.phoneName)
-                    if let detail { Text(detail).font(.subheadline).foregroundStyle(.secondary) }
-                }
+        }
+        .onChange(of: scenePhase) { if scenePhase == .active { unavailable = AppleTriage.unavailableReason } }
+        .onDisappear { testing?.cancel() }
+        .onChange(of: engine) {
+            testing?.cancel()
+            testResult = nil
+        }
+    }
+
+    private func choice(_ option: TriageEngine, _ detail: String, _ symbol: String?, _ colors: [Color]) -> some View {
+        let selected = engine == option
+        return Button {
+            if option == .local {
+                m.chooseSorting(.local)
+            } else if option == .appleIntelligence {
+                m.enableSorting(.appleIntelligence)
+            } else if option == .geminiOAuth, !selected,
+                TriageAccess.phone.contains(.gemini), !TriageAccess.phone.contains(.geminiOAuth)
+            {
+                configuring = .gemini
+            } else {
+                configuring = option
             }
-        }.accessibilityIdentifier(option.phoneName)
+        } label: {
+            HStack(spacing: 12) {
+                Group {
+                    if let symbol {
+                        Image(systemName: symbol).font(.system(size: 18, weight: .semibold))
+                    } else {
+                        Image("OpenAIMark").resizable().scaledToFit().frame(width: 23, height: 23)
+                    }
+                }
+                .foregroundStyle(.white)
+                .frame(width: 34, height: 34)
+                .background(
+                    LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing),
+                    in: .rect(cornerRadius: 9))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(option.phoneName).foregroundStyle(.primary)
+                    Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                    .font(.title2)
+                    .foregroundStyle(selected ? Color.accentColor : Color(uiColor: .tertiaryLabel))
+            }
+            .padding(.vertical, 4)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(option.phoneName)
+        .accessibilityLabel(option.phoneName)
+        .accessibilityValue(detail)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityHint(option.decisionAPI == nil ? "" : "Opens connection and sharing settings")
     }
 
     private func test() {
@@ -206,7 +242,7 @@ struct TriageSettings: View {
             do {
                 let result: InboxDecision
                 if let api = engine.decisionAPI {
-                    result = try await TriageAccess().test(
+                    result = try await TriageAccess.phone.test(
                         api, replacement: nil, project: m.db.preferences.geminiProject ?? "")
                 } else {
                     result = try await AppleTriage.test()
