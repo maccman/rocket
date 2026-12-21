@@ -243,10 +243,22 @@ enum MailBody {
         return body.isEmpty ? originalText : body
     }
 
-    /// A second quote boundary left in a purported single message makes its authorship ambiguous.
-    static func hasReplyBoundary(in lines: [String]) -> Bool {
-        lines.indices.contains { i in
-            attributionEnd(lines, start: i) != nil || matches(original, lines[i]) || outlookHeaders(lines, at: i)
+    // A translated attribution can contain an address followed by an unfamiliar verb.
+    // Treat it as ambiguous for the forward reader without folding ordinary mail on this evidence.
+    private static let possibleAttribution = regex(
+        #"(?:^Il .{1,550} ha scritto\s*|<[^<>\s@]+@[^<>\s@]+>[^<>:：]{0,60})[:：]$"#)
+
+    static func replyBoundary(in lines: [String]) -> Int? {
+        lines.indices.first { i in
+            let line = lines[i]
+            if line.hasPrefix(">") || attributionEnd(lines, start: i) != nil || matches(original, line)
+                || outlookHeaders(lines, at: i) || matches(possibleAttribution, line)
+            {
+                return true
+            }
+            // Gmail sometimes puts just the attribution verb on the following line.
+            guard line.hasSuffix(">"), i + 1 < lines.count, lines[i + 1].count <= 60 else { return false }
+            return matches(possibleAttribution, line + " " + lines[i + 1])
         }
     }
 
