@@ -151,7 +151,7 @@ private func forward(_ text: String, date: String = stamp, note: String = "Great
     #expect(source.contains("Please check."))
 }
 
-@Test func onlyHiddenHTMLForwardsNeedADisclosureWhenHeadersAreIncomplete() {
+@Test func incompleteHeadersGetADisclosureOnlyWhenContentIsHidden() {
     var post = forward("Missing sender.")
     post.text = "Great!\n\n\(divider)\nFrom: A colleague\n\nPlease review this."
     #expect(TeamForward(post) == nil)
@@ -177,4 +177,52 @@ private func forward(_ text: String, date: String = stamp, note: String = "Great
     post = forward("One message.")
     post.mail = nil
     #expect(TeamForward(post) == nil)
+}
+
+@Test func replyToAForwardIncludesTheInterveningMessageInTheDisclosure() throws {
+    for intervening in ["\(earlier)\nHere's the latest proof.", "> Here's the latest proof."] {
+        let post = forward("Approved.", note: "Great!\n\n\(intervening)")
+        #expect(post.readableText == "Great!")
+        let first = try #require(intervening.split(separator: "\n").first)
+        let start = try #require(post.text.range(of: first)).lowerBound
+        #expect(TeamForward(post) == .original(post.text[start...]))
+    }
+}
+
+@Test func partiallyFoldedForwardWithMissingHeadersStillRevealsTheOlderReply() throws {
+    var post = forward("Missing sender.")
+    let visible = "Great!\n\n\(divider)\nFrom: A colleague\n\nApproved."
+    let hidden = "\(earlier)\n> First proof."
+    post.text = visible + "\n\n" + hidden
+    #expect(post.readableText == visible)
+    #expect(TeamForward(post) == .original(hidden[...]))
+    let phrase = try #require(SearchPhrase("First proof"))
+    #expect(TeamForward(post, search: phrase) == nil)
+    post.text = visible + "\n\n--\nJordan Kim\njordan@client.example"
+    #expect(TeamForward(post) == nil)
+}
+
+@Test func partialForwardDisclosesOnlyAnActuallyFoldedReply() {
+    var post = forward("Missing sender.")
+    let opening = "Great!\n\n\(divider)\nFrom: A colleague\n\n"
+    post.text = opening + "Budget > 1000\n\n> 100"
+    #expect(post.readableText == opening + "Budget > 1000")
+    #expect(TeamForward(post) == .original("> 100"))
+
+    let contact = "Please contact <person@example.org>:"
+    post.text = opening + contact + "\n\n--\nJordan Kim\njordan@client.example"
+    #expect(post.readableText == opening + contact)
+    #expect(TeamForward(post) == nil)
+}
+
+@Test func unindentedTranslatedRepliesDoNotInheritTheForwardSender() throws {
+    for attribution in [
+        "Il giorno lun 16 feb 2026 Maya ha scritto:",
+        "Il giorno lun 16 feb 2026 Maya <maya@studio.example> ha scritto:",
+        "Em seg., 16 de fev. de 2026, Maya <maya@studio.example>\nescreveu:",
+    ] {
+        let post = forward("Approved.\n\n\(attribution)\nFirst proof.")
+        let start = try #require(post.text.range(of: divider)).lowerBound
+        #expect(TeamForward(post) == .original(post.text[start...]))
+    }
 }
