@@ -1,6 +1,6 @@
 # Rocket for iPhone
 
-These nine design studies use fictional mail. The sample inbox and a connected mailbox have different send buttons. **Simulate send** always stays on the device.
+These nine design studies use fictional mail. The sample inbox and a connected mailbox have different send buttons. **Simulate send** always stays on the device. See [all 21 settings studies](SETTINGS.md) for accounts, writing, sorting and privacy.
 
 ## From the inbox to a reply
 
