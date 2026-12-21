@@ -13,3 +13,5 @@ build/
 *.private
 client_secret*.json
 GoogleDesktopClient.json
+xcuserdata/
+iOS/Local.xcconfig

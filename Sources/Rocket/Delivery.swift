@@ -60,7 +60,7 @@ extension Model {
         service: (@MainActor () async throws -> Service)? = nil
     ) throws {
         guard delivery == nil else { throw Problem("Wait for the current delivery to finish.") }
-        guard writable else { throw Problem("Save the draft and connect Gmail in Connections to send mail.") }
+        guard writable else { throw Problem("Save the draft and connect Gmail in Settings to send mail.") }
         let sample = draft.intent.flatMap { lookup($0.root) }?.sample == true
         let message = sample ? draft : try db.preparedForDelivery(draft)
         try checkDelivery(message)
@@ -73,7 +73,13 @@ extension Model {
         }
 
         let deadline = SuspendingClock.now.advanced(by: delay)
+        #if os(iOS)
+            let lifetime = sample ? nil : SendLifetime()
+        #endif
         let job = Task { [weak self] in
+            #if os(iOS)
+                defer { lifetime?.finish() }
+            #endif
             do { try await Task.sleep(until: deadline, clock: .suspending) } catch { return }
             guard let self, !Task.isCancelled else { return }
             do {
@@ -87,7 +93,19 @@ extension Model {
                 }
             } catch { self.error = "Message not sent. \(error.localizedDescription)" }
         }
-        delivery = .queued(PendingSend(outgoing: outgoing, sample: sample, deadline: deadline, job: job))
+        let pending = PendingSend(outgoing: outgoing, sample: sample, deadline: deadline, job: job)
+        delivery = .queued(pending)
+        #if os(iOS)
+            lifetime?.begin { [weak self, id = pending.id] in
+                if self?.pendingSend?.id == id {
+                    self?.cancelPendingSend()
+                    self?.error = "Send interrupted. Your draft is saved."
+                } else {
+                    // A request in flight already has a durable record. Reconcile with Sent before retrying.
+                    job.cancel()
+                }
+            }
+        #endif
     }
 
     private func makeOutgoing(_ message: MailDraft, archive: Bool) throws -> OutgoingMessage {

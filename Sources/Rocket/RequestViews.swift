@@ -1,28 +1,6 @@
 import RocketCore
 import SwiftUI
 
-extension Model {
-    func act(_ action: RequestAction, on request: TrackedRequest, in item: Item) {
-        do {
-            guard let account = db.mailbox(for: item.mailAccount)?.email else {
-                throw Problem("Connect the Gmail account that owns this request.")
-            }
-            let draft = try MailDraft(action: action, request: request, item: item, from: account)
-            if let existing = db.drafts.first(where: {
-                $0.from == draft.from && $0.requestRecord?.update == draft.record.update && $0.thread == draft.thread
-            }) {
-                guard existing.attempted == nil, existing.id != posting else {
-                    throw Problem("Check the pending delivery in \(Page.drafts.rawValue).")
-                }
-                composing = existing
-            } else {
-                composing = draft
-            }
-        } catch { self.error = error.localizedDescription }
-    }
-
-}
-
 struct AskField: View {
     @Binding var ask: Ask
     let addresses: [String]

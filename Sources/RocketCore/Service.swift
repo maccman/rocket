@@ -12,7 +12,7 @@ package enum SyncFailure: LocalizedError, Sendable {
 
     package var errorDescription: String? {
         switch self {
-        case .signIn: "Access expired or was denied. Reconnect in Settings → Connections."
+        case .signIn: "Access expired or was denied. Reconnect your Gmail account in Settings."
         case .gmailAPIDisabled(let project?):
             "Enable the Gmail API in Google Cloud project \(project), then wait a few minutes and try again."
         case .gmailAPIDisabled(nil):

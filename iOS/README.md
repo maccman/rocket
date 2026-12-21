@@ -1,0 +1,55 @@
+# Rocket for iPhone and iPad
+
+Open [Rocket.xcodeproj](Rocket.xcodeproj) in Xcode 26 or later. Choose the **Rocket** scheme, an iPhone or iPad running iOS or iPadOS 26 or later, and **Run**. A simulator needs no signing team, Gmail account or provider key. All shared source files and artwork come from this repository.
+
+## Try the sample inbox
+
+1. Choose **Try the sample inbox**. Open **Trail guide cover** and tap the photo to preview it. Send a team message with **Simulate send**, then tap **Undo** within five seconds.
+2. Open **November invoice**. Green locks mark a separate team email. **Only you** marks a private note. Choose **Review suggested reply**, then tap the recipient summary. See who is on Bcc or choose **Sender only**. Switching between **Team** and **Reply** keeps separate drafts.
+3. Tap **Search mail** and enter `invoice`. Choose an excerpt to jump to that message. Mail stays on this device during local search. With an account connected, **Search Gmail** explicitly sends a query to Google.
+4. Swipe left on a conversation for **Archive** and **Snooze**. Tap the mailbox title to find **Later**, **Drafts**, **People** or **Settings**. On iPad, open conversations alongside the list.
+5. Tap the compose button to write a local draft. Choose a photo or a file, up to 18 MB total. Use the checklist to assign a request to a recipient in **To**. After connecting Gmail, select an account in **From** to send a local draft.
+
+A simulated reply stays in its sample conversation, even with Gmail connected. Resetting samples removes edits to fictional conversations. It leaves connected accounts and separate drafts alone.
+
+## Enable Gmail in a personal build
+
+1. Choose a unique app bundle identifier. In Google Cloud, enable the Gmail API and People API, configure the OAuth consent screen, and add your account as a test user if the project is in testing.
+2. [Create an iOS OAuth client](https://developers.google.com/identity/sign-in/ios/start-integrating) for that exact bundle identifier. Copy the part before `.apps.googleusercontent.com` from its client ID. For example, the prefix of `123-example.apps.googleusercontent.com` is `123-example`.
+3. Create an untracked `iOS/Local.xcconfig` alongside [Configuration.xcconfig](Configuration.xcconfig). Replace these example values. Include your signing team for a physical device.
+
+```xcconfig
+ROCKET_BUNDLE_ID = org.example.Rocket
+GOOGLE_CLIENT_ID_PREFIX = 123-example
+DEVELOPMENT_TEAM = YOURTEAMID
+```
+
+4. Rebuild, open **Connect Gmail** or **Settings → Add Gmail account**, then sign in. Gmail access is required for sync and sending. Google contact permissions are optional. Device contact photos have a separate opt-in under **Privacy**.
+
+The app derives both the client ID and the callback scheme from the same build setting. It uses the system web authentication session, a per-attempt state value and PKCE. See the [iOS redirect configuration](https://github.com/openid/AppAuth-iOS/blob/master/Examples/README-Google.md). Keep Mac desktop client JSON, secrets, tokens and provider keys out of the build. Without a client ID, the app explains setup and the sample inbox remains available.
+
+## On this device
+
+- Each installation has its own local mailbox, drafts, notes, people, rules and priority choices. Rocket stores the mailbox in Application Support and excludes it from backup. Keychain holds account credentials and optional provider keys. Changes to Rocket’s local mailbox organization stay local.
+- Automatic checks run while the app is active. Pull down to check manually. **Settings → Accounts** lets you pause sync, load older mail or remove a local account. Disconnecting deletes that account’s downloaded mail and unsent drafts on this device.
+- **Send** gives you five seconds to undo. Rocket requests [time to finish an explicit delivery](https://developer.apple.com/documentation/uikit/extending-your-app-s-background-execution-time) if you leave the app. If delivery is uncertain, open **Drafts → Check Sent** before trying again. Relaunching never submits an unsent draft automatically.
+- **Writing** uses Apple Intelligence when available. Summaries, suggested subjects and draft replies use the on-device model. Writing Tools are available through the system text selection menu. When unavailable, you can still write, edit and send. **Search by meaning** uses the device’s English sentence embedding when available. Keyword search works independently.
+- **Sorting & Priority** starts with local rules. Optional cloud sorting uses your own Gemini, OpenAI or Jev key. Testing the key uses a fictional message. Sharing excerpts of eligible new Gmail requires separate consent across syncing accounts. Sorting older mail requires an explicit batch. You can stop a batch in progress.
+- The iOS app has no shell command runner, agent hooks, MCP server, updater or Mac dependency. There is no push mail service or scheduled background polling.
+
+## Build and test
+
+The Xcode project compiles [RocketCore](../Sources/RocketCore) as a static library and shares [mail, identity, sync, delivery and search code](../Sources/Rocket) with the Mac app. The SwiftUI views, system sign-in, lifecycle and language model adapters live under [Rocket](Rocket). The Mac app continues to build through Swift Package Manager.
+
+```sh
+xcodebuild -project iOS/Rocket.xcodeproj -scheme Rocket \
+  -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
+  -parallel-testing-enabled NO test
+xcodebuild -project iOS/Rocket.xcodeproj -scheme Rocket \
+  -destination 'generic/platform=iOS' -configuration Release \
+  CODE_SIGNING_ALLOWED=NO build
+```
+
+Run these from the repository root. Substitute any installed iPhone simulator running iOS 26 or later. The tests use fictional mail and stubbed service responses. They do not require a live account.
+
+See the [mail designs](../docs/ios/MOCKUPS.md) and [settings designs](../docs/ios/SETTINGS.md).

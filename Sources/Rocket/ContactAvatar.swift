@@ -15,7 +15,7 @@ struct ContactAvatar: View {
     var size: CGFloat = 34
 
     private var initials: String {
-        let words = name.split(whereSeparator: \.isWhitespace)
+        let words = name.prefix { $0 != "·" }.split(whereSeparator: \.isWhitespace)
         return String(words.prefix(2).compactMap(\.first)).uppercased()
     }
 

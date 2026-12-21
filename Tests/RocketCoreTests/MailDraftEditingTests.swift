@@ -76,3 +76,37 @@ import Testing
     try draft.addRequests([duplicate, next], from: snapshot, people: [])
     #expect(draft.record.asks == [ask, next])
 }
+
+@Test func newMessageBlindCopiesAreDraftOnlyAndValidated() throws {
+    var draft = MailDraft()
+    draft.newMessageBcc = "@maya; Pat@Studio.example"
+    #expect(!draft.isEmpty)
+    draft.to = "customer@example.com"
+    draft.cc = "copy@studio.example"
+    draft.from = "me@studio.example"
+    draft.subject = "Proof"
+    draft.text = "Please review"
+    let people = [Identity(name: "Maya", handle: "maya", email: "maya@studio.example")]
+    let saved = try JSONDecoder().decode(MailDraft.self, from: JSONEncoder().encode(draft))
+    #expect(saved == draft)
+    let ready = try draft.prepared(people: people, account: draft.from)
+    #expect(ready.bcc == ["maya@studio.example", "pat@studio.example"])
+    let bytes = try #require(Data(urlEncoded: ready.raw()))
+    #expect(String(decoding: bytes, as: UTF8.self).contains("Bcc: maya@studio.example,\r\n pat@studio.example"))
+    let publicPost = try ready.outgoingPost()
+    #expect(publicPost.mail?.to == [draft.to])
+    #expect(publicPost.mail?.cc == [draft.cc])
+    #expect(!publicPost.readableText.contains("maya@studio.example"))
+    for bad in [draft.to, draft.cc, draft.from, "missing", "a@b.co\r\nBcc: hidden@c.co", "@missing"] {
+        draft.newMessageBcc = bad
+        #expect(throws: Problem.self) { try draft.prepared(people: people, account: draft.from) }
+    }
+    draft.newMessageBcc = "hidden@studio.example"
+    draft.parent = "<parent@studio.example>"
+    draft.thread = "thread"
+    #expect(throws: Problem.self) { try draft.prepared(people: people, account: draft.from) }
+    var legacy = MailDraft()
+    legacy.to = "anna@pine.example"
+    let restored = try JSONDecoder().decode(MailDraft.self, from: JSONEncoder().encode(legacy))
+    #expect(restored.newMessageBcc == nil && restored.bcc.isEmpty)
+}

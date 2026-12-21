@@ -6,10 +6,10 @@ package enum AppleTriage {
     package static var unavailableReason: String? {
         switch SystemLanguageModel.default.availability {
         case .available: nil
-        case .unavailable(.deviceNotEligible): "This Mac doesn’t support Apple Intelligence."
-        case .unavailable(.appleIntelligenceNotEnabled): "Turn on Apple Intelligence in System Settings."
+        case .unavailable(.deviceNotEligible): "This device doesn’t support Apple Intelligence."
+        case .unavailable(.appleIntelligenceNotEnabled): "Turn on Apple Intelligence in Settings."
         case .unavailable(.modelNotReady): "Apple Intelligence is getting ready. Try again later."
-        default: "Apple Intelligence is unavailable on this Mac."
+        default: "Apple Intelligence is unavailable on this device."
         }
     }
 

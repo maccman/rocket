@@ -13,6 +13,7 @@
 <p align="center">
   <a href="https://rocket.app/#demo">Try the demo</a> ·
   <a href="docs/GUIDE.md">User guide</a> ·
+  <a href="iOS/README.md">Build for iPhone and iPad</a> ·
   <a href="https://github.com/maccman/rocket/releases/latest">Release notes</a>
 </p>
 

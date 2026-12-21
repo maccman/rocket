@@ -1,0 +1,254 @@
+import XCTest
+
+@MainActor final class RocketUITests: XCTestCase {
+    private func launch() -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchEnvironment["ROCKET_TEST_INBOX"] = UUID().uuidString
+        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        return app
+    }
+
+    private func capture(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    func testSettings() {
+        let app = launch()
+        let sample = app.buttons["Try the sample inbox"]
+        XCTAssertTrue(sample.waitForExistence(timeout: 10))
+        capture("Welcome")
+        sample.tap()
+        let mailboxes = app.buttons["mailboxes"]
+        XCTAssertTrue(mailboxes.waitForExistence(timeout: 5))
+        capture("Inbox")
+        mailboxes.tap()
+        let settings = app.buttons["Settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        capture("Mailboxes")
+        settings.tap()
+        let inbox = app.buttons["Inbox & Appearance"]
+        XCTAssertTrue(inbox.waitForExistence(timeout: 5))
+        capture("Settings")
+        inbox.tap()
+        XCTAssertTrue(app.switches["Compact rows"].waitForExistence(timeout: 5))
+        capture("Inbox preferences")
+        app.buttons["BackButton"].firstMatch.tap()
+        app.buttons["Writing"].tap()
+        XCTAssertTrue(app.navigationBars["Writing"].waitForExistence(timeout: 5))
+        capture("Writing")
+        app.buttons["BackButton"].firstMatch.tap()
+        app.buttons["Sorting & Priority"].tap()
+        XCTAssertTrue(app.navigationBars["Sorting & Priority"].waitForExistence(timeout: 5))
+        capture("Sorting")
+    }
+
+    private func sampleInbox() -> XCUIApplication {
+        let app = launch()
+        let sample = app.buttons["Try the sample inbox"]
+        XCTAssertTrue(sample.waitForExistence(timeout: 10))
+        sample.tap()
+        XCTAssertTrue(app.buttons["mailboxes"].waitForExistence(timeout: 5))
+        return app
+    }
+
+    func testTeamConversation() {
+        let app = sampleInbox()
+        app.buttons["thread-sample-trail"].tap()
+        let recipients = app.buttons["reply-recipients"]
+        XCTAssertTrue(recipients.waitForExistence(timeout: 5))
+        capture("Team conversation")
+        recipients.tap()
+        XCTAssertTrue(app.navigationBars["Team recipients"].waitForExistence(timeout: 5))
+        capture("Team recipients")
+        app.buttons["Done"].tap()
+        let body = app.descendants(matching: .any)["reply-body"].firstMatch
+        XCTAssertTrue(body.waitForExistence(timeout: 5))
+        body.tap()
+        body.typeText("Let’s check the proofs on Friday.")
+        capture("Team draft")
+        app.buttons["Simulate send"].tap()
+        let undo = app.buttons["Undo"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 3))
+        capture("Undo send")
+        undo.tap()
+        XCTAssertTrue(app.buttons["Simulate send"].waitForExistence(timeout: 3))
+        XCTAssertEqual(body.value as? String, "Let’s check the proofs on Friday.")
+    }
+
+    func testSuggestedReply() {
+        let app = sampleInbox()
+        app.buttons["thread-sample-support"].tap()
+        let review = app.buttons["Review suggested reply"]
+        XCTAssertTrue(review.waitForExistence(timeout: 5))
+        capture("Team and customer")
+        review.tap()
+        XCTAssertTrue(app.staticTexts["Suggested reply"].waitForExistence(timeout: 5))
+        capture("Customer reply")
+        app.buttons["reply-recipients"].tap()
+        XCTAssertTrue(app.buttons["Sender only"].waitForExistence(timeout: 5))
+        capture("Reply recipients")
+        app.buttons["Sender only"].tap()
+        XCTAssertTrue(app.staticTexts["Only the sender will receive your reply."].waitForExistence(timeout: 3))
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["reply-recipients"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["reply-recipients"].label.contains("Bcc"))
+        capture("Sender only")
+    }
+
+    func testNewMessageAndDraftRecovery() {
+        let app = sampleInbox()
+        app.buttons["New message"].firstMatch.tap()
+        let to = app.textFields["compose-To"]
+        XCTAssertTrue(to.waitForExistence(timeout: 5))
+        to.tap()
+        to.typeText("maya")
+        let maya = app.buttons["address-maya@studio.example"]
+        XCTAssertTrue(maya.waitForExistence(timeout: 5))
+        capture("Address suggestions")
+        maya.tap()
+        app.buttons["Cc / Bcc"].tap()
+        let blind = app.textFields["compose-Bcc"]
+        XCTAssertTrue(blind.waitForExistence(timeout: 4))
+        blind.tap()
+        blind.typeText("copy@example.org")
+        let subject = app.textFields["compose-subject"]
+        subject.tap()
+        subject.typeText("Cover proof")
+        let message = app.descendants(matching: .any)["compose-body"].firstMatch
+        message.tap()
+        message.typeText("Does this version work for you?")
+        app.buttons["Hide keyboard"].tap()
+        capture("Compose")
+        app.buttons["Save draft"].tap()
+        XCTAssertTrue(app.buttons["mailboxes"].waitForExistence(timeout: 5))
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.buttons["mailboxes"].waitForExistence(timeout: 10))
+        app.buttons["mailboxes"].tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Drafts'")).firstMatch.tap()
+        let saved = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Cover proof'")).firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: 5))
+        capture("Drafts")
+        saved.tap()
+        XCTAssertTrue(message.waitForExistence(timeout: 5))
+        XCTAssertEqual(message.value as? String, "Does this version work for you?")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'copy@example.org'")).firstMatch.exists)
+    }
+
+    func testSearchOpensMatchingMessage() {
+        let app = sampleInbox()
+        app.buttons["Search mail"].tap()
+        let field = app.textFields["Search mail"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("invoice\n")
+        let hit = app.buttons.matching(identifier: "thread-sample-support")
+        XCTAssertTrue(hit.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertGreaterThan(hit.count, 1)
+        capture("Search")
+        hit.element(boundBy: 1).tap()
+        XCTAssertTrue(app.buttons["More actions"].waitForExistence(timeout: 5))
+        capture("Search result")
+    }
+
+    func testSnoozeAndUndo() {
+        let app = sampleInbox()
+        let row = app.buttons["thread-sample-trail"]
+        row.swipeLeft(velocity: .slow)
+        let snooze = app.buttons["Snooze"]
+        XCTAssertTrue(snooze.waitForExistence(timeout: 5))
+        snooze.tap()
+        let pick = app.buttons["Pick date and time"]
+        XCTAssertTrue(pick.waitForExistence(timeout: 5))
+        capture("Snooze")
+        pick.tap()
+        app.buttons["Snooze"].firstMatch.tap()
+        let undo = app.buttons["Undo"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 3))
+        undo.tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 3))
+    }
+
+    func testPeopleAndMessage() {
+        let app = sampleInbox()
+        app.buttons["mailboxes"].tap()
+        app.buttons["People"].tap()
+        let add = app.buttons["Add person"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        add.tap()
+        let name = app.textFields["Name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Willow Park")
+        app.textFields["Email address"].tap()
+        app.textFields["Email address"].typeText("willow@example.org")
+        app.textFields["@handle"].tap()
+        app.textFields["@handle"].typeText("willow")
+        app.switches["On my team"].switches.firstMatch.tap()
+        app.buttons["Save"].tap()
+        let person = app.buttons["person-willow"]
+        XCTAssertTrue(person.waitForExistence(timeout: 5))
+        capture("People")
+        person.tap()
+        let compose = app.buttons["message-contact"]
+        XCTAssertTrue(compose.waitForExistence(timeout: 5))
+        capture("Contact")
+        compose.tap()
+        XCTAssertTrue(app.navigationBars["New Message"].waitForExistence(timeout: 5))
+        XCTAssertTrue(
+            app.buttons.matching(NSPredicate(format: "label CONTAINS 'willow@example.org'")).firstMatch.exists)
+    }
+
+    private func settings(_ app: XCUIApplication) {
+        app.buttons["mailboxes"].tap()
+        app.buttons["Settings"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+    }
+
+    func testCloudSortingIsOptIn() {
+        let app = sampleInbox()
+        settings(app)
+        app.buttons["Sorting & Priority"].tap()
+        let sort = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sort with'")).firstMatch
+        XCTAssertTrue(sort.waitForExistence(timeout: 5))
+        sort.tap()
+        XCTAssertTrue(app.buttons["Gemini"].waitForExistence(timeout: 5))
+        capture("Sort with")
+        app.buttons["Gemini"].tap()
+        let key = app.secureTextFields["API key"]
+        XCTAssertTrue(key.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Test and save"].isEnabled)
+        XCTAssertFalse(app.switches["Sort new Gmail"].isEnabled)
+        capture("Provider")
+    }
+
+    func testPrivacySearchAndSampleSettings() {
+        let app = sampleInbox()
+        settings(app)
+        app.buttons["Search"].tap()
+        XCTAssertTrue(app.navigationBars["Search"].waitForExistence(timeout: 5))
+        capture("Search settings")
+        app.buttons["BackButton"].firstMatch.tap()
+        app.buttons["Privacy"].tap()
+        XCTAssertTrue(app.switches["Hide in app switcher"].waitForExistence(timeout: 5))
+        capture("Privacy")
+        app.buttons["BackButton"].firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sample Inbox'")).firstMatch.tap()
+        let reset = app.buttons["Reset samples"]
+        XCTAssertTrue(reset.waitForExistence(timeout: 5))
+        capture("Sample settings")
+        reset.tap()
+        XCTAssertTrue(app.alerts.buttons["Reset"].waitForExistence(timeout: 5))
+        capture("Reset")
+        app.alerts.buttons["Cancel"].tap()
+        app.buttons["BackButton"].firstMatch.tap()
+        app.buttons["About Rocket"].tap()
+        XCTAssertTrue(app.navigationBars["About Rocket"].waitForExistence(timeout: 5))
+        capture("About")
+    }
+}

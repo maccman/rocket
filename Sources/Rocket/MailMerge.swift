@@ -20,11 +20,16 @@ extension Model {
     // A full scan is needed on launch, enable, resume or recovery, even if Gmail
     // has no changes. Ordinary imports append just their new rows below.
     var mailReview: MailReview? {
-        guard canPrepareMail, db.preferences.triage.runsOnMac, db.canTriageExistingMail,
-            decisions.retryAfter <= clock
-        else { return nil }
-        let ready = db.activeMailboxes.filter { !keychainRequired.contains($0.id) }
-        return MailReview(engine: db.preferences.triage, accounts: Set(ready.map(\.email)))
+        #if os(iOS)
+            // Mobile users opt in to an explicit batch before processing older mail.
+            return nil
+        #else
+            guard canPrepareMail, db.preferences.triage.runsOnMac, db.canTriageExistingMail,
+                decisions.retryAfter <= clock
+            else { return nil }
+            let ready = db.activeMailboxes.filter { !keychainRequired.contains($0.id) }
+            return MailReview(engine: db.preferences.triage, accounts: Set(ready.map(\.email)))
+        #endif
     }
 
     // A batch can arrive between UI clock ticks. Capture the actual end once

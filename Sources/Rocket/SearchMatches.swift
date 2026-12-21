@@ -18,6 +18,14 @@ struct MatchControls: View {
     let m: Model
     let search: ReaderSearch
 
+    #if os(iOS)
+        private let height: CGFloat = 44
+        private let hitTarget = CGSize(width: 44, height: 44)
+    #else
+        private let height: CGFloat = 30
+        private let hitTarget = CGSize(width: 28, height: 26)
+    #endif
+
     var body: some View {
         HStack(spacing: 2) {
             Text("\(search.index + 1) of \(search.matches.count)").monospacedDigit()
@@ -32,14 +40,14 @@ struct MatchControls: View {
             }
         }
         .font(.callout.weight(.medium)).padding(.trailing, search.matches.count > 1 ? 3 : 10)
-        .frame(height: 30).glassEffect(.regular, in: .capsule).fixedSize()
+        .frame(height: height).glassEffect(.regular, in: .capsule).fixedSize()
     }
 
     private func button(_ name: String, symbol: String, direction: Int) -> some View {
         Button {
             m.selectedMatch = search.adjacent(direction)
         } label: {
-            Image(systemName: symbol).frame(width: 28, height: 26).contentShape(.rect)
+            Image(systemName: symbol).frame(width: hitTarget.width, height: hitTarget.height).contentShape(.rect)
         }
         .buttonStyle(.plain).accessibilityLabel(name)
         .help(name + (direction < 0 ? "  ⇧⌘G" : "  ⌘G"))

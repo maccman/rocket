@@ -12,16 +12,6 @@ extension DecisionAPI {
         }
     }
 
-    fileprivate var setupPage: URL {
-        switch self {
-        case .openAI: URL(string: "https://platform.openai.com/api-keys")!
-        case .jev: URL(string: "https://console.typesafe.ai/keys")!
-        case .gemini: URL(string: "https://aistudio.google.com/apikey")!
-        case .geminiOAuth:
-            URL(string: "https://github.com/maccman/rocket/blob/main/docs/GOOGLE.md#gemini-decision-2")!
-        }
-    }
-
     fileprivate var testNotice: String {
         switch self {
         case .openAI: "Testing sends one example to GPT-6 Luna. OpenAI bills API usage separately from ChatGPT."
