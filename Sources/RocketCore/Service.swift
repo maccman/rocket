@@ -132,6 +132,14 @@ package struct Service: Sendable {
     ) async throws
         -> JSON
     {
+        try JSON(data: await fetch(endpoint, parameters: parameters, additionalQuery: additionalQuery, body: body))
+    }
+
+    // Some Gmail writes return 204 No Content. Keep JSON decoding strict for requests that expect a response.
+    func fetch(
+        _ endpoint: String, parameters: [String: String] = [:], additionalQuery: [URLQueryItem] = [],
+        body: [String: Any]? = nil
+    ) async throws -> Data {
         guard var url = URLComponents(string: endpoint), url.scheme == "https", let host = url.host,
             ["gmail.googleapis.com", "people.googleapis.com"].contains(host),
             !token.isEmpty, !token.contains(where: \.isNewline)
@@ -156,6 +164,6 @@ package struct Service: Sendable {
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")
             req.httpBody = try JSONSerialization.data(withJSONObject: body)
         }
-        return try JSON(data: await transport.fetch(req))
+        return try await transport.fetch(req)
     }
 }

@@ -8,7 +8,11 @@ extension Model {
         var start: Connection?
         defer {
             if let reconnecting { syncing.remove(reconnecting) }
-            if let start { startSync(start, mode: .automatic) }
+            if let start {
+                startSync(start, mode: .automatic)
+            } else if let reconnecting {
+                startGmailArchives(reconnecting)
+            }
         }
         let prior = reconnecting.flatMap { db.mailbox(for: $0) }
         guard reconnecting == nil || prior != nil else { throw Problem("Account disconnected.") }

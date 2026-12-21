@@ -7,8 +7,7 @@ extension Model {
         if route.thread == sent.id, composing == nil, firstMessage == nil, quickLookup == nil {
             move(sent, to: .closed, advance: true)
         } else {
-            decisions.cancel(id: sent.id)
-            edit(sent.id) { $0.move(to: .closed) }
+            applyMove(sent, to: .closed)
         }
     }
 

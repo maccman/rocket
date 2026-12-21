@@ -288,16 +288,32 @@ extension Model {
         move(current, to: .later, until: date, advance: advance && current.bucket != .later)
     }
 
+    // A confirmed Send & Archive can finish after the reader has moved on.
+    // Apply the same move without changing the current selection in that case.
+    @discardableResult
+    func applyMove(_ current: Item, to bucket: Bucket, until: Date? = nil, rule: Rule? = nil) -> Reversal {
+        decisions.cancel(id: current.id)
+        if let rule { db.rules.append(rule) }
+        let change = db.gmailArchiveChange(for: current, to: bucket)
+        var undo = undoableEdit(
+            current, removingRule: rule?.id, fields: \.bucket, \.wake, \.priority, \.reason,
+            \.historyOnly, \.priorityOverride, \.pinned, \.unread, \.archivedGmailIDs
+        ) {
+            $0.move(to: bucket, until: until)
+            if let change { $0.archivedGmailIDs = change.archived ? change.messages : nil }
+        }
+        if let change {
+            undo.gmailArchive = change.reversed
+            queueGmailArchive(change)
+        }
+        return undo
+    }
+
     func move(_ item: Item, to bucket: Bucket, until: Date? = nil, rule: Rule? = nil, advance: Bool = false) {
         guard let current = visibleItem(item.id), current.revision == item.revision else { return }
-        decisions.cancel(id: item.id)
         let list = rows
         let pos = list.firstIndex { $0.id == item.id } ?? 0
-        if let rule { db.rules.append(rule) }
-        let undo = undoableEdit(
-            current, removingRule: rule?.id, fields: \.bucket, \.wake, \.priority, \.reason,
-            \.historyOnly, \.priorityOverride, \.pinned, \.unread
-        ) { $0.move(to: bucket, until: until) }
+        let undo = applyMove(current, to: bucket, until: until, rule: rule)
         if advance {
             // Search refreshes asynchronously. Search and Drafts can still include the moved thread.
             let candidates = searchRequest == nil ? rows : list

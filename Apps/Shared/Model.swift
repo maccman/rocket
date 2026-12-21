@@ -481,6 +481,32 @@ struct ActionNotice: Identifiable {
         db.items[i] = item
     }
 
+    // Keep the single-row update path for the queue and the INBOX label.
+    // Neither affects search text, authorship or links between conversations.
+    func queueGmailArchive(_ change: GmailArchiveChange) {
+        if let i = position(change.itemID) { localEdit = (db.items[i], i) }
+        db.queueGmailArchive(change)
+        startGmailArchives(change.connection)
+    }
+
+    func beginGmailArchive(for connection: Connection) -> GmailArchiveChange? {
+        guard let index = db.pendingGmailArchives?.firstIndex(where: { $0.connection == connection }),
+            var change = db.pendingGmailArchives?[index]
+        else { return nil }
+        if change.attempted { return change }
+        change.attempted = true
+        if let i = position(change.itemID) { localEdit = (db.items[i], i) }
+        db.pendingGmailArchives?[index] = change
+        return change
+    }
+
+    func finishGmailArchive(_ change: GmailArchiveChange, missing: Set<String>) {
+        let i = position(change.itemID)
+        // A linked discussion can also have a cached copy of the latest post on its parent.
+        if let i, cachedIndex?.value.parent[change.itemID] == nil { localEdit = (db.items[i], i) }
+        db.finishGmailArchive(change, at: i, missing: missing)
+    }
+
     private func refresh(_ old: Item, at position: Int, previous: Int) {
         let item = db.items[position]
         if positionsGeneration == previous { positionsGeneration = dbGeneration }

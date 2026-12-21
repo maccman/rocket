@@ -4,9 +4,9 @@ import Testing
 @testable import Rocket
 @testable import RocketCore
 
-@MainActor func withInbox(_ run: (Model) async throws -> Void) async rethrows {
+@MainActor func withInbox(access: AccountAccess = AccountAccess(), _ run: (Model) async throws -> Void) async rethrows {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-    let model = Model(folder: folder)
+    let model = Model(folder: folder, access: access)
     defer {
         model.stop()
         try? FileManager.default.removeItem(at: folder)

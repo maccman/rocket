@@ -79,6 +79,8 @@ package struct Item: Identifiable, Codable, Sendable, Equatable {
     package var changesOnly: Bool?
     package var decision: InboxDecision?
     package var mailAccount: String?
+    // Remember which messages to put back on Reopen, even after a label-only refresh.
+    package var archivedGmailIDs: [String]?
     package var mailSignals: MailSignals?
     var knownCorrespondent: Bool?
     // Set only for this exact Gmail history event or a confirmed send.
@@ -374,6 +376,7 @@ package struct Inbox: Codable, Sendable {
     package var teammates: Set<String>?
     package var directory: [Identity]?
     package var outbox: [MailDraft]?
+    package var pendingGmailArchives: [GmailArchiveChange]?
     package var people: [Identity] { directory ?? [] }
     package init() {}
 

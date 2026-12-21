@@ -17,7 +17,7 @@ struct SendButton<Label: View>: View {
             label()
         }
         .keyboardShortcut(active ? KeyboardShortcut(.return, modifiers: .command) : nil)
-        .help(help + "  ⌘↵\nSend & Archive in Rocket  ⇧⌘↵")
+        .help(help + "  ⌘↵\nSend & Archive  ⇧⌘↵")
         .background {
             InboxKeyMonitor { event in
                 guard active, enabled, event.sendsAndArchives else { return false }
