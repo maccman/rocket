@@ -177,6 +177,49 @@ func foldedReplyKeepsOriginalActionsWithoutAFooter(bubble: Bool) throws {
     #expect(pasteboard.string(forType: .string) == post.text)
 }
 
+@Test(arguments: [CGFloat(396), 750]) @MainActor
+func teamForwardKeepsTheNoteCompactAndRevealsHiddenSearchHits(width: CGFloat) throws {
+    _ = NSApplication.shared
+    var post = Samples.support().posts[1]
+    post.text = """
+        Good news!
+
+        ---------- Forwarded message ---------
+        From: Jordan Kim <jordan@client.example>
+        Date: Tue, Feb 17, 2026 at 2:18 PM
+        Subject: Re: Proof
+
+        Approved.
+
+        On Mon, Feb 16, 2026 at 5:04 PM Maya Chen <maya@studio.example> wrote:
+        > Can you review the cover?
+        """
+    let portraits = Portraits(folder: FileManager.default.temporaryDirectory, permission: nil)
+    func render(_ forward: TeamForward?, search: SearchPhrase? = nil) throws -> (text: String, height: CGFloat) {
+        let host = NSHostingView(
+            rootView: ChatBubble(post: post, name: "Maya Chen", agent: false)
+                .modifier(TeamForwardReader(post: post, name: "Maya Chen", forward: forward, chat: true))
+                .environment(portraits).environment(\.messageSearch, search)
+                .frame(width: width))
+        host.setFrameSize(host.fittingSize)
+        host.layoutSubtreeIfNeeded()
+        let view = try #require(reader(in: host))
+        return (view.string, host.bounds.height)
+    }
+    let compact = try render(nil)
+    let preview = try render(TeamForward(post))
+    #expect(preview.text == "Good news!")
+    let ambiguous = post.text.replacingOccurrences(of: "5:04 PM", with: "unknown time")
+    let search = try #require(SearchPhrase("review the cover"))
+    let hit = try render(TeamForward(post, search: search), search: search)
+    #expect(hit.text == post.text)
+    post.text = ambiguous
+    let fallback = try render(TeamForward(post))
+    #expect(fallback.text == "Good news!")
+    #expect(fallback.height > compact.height)
+    #expect(preview.height > fallback.height)
+}
+
 @Test @MainActor func wrappedListsAlignWithTheirTextAndStaySelectableTogether() throws {
     _ = NSApplication.shared
     let raw = """

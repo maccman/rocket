@@ -244,6 +244,8 @@ package struct Conversation {
             && first.attachments.isEmpty && next.attachments.isEmpty
             && Calendar.current.isDate(earlier.date, inSameDayAs: later.date)
             && internalPost(earlier) && internalPost(later)
+            && ForwardedEmail.dividerRange(in: earlier.messageText) == nil
+            && ForwardedEmail.dividerRange(in: later.messageText) == nil
     }
 
     package func contact(_ post: Post) -> Identity? {
