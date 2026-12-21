@@ -162,7 +162,10 @@ import Observation
             return
         }
         if let i = pending.firstIndex(where: { $0.input == input }) {
-            pending[i].live = true
+            guard !pending[i].live else { return }
+            var listing = pending.remove(at: i)
+            listing.live = true
+            insert(listing)
             return
         }
         remove(id: input.id)
@@ -173,7 +176,7 @@ import Observation
         // Keep new alerts first, then other live arrivals, then existing mail.
         if job.input.source.agent, let i = pending.firstIndex(where: { !$0.input.source.agent }) {
             pending.insert(job, at: i)
-        } else if !job.existing, let i = pending.firstIndex(where: { $0.existing }) {
+        } else if job.live, let i = pending.firstIndex(where: { !$0.live }) {
             pending.insert(job, at: i)
         } else {
             pending.append(job)
@@ -262,7 +265,7 @@ import Observation
     private func updateProgress() {
         count = active.count + pending.count
         processingCount = active.count
-        var live = Set(pending.lazy.compactMap(\.liveGmailID))
+        var live = Set(pending.lazy.prefix(while: \.live).compactMap(\.liveGmailID))
         live.formUnion(active.values.lazy.compactMap(\.job.liveGmailID))
         liveGmailIDs = live
         if existingMail?.running == true {

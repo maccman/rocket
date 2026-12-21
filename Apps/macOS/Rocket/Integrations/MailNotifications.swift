@@ -139,7 +139,9 @@ extension Model {
             // The reader can regain focus while sorting or requesting access.
             // Give it time to mark a visible reply read before posting.
             if model?.canReadReply == true, model?.route.thread == thread {
+                let reading = revisions[thread]
                 try? await Task.sleep(for: .milliseconds(700))
+                if revisions[thread] != reading { continue }
             }
             // A new delivery or a retry can have started another review.
             if decisions.liveGmailIDs.contains(thread) { continue }

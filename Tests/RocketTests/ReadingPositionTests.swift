@@ -96,6 +96,10 @@ private struct SampleReader: View {
         // The reader can regain focus while the system is checking permission.
         model.appActive = false
         notifications.onNextAuthorization = { model.appActive = true }
+        try receive("quick", "One more question.")
+        try await waitForRead(model)
+        // The second reply needs its own time on screen, even if the first
+        // alert is still waiting for the reader.
         try receive("second", "Please keep the original invoice number.")
         #expect(model.rows.first?.unread == true && model.overview.priorityUnread == 1)
         try await waitForRead(model)
