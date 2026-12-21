@@ -308,13 +308,14 @@ struct RootView: View {
 
     var body: some View {
         windowContent
-            .onChange(of: model.overview.dockUnread, initial: true) { _, count in
+            .onChange(of: model.dockUnread, initial: true) { _, count in
                 NSApp.dockTile.badgeLabel = count == 0 ? nil : String(count)
             }
             .onChange(of: model.dbGeneration) {
                 // Reading one thread and receiving another can leave the badge unchanged.
-                model.mailNotifications?.removeRead()
+                model.mailNotifications?.removeStale()
             }
+            .onChange(of: model.clock) { model.mailNotifications?.removeStale() }
             .onChange(of: model.canNotifyAboutMail, initial: true) { _, ready in
                 if ready { model.mailNotifications?.requestAccess() }
             }

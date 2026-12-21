@@ -1,14 +1,27 @@
 import Foundation
+import Observation
 import RocketCore
 import UserNotifications
 
 extension Model {
+    // The first local guess can change in either direction during triage.
+    // Exclude only in-flight deliveries, without scanning the entire inbox.
+    var dockUnread: Int {
+        overview.dockUnread - decisions.liveGmailIDs.count { isUnreadPriority($0) }
+    }
+
+    fileprivate func isUnreadPriority(_ thread: String) -> Bool {
+        guard let root = visibleItem(thread), !root.sample, root.unread else { return false }
+        return inboxFocus.includes(root, at: clock)
+    }
+
     var canNotifyAboutMail: Bool {
         writable && setupStep == nil && !db.activeMailboxes.isEmpty
     }
 
     var notificationToOpen: String? {
         guard let notificationThread, !composeImport.busy, setupStep == nil else { return nil }
+        if let composing, delivery?.draftID == composing.id { return nil }
         return notificationThread
     }
 
@@ -59,7 +72,7 @@ extension Model {
             let threads = notices.map(\.request.identifier).filter { $0.hasPrefix("gmail:") }
             Task { @MainActor in
                 notifications.delivered.formUnion(threads)
-                notifications.removeRead()
+                notifications.removeStale()
             }
         }
     }
@@ -91,20 +104,38 @@ extension Model {
 
     func enqueue(_ arrivals: [String]) {
         guard let model, model.canNotifyAboutMail else { return }
+        let decisions = model.decisions
+        // A linked discussion and its parent can both arrive in one sync.
+        // A newer sent copy in either thread is not an incoming candidate.
+        var candidates = [String: Item]()
         for id in arrivals {
             let thread = model.conversations.parent[id] ?? id
-            guard let arrival = delivery(id, in: thread) else { continue }
-            let revision = arrival.item.revision
+            guard let arrival = delivery(id, in: thread),
+                decisions.liveGmailIDs.contains(thread) || model.isUnreadPriority(thread)
+            else { continue }
+            if let prior = candidates[thread], prior.date > arrival.item.date { continue }
+            candidates[thread] = arrival.item
+        }
+        for (thread, arrival) in candidates {
+            let id = arrival.id
+            let revision = arrival.revision
             let reading = model.canReadReply && model.route.thread == thread
-            let access = requestAccess()
             pending[thread]?.cancel()
             pending[thread] = Task { [weak self] in
                 guard let self else { return }
                 defer { if !Task.isCancelled { pending[thread] = nil } }
+                if decisions.liveGmailIDs.contains(thread) {
+                    let sorting = Observations { decisions.liveGmailIDs.contains(thread) }
+                    for await busy in sorting {
+                        if !busy || Task.isCancelled { break }
+                    }
+                }
+                guard !Task.isCancelled, self.model?.isUnreadPriority(thread) == true else { return }
+                let access = requestAccess()
                 // Let the reader mark a visible reply read. A reply below the
                 // fold or behind a sheet still deserves a banner.
                 if reading { try? await Task.sleep(for: .milliseconds(700)) }
-                guard await access.value, !Task.isCancelled,
+                guard await access.value, !Task.isCancelled, self.model?.isUnreadPriority(thread) == true,
                     let (item, subject) = delivery(id, in: thread), item.revision == revision
                 else { return }
                 let content = UNMutableNotificationContent()
@@ -115,7 +146,7 @@ extension Model {
                 do {
                     try await post(request)
                     delivered.insert(thread)
-                    removeRead()
+                    removeStale()
                 } catch { self.model?.notify("Couldn’t show a new mail notification") }
             }
         }
@@ -125,17 +156,14 @@ extension Model {
         guard let model, model.canNotifyAboutMail, let item = model.lookup(id),
             let box = model.db.mailbox(for: item.mailAccount), !model.paused(box.id),
             let subject = item.mailNotificationSubject, let root = model.visibleItem(thread),
-            root.unread, root.inInbox, model.conversations.latest(in: root)?.id == item.revision
+            root.unread, root.inInbox, (model.conversations.parent[id] ?? id) == thread
         else { return nil }
         return (item, subject)
     }
 
-    func removeRead() {
+    func removeStale() {
         guard let model, model.writable, !delivered.isEmpty else { return }
-        let stale = delivered.filter { id in
-            guard let root = model.visibleItem(id) else { return true }
-            return !root.unread || !root.inInbox
-        }
+        let stale = delivered.filter { !model.isUnreadPriority($0) }
         guard !stale.isEmpty else { return }
         delivered.subtract(stale)
         remove(Array(stale))

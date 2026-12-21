@@ -119,11 +119,11 @@ extension Model {
             decisions.cancel(id: id)
             edit(id) { $0.receiveTeamReply(isNew: hasNewReply) }
         }
-        if !confirmed.isEmpty { mailNotifications?.enqueue(confirmed) }
         let roots = changed.filter { index.parent[$0] == nil }
         let delivered = arrivals.map { roots.intersection($0) } ?? roots
         let eligible = roots.filter { index.discussions[$0] == nil }
         classify(eligible.intersection(delivered))
+        if !confirmed.isEmpty { mailNotifications?.enqueue(confirmed) }
         if let review = mailReview, decisions.existingMail?.stopped != true {
             // The 30-day download mixes imported threads with live arrivals.
             // Only the first page of the connection has batch.initial set.

@@ -40,11 +40,11 @@ Rocket keeps a local history even if a message disappears from Gmail. Archiving 
 
 Team discussions and shared requests travel by email. Each teammate sees the messages their own account received or sent. [How Rocket combines the threads](CONVERSATIONS.md#how-the-timeline-is-assembled)
 
-### Dock badge and new mail alerts
+### Dock badge and Priority alerts
 
-The Dock badge counts unread conversations in **All** across your accounts, even while you’re looking at **Priority** or filtering by account. A linked team discussion counts once with its conversation. Sample messages don’t count.
+The Dock badge counts unread **Priority** conversations across all accounts, including those beyond the first 12. Switching views or filtering by account doesn’t change the count. A linked team discussion counts once with its conversation. Sample messages don’t count.
 
-Choose **Allow** when macOS asks about notifications. Keep the inbox window open, including in the background. When Rocket syncs a new unread Gmail message, click its banner to open the conversation. Importing older mail can change the count without sending alerts.
+Choose **Allow** when macOS asks about notifications. Keep the inbox window open, including in the background. Rocket waits for sorting to finish before alerting you to new unread Gmail messages in **Priority**. Click a banner to open the conversation. Importing older mail or moving a conversation into Priority can change the count without sending an alert.
 
 To change banners, sounds, previews or the badge, open **System Settings → Notifications → Rocket**. If alerts are quiet, check Focus and make sure **Settings → General → Check for messages** in Rocket is set to **Automatically**.
 

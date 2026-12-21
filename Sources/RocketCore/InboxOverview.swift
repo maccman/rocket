@@ -25,8 +25,10 @@ package struct InboxOverview: Equatable {
     private mutating func count(_ item: Item, by delta: Int, focus: InboxFocus, now: Date) {
         if item.inInbox {
             unread += delta
-            if !item.sample { dockUnread += delta }
-            if focus.includes(item, at: now) { priorityUnread += delta }
+            if focus.includes(item, at: now) {
+                priorityUnread += delta
+                if !item.sample { dockUnread += delta }
+            }
         }
         switch item.mailKind {
         case .newsletter: newslettersUnread += delta
