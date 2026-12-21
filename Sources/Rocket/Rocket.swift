@@ -271,7 +271,7 @@ struct RootView: View {
         }
     }
 
-    var body: some View {
+    private var windowContent: some View {
         mainContent
             .onOpenURL { model.handleOpenURL($0) }
             .onChange(of: model.db.mcpAccounts, initial: true) { model.configureMCP() }
@@ -304,6 +304,10 @@ struct RootView: View {
                 model.scheduleIndex()
             }
             .onDisappear { model.stop() }
+    }
+
+    var body: some View {
+        windowContent
             .onChange(of: model.overview.dockUnread, initial: true) { _, count in
                 NSApp.dockTile.badgeLabel = count == 0 ? nil : String(count)
             }
