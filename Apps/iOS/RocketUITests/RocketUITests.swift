@@ -362,12 +362,21 @@ import XCTest
 
     func testConnectGmailIntro() {
         let app = launch()
-        let connect = app.buttons["Connect Gmail"]
-        XCTAssertTrue(connect.waitForExistence(timeout: 10))
-        connect.tap()
+        let setup = app.buttons["Gmail setup"]
+        XCTAssertTrue(app.buttons["Try the sample inbox"].waitForExistence(timeout: 10))
+        let preview = setup.exists
+        (preview ? setup : app.buttons["Connect Gmail"]).tap()
         XCTAssertTrue(app.staticTexts["Add a Gmail account"].waitForExistence(timeout: 5))
         capture("Connect")
         XCTAssertFalse(app.buttons["Import credentials"].exists)
+        if preview {
+            XCTAssertFalse(app.buttons["Sign in with Google"].exists)
+            let sample = app.buttons["sample-from-gmail"]
+            reveal(sample, in: app)
+            if !sample.isHittable { app.swipeUp() }
+            sample.tap()
+            XCTAssertTrue(app.buttons["mailboxes"].waitForExistence(timeout: 5))
+        }
     }
 
     func testTeamMentionsAndSeparateDrafts() {

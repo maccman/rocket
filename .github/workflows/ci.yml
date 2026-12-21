@@ -67,7 +67,7 @@ jobs:
       - name: Build for iPhone and iPad
         run: |
           xcodebuild -version
-          xcodebuild -quiet -project iOS/Rocket.xcodeproj -scheme Rocket \
+          xcodebuild -quiet -project Apps/iOS/Rocket.xcodeproj -scheme Rocket-iOS \
             -destination 'generic/platform=iOS' -configuration Release \
             CODE_SIGNING_ALLOWED=NO SWIFT_TREAT_WARNINGS_AS_ERRORS=YES build
       - name: Test with the sample inbox
@@ -86,7 +86,7 @@ jobs:
           ')
           # Finish first-boot migrations before XCTest starts driving the interface.
           xcrun simctl bootstatus "$simulator" -b
-          xcodebuild -project iOS/Rocket.xcodeproj -scheme Rocket \
+          xcodebuild -project Apps/iOS/Rocket.xcodeproj -scheme Rocket-iOS \
             -destination "platform=iOS Simulator,id=$simulator" \
             -resultBundlePath "$RUNNER_TEMP/Rocket-iOS.xcresult" \
             -parallel-testing-enabled NO SWIFT_TREAT_WARNINGS_AS_ERRORS=YES test

@@ -6,6 +6,8 @@ import SwiftUI
 /// A single authorization attempt. The system browser owns the callback, and the
 /// code exchange must use the verifier that produced this attempt's challenge.
 struct GoogleSignIn {
+    static let isConfigured = GoogleSignIn() != nil
+
     let clientID: String
     let scheme: String
     let state: String
@@ -87,9 +89,14 @@ struct ConnectGmail: View {
                         .font(.title2.bold())
                     if let reconnecting, let mailbox = m.db.mailbox(for: reconnecting) {
                         Text(verbatim: mailbox.email).foregroundStyle(.secondary)
-                    } else {
+                    } else if GoogleSignIn.isConfigured {
                         Text("Choose what to share with Rocket in Google’s sign-in window.")
                             .foregroundStyle(.secondary)
+                    } else {
+                        Text(
+                            "This preview uses fictional mail. To sign in, install a build configured with a Google iOS client ID."
+                        )
+                        .foregroundStyle(.secondary)
                     }
                 }.multilineTextAlignment(.center)
                 VStack(alignment: .leading, spacing: 20) {
@@ -118,21 +125,13 @@ struct ConnectGmail: View {
                     }
                     .buttonStyle(.plain).accessibilityLabel("Sign in with Google")
                     .disabled(!m.writable || m.restoringGmail)
-                } else {
-                    ContentUnavailableView {
-                        Label("Gmail setup required", systemImage: "key")
-                    } description: {
-                        Text(
-                            "This build needs a Google iOS client ID. Follow the setup in iOS/README.md and rebuild to sign in."
-                        )
-                    } actions: {
-                        if m.db.mailboxes.isEmpty {
-                            Button("Try the sample inbox") {
-                                m.finishWelcome(samples: true)
-                                dismiss()
-                            }
-                        }
+                } else if m.db.mailboxes.isEmpty {
+                    Button("Try the sample inbox") {
+                        m.finishWelcome(samples: true)
+                        dismiss()
                     }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("sample-from-gmail")
                 }
             }.padding(20).frame(maxWidth: 540)
         }

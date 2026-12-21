@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "Rocket",
+    "slug": "rocket",
+    "owner": "maccman",
+    "version": "1.0.0",
+    "ios": {
+      "appleTeamId": "789ULN5MZB",
+      "supportsTablet": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "f4a6bc23-daa0-4b68-be88-a197b5714593"
+      }
+    }
+  }
+}

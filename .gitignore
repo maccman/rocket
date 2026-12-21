@@ -14,4 +14,10 @@ build/
 client_secret*.json
 GoogleDesktopClient.json
 xcuserdata/
-iOS/Local.xcconfig
+Apps/iOS/Local.xcconfig
+!Apps/.eas/build/
+.expo/
+node_modules/
+*.mobileprovision
+*.ipa
+*.xcarchive/

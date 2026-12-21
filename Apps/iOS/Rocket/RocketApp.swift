@@ -183,6 +183,14 @@ private struct Welcome: View {
     @Environment(\.colorScheme) private var scheme
     @State private var connecting = false
 
+    private func start(gmail: Bool) {
+        if gmail {
+            connecting = true
+        } else {
+            m.finishWelcome(samples: true)
+        }
+    }
+
     var body: some View {
         GeometryReader { proxy in
             ScrollView {
@@ -198,20 +206,22 @@ private struct Welcome: View {
                         .accessibilityAddTraits(.isHeader)
                     Text("Email that feels like chat.").font(.title3).foregroundStyle(.secondary)
                     Spacer(minLength: 30)
+                    let canSignIn = GoogleSignIn.isConfigured
                     Button {
-                        connecting = true
+                        start(gmail: canSignIn)
                     } label: {
                         HStack {
-                            Text("Connect Gmail")
-                            Image(systemName: "arrow.right")
+                            Text(canSignIn ? "Connect Gmail" : "Try the sample inbox")
+                            Image(systemName: "arrow.right").accessibilityHidden(true)
                         }.font(.headline).frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .buttonStyle(.borderedProminent).tint(Color(red: 0.85, green: 0.12, blue: 0.21))
                     .buttonBorderShape(.capsule)
                     Button {
-                        m.finishWelcome(samples: true)
+                        start(gmail: !canSignIn)
                     } label: {
-                        Text("Try the sample inbox").fontWeight(.medium).frame(minHeight: 48)
+                        Text(canSignIn ? "Try the sample inbox" : "Gmail setup").fontWeight(.medium).frame(
+                            minHeight: 48)
                     }.buttonStyle(.plain).padding(.top, 4)
                 }
                 .frame(maxWidth: 420)

@@ -1,6 +1,6 @@
 # Rocket for iPhone and iPad
 
-Open [Rocket.xcodeproj](Rocket.xcodeproj) in Xcode 26 or later. Choose the **Rocket** scheme, an iPhone or iPad running iOS or iPadOS 26 or later, and **Run**. A simulator needs no signing team, Gmail account or provider key. All shared source files and artwork come from this repository.
+Open [Rocket.xcodeproj](Rocket.xcodeproj) in Xcode 26 or later. Choose the **Rocket-iOS** scheme, an iPhone or iPad running iOS or iPadOS 26 or later, and **Run**. A simulator needs no signing team, Gmail account or provider key. All shared source files and artwork come from this repository.
 
 <p align="center">
   <img src="Screenshots/inbox.webp" width="31%" alt="The Priority inbox with search and compose at the bottom.">
@@ -30,7 +30,7 @@ In **Archive**, open **Paper stock**. Tap the two-message preview above Maya’s
 
 1. Choose a unique app bundle identifier. In Google Cloud, enable the Gmail API and People API, configure the OAuth consent screen, and add your account as a test user if the project is in testing.
 2. [Create an iOS OAuth client](https://developers.google.com/identity/sign-in/ios/start-integrating) for that exact bundle identifier. Copy the part before `.apps.googleusercontent.com` from its client ID. For example, the prefix of `123-example.apps.googleusercontent.com` is `123-example`.
-3. Create an untracked `iOS/Local.xcconfig` alongside [Configuration.xcconfig](Configuration.xcconfig). Replace these example values. Include your signing team for a physical device.
+3. Create an untracked `Apps/iOS/Local.xcconfig` alongside [Configuration.xcconfig](Configuration.xcconfig). Replace these example values. Include your signing team for a physical device.
 
 ```xcconfig
 ROCKET_BUNDLE_ID = org.example.Rocket
@@ -53,17 +53,17 @@ The app derives both the client ID and the callback scheme from the same build s
 
 ## Build and test
 
-The Xcode project compiles [RocketCore](../Sources/RocketCore) as a static library and shares [mail, identity, sync, delivery and search code](../Sources/Rocket) with the Mac app. The SwiftUI views, system sign-in, lifecycle and language model adapters live under [Rocket](Rocket). The Mac app continues to build through Swift Package Manager.
+The Xcode project compiles [RocketCore](../../Sources/RocketCore) as a static library and shares [mail, identity, sync, delivery and search code](../Shared) with the Mac app. The SwiftUI views, system sign-in, lifecycle and language model adapters live under [Rocket](Rocket). The Mac app continues to build through Swift Package Manager.
 
 ```sh
-xcodebuild -project iOS/Rocket.xcodeproj -scheme Rocket \
+xcodebuild -project Apps/iOS/Rocket.xcodeproj -scheme Rocket-iOS \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
   -parallel-testing-enabled NO test
-xcodebuild -project iOS/Rocket.xcodeproj -scheme Rocket \
+xcodebuild -project Apps/iOS/Rocket.xcodeproj -scheme Rocket-iOS \
   -destination 'generic/platform=iOS' -configuration Release \
   CODE_SIGNING_ALLOWED=NO build
 ```
 
 Run these from the repository root. Substitute any installed iPhone simulator running iOS 26 or later. The tests use fictional mail and stubbed service responses. They do not require a live account.
 
-See the [mail designs](../docs/ios/MOCKUPS.md) and [settings designs](../docs/ios/SETTINGS.md).
+See the [mail designs](../../docs/ios/MOCKUPS.md) and [settings designs](../../docs/ios/SETTINGS.md).

@@ -23,6 +23,9 @@ let package = Package(
             dependencies: [
                 "RocketCore", "RocketMetal", "LoginKeychain", .product(name: "Sparkle", package: "Sparkle"),
             ],
+            path: "Apps",
+            exclude: ["iOS", "app.json", "eas.json", "package.json"],
+            sources: ["macOS/Rocket", "Shared"],
             linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]
         ),
         .testTarget(name: "RocketCoreTests", dependencies: ["RocketCore"]),

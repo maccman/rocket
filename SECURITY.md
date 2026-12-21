@@ -4,7 +4,7 @@ Rocket connects directly to the services you choose. There is no Rocket cloud se
 
 ## iPhone and iPad
 
-The [iOS app](iOS/README.md) uses the system sign-in window and a Google iOS client with PKCE. It stores Google credentials and optional sorting keys in Keychain using `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`. The local mailbox includes message text, drafts, notes, search data and rules. Rocket requests complete file protection for its database and attachment previews and excludes the mailbox folder from backup. Copies you export or share are independent. By default, Rocket covers its window in the app switcher.
+The [iOS app](Apps/iOS/README.md) uses the system sign-in window and a Google iOS client with PKCE. It stores Google credentials and optional sorting keys in Keychain using `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`. The local mailbox includes message text, drafts, notes, search data and rules. Rocket requests complete file protection for its database and attachment previews and excludes the mailbox folder from backup. Copies you export or share are independent. By default, Rocket covers its window in the app switcher.
 
 Search starts on the device. **Search Gmail** sends the query to Google. Google contact permissions and device contact photos are separate choices. Rocket uses device models for its own writing suggestions. The iOS app has no command runner, local agent server or unattended agent hooks.
 

@@ -128,7 +128,7 @@ struct AboutRocket: View {
                 Text(version).font(.subheadline).foregroundStyle(.secondary)
             }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
             Section {
-                resource("User guide", "book.fill", .blue, "blob/main/iOS/README.md")
+                resource("User guide", "book.fill", .blue, "blob/main/Apps/iOS/README.md")
                 resource("Source code", "chevron.left.forwardslash.chevron.right", .indigo, "")
                 resource("Report an issue", "bubble.left.and.bubble.right.fill", .teal, "issues/new")
             }

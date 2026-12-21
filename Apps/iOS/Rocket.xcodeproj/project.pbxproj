@@ -7,47 +7,18 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		0045163DB831AD227ECC3574 /* Lookup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 834903616FAEA2797CAD8B95 /* Lookup.swift */; };
-		0F57E716F33E65DAFEF9DD43 /* AccountConnections.swift in Sources */ = {isa = PBXBuildFile; fileRef = 250B5F7E96C9F16767764AF7 /* AccountConnections.swift */; };
-		16E376264244F2AFE1AF2551 /* MailboxNavigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23724F08F5C00869E2125722 /* MailboxNavigation.swift */; };
 		254CDA920FA753791214315F /* icon.png in Resources */ = {isa = PBXBuildFile; fileRef = CE7166D99745E2448CBCCACD /* icon.png */; };
 		29CF328AC7B65F314F97E0BE /* WelcomeDark@2x.png in Resources */ = {isa = PBXBuildFile; fileRef = 161C5B306D055205F82AF0DC /* WelcomeDark@2x.png */; };
-		2A9C5620E85EBD8473D809E8 /* Model.swift in Sources */ = {isa = PBXBuildFile; fileRef = A371F43F0EE564399F439A4F /* Model.swift */; };
-		310D4B8B92C4048C4D68E7B4 /* BubbleShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A9EA67711FBDFE5BF09A068 /* BubbleShape.swift */; };
-		3FF346B38644266836A9F5C4 /* ContactAvatar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FA5647E6FC212F3ED7A4684 /* ContactAvatar.swift */; };
-		4B350604E04FF860EAF54979 /* InlineReply.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60084CF49E9C5BCE08567EF9 /* InlineReply.swift */; };
-		4C97366915C7EAAFF812D150 /* OutgoingMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24254F58961230DC56001162 /* OutgoingMessage.swift */; };
 		5602385FB826A2FD0990BCDD /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1746D0FD6CD7A8453C56B9BA /* Foundation.framework */; };
-		59F3848535F2CB8110FB55F1 /* AttachmentQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8DF1E6AA8D3E2596085EAAB /* AttachmentQueue.swift */; };
-		5C48452ABCF164BF09C329B4 /* Credentials.swift in Sources */ = {isa = PBXBuildFile; fileRef = 341449E9C9DDB92DD5A76FD6 /* Credentials.swift */; };
-		5D88C26D87DACA27249C71AE /* DraftRecovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8819F6B2F1ADE86AAAEF3159 /* DraftRecovery.swift */; };
-		674DBB5AA9AEAD7D3EB97862 /* AttachmentStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C75A5BF7C627AC5432FF85C2 /* AttachmentStore.swift */; };
 		6A89A68F5B00F55A4A67613D /* ContactDusk.jpg in Resources */ = {isa = PBXBuildFile; fileRef = CF13897CBE6A78F1C6D335B0 /* ContactDusk.jpg */; };
 		74A66A6DF3D209A09B82D6B2 /* Welcome@2x.png in Resources */ = {isa = PBXBuildFile; fileRef = 0741C2B16A9F5B1652D76F81 /* Welcome@2x.png */; };
-		7BAA1D2945F60E9678A14DAA /* Portraits.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6710C3BAC57948999AFEC58 /* Portraits.swift */; };
-		7BDD5BD21051EA723B70673D /* ContactNames.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDACCB164C9F15E3C22A6C2D /* ContactNames.swift */; };
-		7F3D99F29561CE36F537A32A /* MailMerge.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1D864E3F18BB0E6B1DBC8EA /* MailMerge.swift */; };
-		809DAC2BFCE073BA22C9601B /* Shortcut.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E8A58AC96F35D8320A0FE36 /* Shortcut.swift */; };
-		846E6B7DADD9E21E3CE23232 /* SearchMatches.swift in Sources */ = {isa = PBXBuildFile; fileRef = E54A7BF98B908E2C66563DCB /* SearchMatches.swift */; };
 		8F99516B65AC89FA6A348046 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 7967BE35B05DAF5652DC02A4 /* AppIcon.icon */; };
-		9876F1CA8D728A97238CDD5E /* Undo.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE1A49977AF28ED88ADF60E4 /* Undo.swift */; };
 		995A412AA37C0C703F3CDDF9 /* ContactDawn.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 578B3A55F0742AD2D4259CF3 /* ContactDawn.jpg */; };
-		9AEB529CB002C65C139FD1F7 /* MailTypography.swift in Sources */ = {isa = PBXBuildFile; fileRef = 402AB1EC06C65AC2AE13439D /* MailTypography.swift */; };
-		9E7E3F22228C9C71E4A71C64 /* TriageAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = D97F8918D3944C0D4BA7C4ED /* TriageAccess.swift */; };
 		A55CA642917D2F59A1C35EFE /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1746D0FD6CD7A8453C56B9BA /* Foundation.framework */; };
-		B45F51F0EA9F43B75ECC9CC8 /* SearchResults.swift in Sources */ = {isa = PBXBuildFile; fileRef = B626FDF0E97049296778A313 /* SearchResults.swift */; };
-		B593E0FC79874022054778F7 /* Sync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 207E422342A36D9F6242E4FA /* Sync.swift */; };
 		BCC4E3B43EED50E8EFF3783E /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1746D0FD6CD7A8453C56B9BA /* Foundation.framework */; };
 		C56B89D9352D4E9E063930C8 /* libRocketCore.a in Frameworks */ = {isa = PBXBuildFile; fileRef = BAD6EF071D66C0247A2B0568 /* libRocketCore.a */; };
-		CF1907D97893DBD378766AD7 /* SyncSchedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AF0D7831540388696181F4F /* SyncSchedule.swift */; };
-		DC1341308175D6451FC16BBC /* Navigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61FD44A4F2B32AFFC5BD168A /* Navigation.swift */; };
 		E497EE422578FC07BECFB38C /* GoogleSignInDark@2x.png in Resources */ = {isa = PBXBuildFile; fileRef = 6A81B82B7FC7CD0DAB752967 /* GoogleSignInDark@2x.png */; };
-		EBEF19C0AF63B79053A8875A /* Summaries.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E0A75EA0BE6739B29694B3B /* Summaries.swift */; };
-		F0247CC237C979666F86DF8D /* ComposeActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 615817DE078938B8BBBD0DFB /* ComposeActions.swift */; };
 		F0BF350167A2DC201A80F49E /* GoogleSignInLight@2x.png in Resources */ = {isa = PBXBuildFile; fileRef = 21654EDB651D253C0E94ED9B /* GoogleSignInLight@2x.png */; };
-		F40BF0F2F2B10880135C1890 /* Delivery.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACEE8B93ADFA0C345A6324A7 /* Delivery.swift */; };
-		F5D564E20657CF8659BC42EA /* GmailSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D22AD9C0A62D2EC584218BE /* GmailSearch.swift */; };
-		FCC5E9ED64EF2A2A16F244C9 /* AgentActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7B38B0396D55F9CE9BC2BFF /* AgentActions.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -57,13 +28,6 @@
 			proxyType = 1;
 			remoteGlobalIDString = 1D9D71154F9881033030DA98;
 			remoteInfo = Rocket;
-		};
-		8132059292342D993F8BEB5B /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = 306AF83504AD40123DB057CE /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = 15E339F2BB5D3BBE7DE69D4D;
-			remoteInfo = RocketCore;
 		};
 		DDDD2CF4428FD5094A53F6E4 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -78,51 +42,22 @@
 		0741C2B16A9F5B1652D76F81 /* Welcome@2x.png */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = image.png; name = "Welcome@2x.png"; path = "Onboarding/Welcome@2x.png"; sourceTree = "<group>"; };
 		161C5B306D055205F82AF0DC /* WelcomeDark@2x.png */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = image.png; name = "WelcomeDark@2x.png"; path = "Onboarding/WelcomeDark@2x.png"; sourceTree = "<group>"; };
 		1746D0FD6CD7A8453C56B9BA /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
-		1E0A75EA0BE6739B29694B3B /* Summaries.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Summaries.swift; sourceTree = "<group>"; };
-		207E422342A36D9F6242E4FA /* Sync.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Sync.swift; sourceTree = "<group>"; };
 		21654EDB651D253C0E94ED9B /* GoogleSignInLight@2x.png */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = image.png; name = "GoogleSignInLight@2x.png"; path = "Marks/GoogleSignInLight@2x.png"; sourceTree = "<group>"; };
-		23724F08F5C00869E2125722 /* MailboxNavigation.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MailboxNavigation.swift; sourceTree = "<group>"; };
-		24254F58961230DC56001162 /* OutgoingMessage.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OutgoingMessage.swift; sourceTree = "<group>"; };
-		250B5F7E96C9F16767764AF7 /* AccountConnections.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AccountConnections.swift; sourceTree = "<group>"; };
 		33DBE1775BF3176D67F0A54B /* Rocket.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Rocket.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		341449E9C9DDB92DD5A76FD6 /* Credentials.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Credentials.swift; sourceTree = "<group>"; };
-		3E8A58AC96F35D8320A0FE36 /* Shortcut.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Shortcut.swift; sourceTree = "<group>"; };
-		402AB1EC06C65AC2AE13439D /* MailTypography.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MailTypography.swift; sourceTree = "<group>"; };
 		578B3A55F0742AD2D4259CF3 /* ContactDawn.jpg */ = {isa = PBXFileReference; includeInIndex = 1; path = ContactDawn.jpg; sourceTree = "<group>"; };
-		5AF0D7831540388696181F4F /* SyncSchedule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SyncSchedule.swift; sourceTree = "<group>"; };
-		60084CF49E9C5BCE08567EF9 /* InlineReply.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InlineReply.swift; sourceTree = "<group>"; };
-		615817DE078938B8BBBD0DFB /* ComposeActions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ComposeActions.swift; sourceTree = "<group>"; };
-		61FD44A4F2B32AFFC5BD168A /* Navigation.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Navigation.swift; sourceTree = "<group>"; };
 		6A81B82B7FC7CD0DAB752967 /* GoogleSignInDark@2x.png */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = image.png; name = "GoogleSignInDark@2x.png"; path = "Marks/GoogleSignInDark@2x.png"; sourceTree = "<group>"; };
 		7967BE35B05DAF5652DC02A4 /* AppIcon.icon */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon.icon; sourceTree = "<group>"; };
-		7A9EA67711FBDFE5BF09A068 /* BubbleShape.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BubbleShape.swift; sourceTree = "<group>"; };
-		7FA5647E6FC212F3ED7A4684 /* ContactAvatar.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ContactAvatar.swift; sourceTree = "<group>"; };
-		834903616FAEA2797CAD8B95 /* Lookup.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Lookup.swift; sourceTree = "<group>"; };
-		8819F6B2F1ADE86AAAEF3159 /* DraftRecovery.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DraftRecovery.swift; sourceTree = "<group>"; };
-		9D22AD9C0A62D2EC584218BE /* GmailSearch.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GmailSearch.swift; sourceTree = "<group>"; };
-		A371F43F0EE564399F439A4F /* Model.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Model.swift; sourceTree = "<group>"; };
 		A40E2D116FF5C4F813EAD2C7 /* RocketTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RocketTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		ACEE8B93ADFA0C345A6324A7 /* Delivery.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Delivery.swift; sourceTree = "<group>"; };
-		B1D864E3F18BB0E6B1DBC8EA /* MailMerge.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MailMerge.swift; sourceTree = "<group>"; };
-		B626FDF0E97049296778A313 /* SearchResults.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SearchResults.swift; sourceTree = "<group>"; };
 		B79272388799963CBC92DE9F /* RocketUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RocketUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		B7B38B0396D55F9CE9BC2BFF /* AgentActions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AgentActions.swift; sourceTree = "<group>"; };
 		BAD6EF071D66C0247A2B0568 /* libRocketCore.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libRocketCore.a; sourceTree = BUILT_PRODUCTS_DIR; };
-		C75A5BF7C627AC5432FF85C2 /* AttachmentStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AttachmentStore.swift; sourceTree = "<group>"; };
 		CE7166D99745E2448CBCCACD /* icon.png */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = image.png; name = icon.png; path = ../docs/icon.png; sourceTree = "<group>"; };
 		CF13897CBE6A78F1C6D335B0 /* ContactDusk.jpg */ = {isa = PBXFileReference; includeInIndex = 1; path = ContactDusk.jpg; sourceTree = "<group>"; };
-		D6710C3BAC57948999AFEC58 /* Portraits.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Portraits.swift; sourceTree = "<group>"; };
 		D6D96668D277DA4673BA2C33 /* Configuration.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = Configuration.xcconfig; sourceTree = "<group>"; };
-		D97F8918D3944C0D4BA7C4ED /* TriageAccess.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TriageAccess.swift; sourceTree = "<group>"; };
-		DE1A49977AF28ED88ADF60E4 /* Undo.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Undo.swift; sourceTree = "<group>"; };
-		E54A7BF98B908E2C66563DCB /* SearchMatches.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SearchMatches.swift; sourceTree = "<group>"; };
 		E5913475A4EF674AC2AC8064 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		E8DF1E6AA8D3E2596085EAAB /* AttachmentQueue.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AttachmentQueue.swift; sourceTree = "<group>"; };
-		EDACCB164C9F15E3C22A6C2D /* ContactNames.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ContactNames.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		7711B559E377AEB9549E1A4D /* Exceptions for "../Sources/RocketCore" folder in "RocketCore" target */ = {
+		7711B559E377AEB9549E1A4D /* Exceptions for "../../Sources/RocketCore" folder in "RocketCore" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Agent.swift,
@@ -147,12 +82,12 @@
 			path = RocketUITests;
 			sourceTree = "<group>";
 		};
-		B7E82D01C8F7D783E1A85061 /* ../Sources/RocketCore */ = {
+		B7E82D01C8F7D783E1A85061 /* ../../Sources/RocketCore */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
-				7711B559E377AEB9549E1A4D /* Exceptions for "../Sources/RocketCore" folder in "RocketCore" target */,
+				7711B559E377AEB9549E1A4D /* Exceptions for "../../Sources/RocketCore" folder in "RocketCore" target */,
 			);
-			path = ../Sources/RocketCore;
+			path = ../../Sources/RocketCore;
 			sourceTree = "<group>";
 		};
 		CC48C06D0B5264C515A0CDA0 /* Rocket */ = {
@@ -167,6 +102,11 @@
 			exceptions = (
 			);
 			path = RocketTests;
+			sourceTree = "<group>";
+		};
+		F983BDA91A067CB1BA93754F /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ../Shared;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -220,7 +160,7 @@
 				CE7166D99745E2448CBCCACD /* icon.png */,
 			);
 			name = Artwork;
-			path = ../Resources;
+			path = ../../Resources;
 			sourceTree = "<group>";
 		};
 		539A4D6A8611757C371E81FD /* iOS */ = {
@@ -238,7 +178,7 @@
 				C84AE1BEE16448B4F2E89DCC /* Frameworks */,
 				D6D96668D277DA4673BA2C33 /* Configuration.xcconfig */,
 				E5913475A4EF674AC2AC8064 /* Info.plist */,
-				B7E82D01C8F7D783E1A85061 /* ../Sources/RocketCore */,
+				B7E82D01C8F7D783E1A85061 /* ../../Sources/RocketCore */,
 				CC48C06D0B5264C515A0CDA0 /* Rocket */,
 				E50B8D5D7A53287CB638F374 /* RocketTests */,
 				374B68BF5BA5BFC5F05986A0 /* RocketUITests */,
@@ -264,43 +204,6 @@
 				539A4D6A8611757C371E81FD /* iOS */,
 			);
 			name = Frameworks;
-			sourceTree = "<group>";
-		};
-		F983BDA91A067CB1BA93754F /* Shared */ = {
-			isa = PBXGroup;
-			children = (
-				250B5F7E96C9F16767764AF7 /* AccountConnections.swift */,
-				B7B38B0396D55F9CE9BC2BFF /* AgentActions.swift */,
-				E8DF1E6AA8D3E2596085EAAB /* AttachmentQueue.swift */,
-				C75A5BF7C627AC5432FF85C2 /* AttachmentStore.swift */,
-				7A9EA67711FBDFE5BF09A068 /* BubbleShape.swift */,
-				615817DE078938B8BBBD0DFB /* ComposeActions.swift */,
-				7FA5647E6FC212F3ED7A4684 /* ContactAvatar.swift */,
-				EDACCB164C9F15E3C22A6C2D /* ContactNames.swift */,
-				341449E9C9DDB92DD5A76FD6 /* Credentials.swift */,
-				ACEE8B93ADFA0C345A6324A7 /* Delivery.swift */,
-				8819F6B2F1ADE86AAAEF3159 /* DraftRecovery.swift */,
-				9D22AD9C0A62D2EC584218BE /* GmailSearch.swift */,
-				60084CF49E9C5BCE08567EF9 /* InlineReply.swift */,
-				834903616FAEA2797CAD8B95 /* Lookup.swift */,
-				B1D864E3F18BB0E6B1DBC8EA /* MailMerge.swift */,
-				402AB1EC06C65AC2AE13439D /* MailTypography.swift */,
-				23724F08F5C00869E2125722 /* MailboxNavigation.swift */,
-				A371F43F0EE564399F439A4F /* Model.swift */,
-				61FD44A4F2B32AFFC5BD168A /* Navigation.swift */,
-				24254F58961230DC56001162 /* OutgoingMessage.swift */,
-				D6710C3BAC57948999AFEC58 /* Portraits.swift */,
-				E54A7BF98B908E2C66563DCB /* SearchMatches.swift */,
-				B626FDF0E97049296778A313 /* SearchResults.swift */,
-				3E8A58AC96F35D8320A0FE36 /* Shortcut.swift */,
-				1E0A75EA0BE6739B29694B3B /* Summaries.swift */,
-				207E422342A36D9F6242E4FA /* Sync.swift */,
-				5AF0D7831540388696181F4F /* SyncSchedule.swift */,
-				DE1A49977AF28ED88ADF60E4 /* Undo.swift */,
-				D97F8918D3944C0D4BA7C4ED /* TriageAccess.swift */,
-			);
-			name = Shared;
-			path = ../Sources/Rocket;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -329,7 +232,7 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				B7E82D01C8F7D783E1A85061 /* ../Sources/RocketCore */,
+				B7E82D01C8F7D783E1A85061 /* ../../Sources/RocketCore */,
 			);
 			name = RocketCore;
 			productName = RocketCore;
@@ -347,9 +250,9 @@
 			buildRules = (
 			);
 			dependencies = (
-				D4C52B6EF904A83BB62A5492 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
+				F983BDA91A067CB1BA93754F /* Shared */,
 				CC48C06D0B5264C515A0CDA0 /* Rocket */,
 			);
 			name = Rocket;
@@ -408,6 +311,17 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastSwiftUpdateCheck = 2660;
 				LastUpgradeCheck = 2660;
+				TargetAttributes = {
+					1D9D71154F9881033030DA98 = {
+						ProvisioningStyle = Automatic;
+					};
+					4A60DC994B165B9771AC424D = {
+						TestTargetID = 1D9D71154F9881033030DA98;
+					};
+					740EB4316B19E35C99A1E55F = {
+						TestTargetID = 1D9D71154F9881033030DA98;
+					};
+				};
 			};
 			buildConfigurationList = B8921D4A2DC96F555ECD382C /* Build configuration list for PBXProject "Rocket" */;
 			compatibilityVersion = "Xcode 16.0";
@@ -476,35 +390,6 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				0F57E716F33E65DAFEF9DD43 /* AccountConnections.swift in Sources */,
-				FCC5E9ED64EF2A2A16F244C9 /* AgentActions.swift in Sources */,
-				59F3848535F2CB8110FB55F1 /* AttachmentQueue.swift in Sources */,
-				674DBB5AA9AEAD7D3EB97862 /* AttachmentStore.swift in Sources */,
-				310D4B8B92C4048C4D68E7B4 /* BubbleShape.swift in Sources */,
-				F0247CC237C979666F86DF8D /* ComposeActions.swift in Sources */,
-				3FF346B38644266836A9F5C4 /* ContactAvatar.swift in Sources */,
-				7BDD5BD21051EA723B70673D /* ContactNames.swift in Sources */,
-				5C48452ABCF164BF09C329B4 /* Credentials.swift in Sources */,
-				F40BF0F2F2B10880135C1890 /* Delivery.swift in Sources */,
-				5D88C26D87DACA27249C71AE /* DraftRecovery.swift in Sources */,
-				F5D564E20657CF8659BC42EA /* GmailSearch.swift in Sources */,
-				4B350604E04FF860EAF54979 /* InlineReply.swift in Sources */,
-				0045163DB831AD227ECC3574 /* Lookup.swift in Sources */,
-				7F3D99F29561CE36F537A32A /* MailMerge.swift in Sources */,
-				9AEB529CB002C65C139FD1F7 /* MailTypography.swift in Sources */,
-				16E376264244F2AFE1AF2551 /* MailboxNavigation.swift in Sources */,
-				2A9C5620E85EBD8473D809E8 /* Model.swift in Sources */,
-				DC1341308175D6451FC16BBC /* Navigation.swift in Sources */,
-				4C97366915C7EAAFF812D150 /* OutgoingMessage.swift in Sources */,
-				7BAA1D2945F60E9678A14DAA /* Portraits.swift in Sources */,
-				846E6B7DADD9E21E3CE23232 /* SearchMatches.swift in Sources */,
-				B45F51F0EA9F43B75ECC9CC8 /* SearchResults.swift in Sources */,
-				809DAC2BFCE073BA22C9601B /* Shortcut.swift in Sources */,
-				EBEF19C0AF63B79053A8875A /* Summaries.swift in Sources */,
-				B593E0FC79874022054778F7 /* Sync.swift in Sources */,
-				CF1907D97893DBD378766AD7 /* SyncSchedule.swift in Sources */,
-				9876F1CA8D728A97238CDD5E /* Undo.swift in Sources */,
-				9E7E3F22228C9C71E4A71C64 /* TriageAccess.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -536,12 +421,6 @@
 			name = Rocket;
 			target = 1D9D71154F9881033030DA98 /* Rocket */;
 			targetProxy = 0B2F6CC2A6AD860E7EEB17C6 /* PBXContainerItemProxy */;
-		};
-		D4C52B6EF904A83BB62A5492 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			name = RocketCore;
-			target = 15E339F2BB5D3BBE7DE69D4D /* RocketCore */;
-			targetProxy = 8132059292342D993F8BEB5B /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -700,7 +579,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(ROCKET_BUNDLE_ID).RocketTests";
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -722,7 +601,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(ROCKET_BUNDLE_ID).RocketUITests";
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -750,8 +629,8 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = "$(ROCKET_BUNDLE_ID)";
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.reflect.rocket;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
@@ -788,7 +667,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(ROCKET_BUNDLE_ID).RocketTests";
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -816,7 +695,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(ROCKET_BUNDLE_ID)";
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -837,7 +716,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(ROCKET_BUNDLE_ID).RocketUITests";
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
