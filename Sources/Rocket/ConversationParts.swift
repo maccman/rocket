@@ -76,20 +76,7 @@ struct EmailMessage: View {
                         MessageBody(post: post, mentions: mentions, content: .forwardSection(forward.introduction))
                             .equatable()
                     }
-                    Button {
-                        expanded.toggle()
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: "arrowshape.turn.up.right")
-                            Text(expanded ? "Hide forwarded message" : "Show forwarded message")
-                            if !forward.repeatedParts.isEmpty {
-                                Image(systemName: "paperclip")
-                                Text("\(forward.repeatedParts.count)")
-                            }
-                            Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.caption2)
-                        }.font(.callout).foregroundStyle(.secondary).contentShape(.rect)
-                    }.buttonStyle(.plain).help("Show or hide the forwarded email and its attachments")
-                        .accessibilityValue(expanded ? "Expanded" : "Collapsed")
+                    ForwardButton(expanded: $expanded, attachments: forward.repeatedParts.count)
                     if expanded {
                         MessageBody(
                             post: post, mentions: mentions, content: .forwardSection(String(forward.quotedText))
@@ -200,6 +187,7 @@ struct TeamMessage: View {
     let m: Model
     let c: Conversation
     let post: Post
+    let forward: TeamForward?
     let outgoingDetails: OutgoingDetails?
     let reply: () -> Void
 
@@ -236,7 +224,7 @@ struct TeamMessage: View {
                         MailAttachments(m: m, account: c.account, mail: mail, post: post.id)
                     }
                 }
-            }
+            }.modifier(TeamForwardReader(post: post, name: name, forward: forward, chat: false))
         }.discussionCard()
     }
 }

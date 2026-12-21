@@ -24,6 +24,8 @@ Rocket shortens long links next to descriptive text to show the destination doma
 
 Use **earlier messages** to expand long threads. Click **Show forwarded message** below the sender’s note to read the full forward in place, even when the original email is in another thread.
 
+In a **Team only** discussion, Rocket shows the last two emails in a forward above your teammate’s note. Click the count of earlier messages to read the rest. If Rocket can’t tell who wrote each part, use **Show forwarded message** below the note instead. People quoted in the forward don’t join the discussion or receive your replies.
+
 To see a folded signature or quoted reply, click the recipients beside the sender’s name (for example, **to you**) and choose **Show Original**. Choose **Done** to return to the same spot. The same popover offers **Copy Full Message**. You can also right-click a folded email for both actions.
 
 When Gmail provides both plain text and HTML, Rocket keeps the plain text and checks the HTML for a marked signature. It folds the matching lines in the reading copy. Search and **Copy Full Message** still include the signature. Older messages can pick up this change the next time Gmail supplies the full thread.

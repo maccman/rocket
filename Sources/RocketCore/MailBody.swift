@@ -243,6 +243,13 @@ enum MailBody {
         return body.isEmpty ? originalText : body
     }
 
+    /// A second quote boundary left in a purported single message makes its authorship ambiguous.
+    static func hasReplyBoundary(in lines: [String]) -> Bool {
+        lines.indices.contains { i in
+            attributionEnd(lines, start: i) != nil || matches(original, lines[i]) || outlookHeaders(lines, at: i)
+        }
+    }
+
     private static func attributionEnd(_ lines: [String], start: Int) -> Int? {
         let first = lines[start].prefix(3).lowercased()
         guard ["on ", "le ", "am ", "el "].contains(first) else { return nil }
