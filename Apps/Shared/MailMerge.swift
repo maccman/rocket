@@ -109,6 +109,8 @@ extension Model {
         #if os(macOS)
             // A listing may have been classified before Gmail history confirmed its delivery.
             if !confirmed.isEmpty { messageHooks.enqueue(confirmed, in: self) }
+            // Resolve links and queue triage first, even when confirmation is the only change.
+            defer { if !confirmed.isEmpty { mailNotifications?.enqueue(confirmed) } }
         #endif
         let activity = changed.union(listedArrivals.filter { lookup($0)?.initialGmailImport != true })
         guard !activity.isEmpty else { return }

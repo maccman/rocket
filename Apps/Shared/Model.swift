@@ -290,6 +290,8 @@ struct ActionNotice: Identifiable {
         @ObservationIgnored var mcpBridge: MCPBridge?
         @ObservationIgnored var mcpFeed = MCPFeed()
         let messageHooks = MessageHooks()
+        @ObservationIgnored var mailNotifications: MailNotifications?
+        var notificationThread: String?
     #endif
     var writable = true
     @ObservationIgnored private var saveJob: Task<Void, Never>?
@@ -433,6 +435,7 @@ struct ActionNotice: Identifiable {
         gmailSearch = nil
         #if os(macOS)
             messageHooks.stop()
+            mailNotifications?.stop()
             mcpBridge = nil
             mcpFeed = MCPFeed()
         #endif

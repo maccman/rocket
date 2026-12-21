@@ -7,10 +7,14 @@ import Observation
     private struct Job {
         let input: DecisionInput
         var transaction: UUID?
+        // A listing can become a live delivery while its review is running.
+        // It still counts toward the progress of the original import.
         var existing = false
+        var live = true
         var isHidden: (@MainActor (DecisionInput) -> Bool)?
         let current: @MainActor (DecisionInput) -> Bool
         let deliver: @MainActor (DecisionInput, InboxDecision) -> Void
+        var liveGmailID: String? { live && input.source == .gmail ? input.id : nil }
 
         // Only OpenAI can scope each question to a separate message.
         var mailGroup: UUID? {
@@ -19,7 +23,7 @@ import Observation
     }
 
     private struct Active {
-        let job: Job
+        var job: Job
         let token: UUID
         let task: Task<Void, Never>
     }
@@ -123,7 +127,7 @@ import Observation
             skipped[input.id] = nil
             pending.append(
                 Job(
-                    input: input, transaction: transaction, existing: true, isHidden: isHidden,
+                    input: input, transaction: transaction, existing: true, live: false, isHidden: isHidden,
                     current: current, deliver: deliver))
         }
         let total = pending.count - start
@@ -151,9 +155,19 @@ import Observation
             remember(input)
             return
         }
-        guard active[input.id]?.job.input != input,
-            !pending.contains(where: { $0.input == input })
-        else { return }
+        // History can confirm a delivery while the listing is being sorted.
+        // Let the alert wait for that result without starting a second review.
+        if active[input.id]?.job.input == input {
+            active[input.id]?.job.live = true
+            return
+        }
+        if let i = pending.firstIndex(where: { $0.input == input }) {
+            guard !pending[i].live else { return }
+            var listing = pending.remove(at: i)
+            listing.live = true
+            insert(listing)
+            return
+        }
         remove(id: input.id)
         insert(job)
     }
@@ -162,7 +176,7 @@ import Observation
         // Keep new alerts first, then other live arrivals, then existing mail.
         if job.input.source.agent, let i = pending.firstIndex(where: { !$0.input.source.agent }) {
             pending.insert(job, at: i)
-        } else if !job.existing, let i = pending.firstIndex(where: { $0.existing }) {
+        } else if job.live, let i = pending.firstIndex(where: { !$0.live }) {
             pending.insert(job, at: i)
         } else {
             pending.append(job)
@@ -251,11 +265,9 @@ import Observation
     private func updateProgress() {
         count = active.count + pending.count
         processingCount = active.count
-        // Live work precedes history. Keep it out of the separate manual review count.
-        let arrivals =
-            pending.prefix { !$0.existing }.map(\.input)
-            + active.values.filter { !$0.job.existing }.map(\.job.input)
-        liveGmailIDs = Set(arrivals.filter { $0.source == .gmail }.map(\.id))
+        var live = Set(pending.lazy.prefix(while: \.live).compactMap(\.liveGmailID))
+        live.formUnion(active.values.lazy.compactMap(\.job.liveGmailID))
+        liveGmailIDs = live
         if existingMail?.running == true {
             let processing = active.values.count(where: \.job.existing)
             existingMail?.processing = processing

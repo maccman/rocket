@@ -2,6 +2,7 @@ import Foundation
 
 package struct InboxOverview: Equatable {
     package private(set) var unread = 0
+    package private(set) var dockUnread = 0
     package private(set) var priorityUnread = 0
     package private(set) var newslettersUnread = 0
     package private(set) var updatesUnread = 0
@@ -24,7 +25,10 @@ package struct InboxOverview: Equatable {
     private mutating func count(_ item: Item, by delta: Int, focus: InboxFocus, now: Date) {
         if item.inInbox {
             unread += delta
-            if focus.includes(item, at: now) { priorityUnread += delta }
+            if focus.includes(item, at: now) {
+                priorityUnread += delta
+                if !item.sample { dockUnread += delta }
+            }
         }
         switch item.mailKind {
         case .newsletter: newslettersUnread += delta

@@ -4,8 +4,15 @@ import RocketCore
 import SwiftUI
 
 struct RocketApp: App {
-    @State private var model = Model()
+    @State private var model: Model
     @Environment(\.openWindow) private var openWindow
+
+    init() {
+        let model = Model()
+        MailNotifications.install(in: model)
+        _model = State(initialValue: model)
+    }
+
     private var appearance: ColorScheme? {
         switch model.db.preferences.appearance {
         case "Dark": .dark
@@ -26,6 +33,13 @@ struct RocketApp: App {
                 }
         }
         .windowToolbarStyle(.unified)
+        .onChange(of: model.notificationToOpen, initial: true) { _, thread in
+            guard let thread else { return }
+            model.notificationThread = nil
+            openWindow(id: "main")
+            NSApp.activate()
+            model.openMailNotification(thread)
+        }
         .defaultSize(width: model.setupStep == nil ? 1150 : 960, height: model.setupStep == nil ? 778 : 650)
         .windowResizability(.contentMinSize)
         .commands {
@@ -257,7 +271,7 @@ struct RootView: View {
         }
     }
 
-    var body: some View {
+    private var windowContent: some View {
         mainContent
             .onOpenURL { model.handleOpenURL($0) }
             .onChange(of: model.db.mcpAccounts, initial: true) { model.configureMCP() }
@@ -290,8 +304,20 @@ struct RootView: View {
                 model.scheduleIndex()
             }
             .onDisappear { model.stop() }
-            .onChange(of: model.db.unreadNotifications, initial: true) { _, count in
+    }
+
+    var body: some View {
+        windowContent
+            .onChange(of: model.dockUnread, initial: true) { _, count in
                 NSApp.dockTile.badgeLabel = count == 0 ? nil : String(count)
+            }
+            .onChange(of: model.dbGeneration) {
+                // Reading one thread and receiving another can leave the badge unchanged.
+                model.mailNotifications?.removeStale()
+            }
+            .onChange(of: model.clock) { model.mailNotifications?.removeStale() }
+            .onChange(of: model.canNotifyAboutMail, initial: true) { _, ready in
+                if ready { model.mailNotifications?.requestAccess() }
             }
             .onReceive(
                 DistributedNotificationCenter.default().publisher(for: AgentNotice.wake).receive(on: RunLoop.main)

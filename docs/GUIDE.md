@@ -28,7 +28,7 @@ Choose **Get started** or press **⌘4** and choose **Add Gmail Account**. The g
 
 On first launch, continue to **Priority** to choose Apple Intelligence, the optional d3 download or local rules. For d3, select **Download model**, then **Use d3 when ready** to continue setup while Rocket downloads the model. Viewing download progress leaves your sorting preferences unchanged.
 
-You can skip the assistant step. Setting up writing tools checks your CLI sign-in, links the Rocket command and installs the **rocket-inbox** skill. **Suggest replies to new mail** requires a separate mailbox choice and approval. **Show agent notifications** controls the inbox, notifications and Dock count. Reports still arrive and remain available through Search and the agent report filter.
+You can skip the assistant step. Setting up writing tools checks your CLI sign-in, links the Rocket command and installs the **rocket-inbox** skill. **Suggest replies to new mail** requires a separate mailbox choice and approval. **Show agent notifications** controls whether reports appear in the inbox and whether unread Priority reports count toward the Dock badge. Reports still arrive and remain available through Search and the agent report filter.
 
 **Finish later** saves your place. Use the inbox reminder or **Help → Set Up Rocket** to return. If you leave during Google sign-in, import the JSON again when you come back.
 
@@ -39,6 +39,14 @@ By default, Rocket checks Gmail every 10 seconds while active, every minute in t
 Rocket keeps a local history even if a message disappears from Gmail. Archive and Reopen sync with Gmail. Snoozes stay on this Mac. [What syncs with Gmail](CONNECTIONS.md#gmail)
 
 Team discussions and shared requests travel by email. Each teammate sees the messages their own account received or sent. [How Rocket combines the threads](CONVERSATIONS.md#how-the-timeline-is-assembled)
+
+### Dock badge and Priority alerts
+
+The Dock badge counts unread **Priority** conversations across all accounts, including those beyond the first 12. Switching views or filtering by account doesn’t change the count. A linked team discussion counts once with its conversation. Sample messages don’t count.
+
+Choose **Allow** when macOS asks about notifications. Keep the inbox window open, including in the background. Rocket waits for sorting to finish before alerting you to new unread Gmail messages in **Priority**. Click a banner to open the conversation. Importing older mail or moving a conversation into Priority can change the count without sending an alert.
+
+To change banners, sounds, previews or the badge, open **System Settings → Notifications → Rocket**. If alerts are quiet, check Focus and make sure **Settings → General → Check for messages** in Rocket is set to **Automatically**.
 
 ## Find a conversation
 
@@ -180,7 +188,7 @@ Open **Settings → Agents → Manage Skills** in the app that should receive re
 
 By default, FYIs appear in **All** and action requests also appear in **Priority**. Omit `--attention` to allow optional AI triage. Local reports are one-way. Use an addressed email request for a conversation that needs a reply in Rocket.
 
-Open **All** and use **View options → Agent reports only** to see every active report. The Dock badge counts all unread agent reports in Inbox, including FYIs. Messages queue while Rocket is closed.
+Open **All** and use **View options → Agent reports only** to see every active report. Only unread reports visible in **Priority** count toward the Dock badge. Messages queue while Rocket is closed.
 
 [Set up a scheduled task, prevent duplicate posts and resync stale skills](AGENT-NOTIFICATIONS.md)
 

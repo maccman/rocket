@@ -583,10 +583,12 @@ private func groupedAnswers(_ indexes: [Int], extra: String = "") -> Data {
     ) { _ in .key("fixture") }
     var delivered: [String] = []
     var liveStarted = false
+    var confirmedStarted = false
     try queue.submitExistingMail(
         Array(inputs.prefix(60)) + [inputs[0]],
         current: { input in
-            if input == inputs[40] { #expect(liveStarted) }
+            if input == inputs[59] { confirmedStarted = true }
+            if input == inputs[40] { #expect(liveStarted && confirmedStarted) }
             return input != inputs[2]
         },
         deliver: { input, _ in delivered.append(input.id) })
@@ -597,6 +599,12 @@ private func groupedAnswers(_ indexes: [Int], extra: String = "") -> Data {
             liveStarted = true
             return true
         }, deliver: { _ in delivered.append("live") })
+    // Gmail confirmed a listing at the back of the queue. Its original
+    // review should run alongside live mail and count once toward the import.
+    queue.submit(
+        inputs[59], current: { true },
+        deliver: { _ in Issue.record("Duplicate review for an existing listing") })
+    #expect(queue.liveGmailIDs == [inputs[60].id, inputs[59].id])
     queue.cancel(id: inputs[4].id)
     try await drain(queue)
     #expect(queue.existingMail?.remaining == 0)

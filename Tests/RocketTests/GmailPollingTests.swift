@@ -59,7 +59,7 @@ import Testing
             case "delivery":
                 return Data(
                     """
-                    {"messages":[{"id":"new","labelIds":["INBOX","UNREAD"],"internalDate":"1000",
+                    {"messages":[{"id":"new","labelIds":["INBOX","UNREAD"],"internalDate":"\(Int(Date.now.timeIntervalSince1970) * 1000)",
                     "snippet":"New mail","payload":{"headers":[{"name":"From","value":"friend@example.org"},
                     {"name":"Subject","value":"Dinner tonight?"}]}}]}
                     """.utf8)
@@ -67,6 +67,7 @@ import Testing
             }
         })
     let model = Model(folder: folder, access: access)
+    let notifications = MailNotificationRecorder(model)
     defer {
         model.stop()
         try? FileManager.default.removeItem(at: folder)
@@ -90,6 +91,9 @@ import Testing
     #expect(requests.withLock { $0 } == ["token", "profile", "profile", "history", "delivery"])
     #expect(model.db.items.map(\.id) == [box.threadID("delivery")])
     #expect(model.db.items.first?.unread == true)
+    await notifications.finish(model)
+    #expect(notifications.posted.map(\.identifier) == [box.threadID("delivery")])
+    #expect(model.dockUnread == 1)
     model.save()
     let saved = try model.store.load()
     #expect(saved.mailboxes.first?.cursor == "104" && saved.items.first?.revision == "new")
@@ -100,6 +104,7 @@ import Testing
     #expect(model.issues.isEmpty)
     #expect(requests.withLock { $0.suffix(2) } == ["token", "profile"])
     #expect(model.db.items.count == 1)
+    #expect(notifications.posted.count == 1)
 }
 
 @Test func syncTokenRejectsMissingExpiryAndRenewsBeforeExpiration() throws {
