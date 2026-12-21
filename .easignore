@@ -9,6 +9,8 @@
 !Apps/.eas
 !Apps/.eas/build
 !Apps/.eas/build/preview.yml
+!Apps/.eas/workflows
+!Apps/.eas/workflows/ios-preview.yml
 !Apps/iOS
 !Apps/iOS/Configuration.xcconfig
 !Apps/iOS/Info.plist
