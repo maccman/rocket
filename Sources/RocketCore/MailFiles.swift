@@ -52,7 +52,7 @@ extension MailFile {
     /// read even if another process is appending to the file during the import.
     package static func read(_ url: URL, remaining: Int) throws -> Self {
         guard url.isFileURL, url.host().map({ $0 == "localhost" || $0.isEmpty }) ?? true else {
-            throw Problem("Choose a file on this Mac.")
+            throw Problem("Choose a local file.")
         }
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
@@ -61,7 +61,7 @@ extension MailFile {
         url.removeAllCachedResourceValues()
         let attributes = try url.resourceValues(forKeys: [.isDirectoryKey, .isRegularFileKey, .fileSizeKey])
         if attributes.isDirectory == true {
-            throw Problem("Compress “\(name)” in Finder, then attach the ZIP file.")
+            throw Problem("Compress “\(name)”, then attach the ZIP file.")
         }
         guard attributes.isRegularFile == true, let size = attributes.fileSize else {
             throw Problem("“\(name)” isn’t a regular file. Choose the original file instead.")

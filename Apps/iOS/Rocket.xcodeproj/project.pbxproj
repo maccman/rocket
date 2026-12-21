@@ -1,0 +1,776 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		254CDA920FA753791214315F /* icon.png in Resources */ = {isa = PBXBuildFile; fileRef = CE7166D99745E2448CBCCACD /* icon.png */; };
+		29CF328AC7B65F314F97E0BE /* WelcomeDark@2x.png in Resources */ = {isa = PBXBuildFile; fileRef = 161C5B306D055205F82AF0DC /* WelcomeDark@2x.png */; };
+		5602385FB826A2FD0990BCDD /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1746D0FD6CD7A8453C56B9BA /* Foundation.framework */; };
+		6A89A68F5B00F55A4A67613D /* ContactDusk.jpg in Resources */ = {isa = PBXBuildFile; fileRef = CF13897CBE6A78F1C6D335B0 /* ContactDusk.jpg */; };
+		74A66A6DF3D209A09B82D6B2 /* Welcome@2x.png in Resources */ = {isa = PBXBuildFile; fileRef = 0741C2B16A9F5B1652D76F81 /* Welcome@2x.png */; };
+		8F99516B65AC89FA6A348046 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 7967BE35B05DAF5652DC02A4 /* AppIcon.icon */; };
+		995A412AA37C0C703F3CDDF9 /* ContactDawn.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 578B3A55F0742AD2D4259CF3 /* ContactDawn.jpg */; };
+		A55CA642917D2F59A1C35EFE /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1746D0FD6CD7A8453C56B9BA /* Foundation.framework */; };
+		BCC4E3B43EED50E8EFF3783E /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1746D0FD6CD7A8453C56B9BA /* Foundation.framework */; };
+		C56B89D9352D4E9E063930C8 /* libRocketCore.a in Frameworks */ = {isa = PBXBuildFile; fileRef = BAD6EF071D66C0247A2B0568 /* libRocketCore.a */; };
+		E497EE422578FC07BECFB38C /* GoogleSignInDark@2x.png in Resources */ = {isa = PBXBuildFile; fileRef = 6A81B82B7FC7CD0DAB752967 /* GoogleSignInDark@2x.png */; };
+		F0BF350167A2DC201A80F49E /* GoogleSignInLight@2x.png in Resources */ = {isa = PBXBuildFile; fileRef = 21654EDB651D253C0E94ED9B /* GoogleSignInLight@2x.png */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		0B2F6CC2A6AD860E7EEB17C6 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 306AF83504AD40123DB057CE /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 1D9D71154F9881033030DA98;
+			remoteInfo = Rocket;
+		};
+		DDDD2CF4428FD5094A53F6E4 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 306AF83504AD40123DB057CE /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 1D9D71154F9881033030DA98;
+			remoteInfo = Rocket;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		0741C2B16A9F5B1652D76F81 /* Welcome@2x.png */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = image.png; name = "Welcome@2x.png"; path = "Onboarding/Welcome@2x.png"; sourceTree = "<group>"; };
+		161C5B306D055205F82AF0DC /* WelcomeDark@2x.png */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = image.png; name = "WelcomeDark@2x.png"; path = "Onboarding/WelcomeDark@2x.png"; sourceTree = "<group>"; };
+		1746D0FD6CD7A8453C56B9BA /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
+		21654EDB651D253C0E94ED9B /* GoogleSignInLight@2x.png */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = image.png; name = "GoogleSignInLight@2x.png"; path = "Marks/GoogleSignInLight@2x.png"; sourceTree = "<group>"; };
+		33DBE1775BF3176D67F0A54B /* Rocket.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Rocket.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		578B3A55F0742AD2D4259CF3 /* ContactDawn.jpg */ = {isa = PBXFileReference; includeInIndex = 1; path = ContactDawn.jpg; sourceTree = "<group>"; };
+		6A81B82B7FC7CD0DAB752967 /* GoogleSignInDark@2x.png */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = image.png; name = "GoogleSignInDark@2x.png"; path = "Marks/GoogleSignInDark@2x.png"; sourceTree = "<group>"; };
+		7967BE35B05DAF5652DC02A4 /* AppIcon.icon */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon.icon; sourceTree = "<group>"; };
+		A40E2D116FF5C4F813EAD2C7 /* RocketTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RocketTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		B79272388799963CBC92DE9F /* RocketUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RocketUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		BAD6EF071D66C0247A2B0568 /* libRocketCore.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libRocketCore.a; sourceTree = BUILT_PRODUCTS_DIR; };
+		CE7166D99745E2448CBCCACD /* icon.png */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = image.png; name = icon.png; path = ../docs/icon.png; sourceTree = "<group>"; };
+		CF13897CBE6A78F1C6D335B0 /* ContactDusk.jpg */ = {isa = PBXFileReference; includeInIndex = 1; path = ContactDusk.jpg; sourceTree = "<group>"; };
+		D6D96668D277DA4673BA2C33 /* Configuration.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = Configuration.xcconfig; sourceTree = "<group>"; };
+		E5913475A4EF674AC2AC8064 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		7711B559E377AEB9549E1A4D /* Exceptions for "../../Sources/RocketCore" folder in "RocketCore" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				macOS,
+			);
+			target = 15E339F2BB5D3BBE7DE69D4D /* RocketCore */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		374B68BF5BA5BFC5F05986A0 /* RocketUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = RocketUITests;
+			sourceTree = "<group>";
+		};
+		B7E82D01C8F7D783E1A85061 /* ../../Sources/RocketCore */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				7711B559E377AEB9549E1A4D /* Exceptions for "../../Sources/RocketCore" folder in "RocketCore" target */,
+			);
+			explicitFolders = (
+				macOS,
+			);
+			path = ../../Sources/RocketCore;
+			sourceTree = "<group>";
+		};
+		CC48C06D0B5264C515A0CDA0 /* Rocket */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = Rocket;
+			sourceTree = "<group>";
+		};
+		E50B8D5D7A53287CB638F374 /* RocketTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = RocketTests;
+			sourceTree = "<group>";
+		};
+		F983BDA91A067CB1BA93754F /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ../Shared;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		292E4A10917EBA19365460E4 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A55CA642917D2F59A1C35EFE /* Foundation.framework in Frameworks */,
+				C56B89D9352D4E9E063930C8 /* libRocketCore.a in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		538C55FBA4A9080558F36D6D /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		654E275C669A098317FCAC9B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BCC4E3B43EED50E8EFF3783E /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F5BA37F196332070CD20718D /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5602385FB826A2FD0990BCDD /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		0C6F8B6947942B70BFDC824F /* Artwork */ = {
+			isa = PBXGroup;
+			children = (
+				7967BE35B05DAF5652DC02A4 /* AppIcon.icon */,
+				0741C2B16A9F5B1652D76F81 /* Welcome@2x.png */,
+				161C5B306D055205F82AF0DC /* WelcomeDark@2x.png */,
+				21654EDB651D253C0E94ED9B /* GoogleSignInLight@2x.png */,
+				6A81B82B7FC7CD0DAB752967 /* GoogleSignInDark@2x.png */,
+				578B3A55F0742AD2D4259CF3 /* ContactDawn.jpg */,
+				CF13897CBE6A78F1C6D335B0 /* ContactDusk.jpg */,
+				CE7166D99745E2448CBCCACD /* icon.png */,
+			);
+			name = Artwork;
+			path = ../../Resources;
+			sourceTree = "<group>";
+		};
+		539A4D6A8611757C371E81FD /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				1746D0FD6CD7A8453C56B9BA /* Foundation.framework */,
+			);
+			name = iOS;
+			sourceTree = "<group>";
+		};
+		6EB8E18EED13E53F970141CB = {
+			isa = PBXGroup;
+			children = (
+				74BE1239CB02940768911B1F /* Products */,
+				C84AE1BEE16448B4F2E89DCC /* Frameworks */,
+				D6D96668D277DA4673BA2C33 /* Configuration.xcconfig */,
+				E5913475A4EF674AC2AC8064 /* Info.plist */,
+				B7E82D01C8F7D783E1A85061 /* ../../Sources/RocketCore */,
+				CC48C06D0B5264C515A0CDA0 /* Rocket */,
+				E50B8D5D7A53287CB638F374 /* RocketTests */,
+				374B68BF5BA5BFC5F05986A0 /* RocketUITests */,
+				F983BDA91A067CB1BA93754F /* Shared */,
+				0C6F8B6947942B70BFDC824F /* Artwork */,
+			);
+			sourceTree = "<group>";
+		};
+		74BE1239CB02940768911B1F /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				BAD6EF071D66C0247A2B0568 /* libRocketCore.a */,
+				33DBE1775BF3176D67F0A54B /* Rocket.app */,
+				A40E2D116FF5C4F813EAD2C7 /* RocketTests.xctest */,
+				B79272388799963CBC92DE9F /* RocketUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		C84AE1BEE16448B4F2E89DCC /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				539A4D6A8611757C371E81FD /* iOS */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXHeadersBuildPhase section */
+		83BF23DFAFFCF865B6AA4978 /* Headers */ = {
+			isa = PBXHeadersBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXHeadersBuildPhase section */
+
+/* Begin PBXNativeTarget section */
+		15E339F2BB5D3BBE7DE69D4D /* RocketCore */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0351FA7D1BC81407E09771CB /* Build configuration list for PBXNativeTarget "RocketCore" */;
+			buildPhases = (
+				83BF23DFAFFCF865B6AA4978 /* Headers */,
+				92BCBACEA09B4F0B79E32F17 /* Sources */,
+				538C55FBA4A9080558F36D6D /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				B7E82D01C8F7D783E1A85061 /* ../../Sources/RocketCore */,
+			);
+			name = RocketCore;
+			productName = RocketCore;
+			productReference = BAD6EF071D66C0247A2B0568 /* libRocketCore.a */;
+			productType = "com.apple.product-type.library.static";
+		};
+		1D9D71154F9881033030DA98 /* Rocket */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = DA6677771A74750DFA0BCE4F /* Build configuration list for PBXNativeTarget "Rocket" */;
+			buildPhases = (
+				A0142AED93EB7547F5068EB8 /* Sources */,
+				292E4A10917EBA19365460E4 /* Frameworks */,
+				0E0B799A64A1B6993520CC65 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				F983BDA91A067CB1BA93754F /* Shared */,
+				CC48C06D0B5264C515A0CDA0 /* Rocket */,
+			);
+			name = Rocket;
+			productName = Rocket;
+			productReference = 33DBE1775BF3176D67F0A54B /* Rocket.app */;
+			productType = "com.apple.product-type.application";
+		};
+		4A60DC994B165B9771AC424D /* RocketUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 52D0582BC9F79AF9203ECBD0 /* Build configuration list for PBXNativeTarget "RocketUITests" */;
+			buildPhases = (
+				C37B44231430A198C5542EB6 /* Sources */,
+				654E275C669A098317FCAC9B /* Frameworks */,
+				C3C164C78828AAFAB5D634F6 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				53F0DBD1BA2B976E8A285664 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				374B68BF5BA5BFC5F05986A0 /* RocketUITests */,
+			);
+			name = RocketUITests;
+			productName = RocketUITests;
+			productReference = B79272388799963CBC92DE9F /* RocketUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		740EB4316B19E35C99A1E55F /* RocketTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 8659DCE63F832039898AE78E /* Build configuration list for PBXNativeTarget "RocketTests" */;
+			buildPhases = (
+				ED095BDFB654992BD8DCC2F0 /* Sources */,
+				F5BA37F196332070CD20718D /* Frameworks */,
+				085CB5DDB71D5A8E0F058FFC /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				1A4E1126F8D9554D5ED34CFC /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				E50B8D5D7A53287CB638F374 /* RocketTests */,
+			);
+			name = RocketTests;
+			productName = RocketTests;
+			productReference = A40E2D116FF5C4F813EAD2C7 /* RocketTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		306AF83504AD40123DB057CE /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastSwiftUpdateCheck = 2660;
+				LastUpgradeCheck = 2660;
+				TargetAttributes = {
+					1D9D71154F9881033030DA98 = {
+						ProvisioningStyle = Automatic;
+					};
+					4A60DC994B165B9771AC424D = {
+						TestTargetID = 1D9D71154F9881033030DA98;
+					};
+					740EB4316B19E35C99A1E55F = {
+						TestTargetID = 1D9D71154F9881033030DA98;
+					};
+				};
+			};
+			buildConfigurationList = B8921D4A2DC96F555ECD382C /* Build configuration list for PBXProject "Rocket" */;
+			compatibilityVersion = "Xcode 16.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 6EB8E18EED13E53F970141CB;
+			minimizedProjectReferenceProxies = 0;
+			preferredProjectObjectVersion = 100;
+			productRefGroup = 74BE1239CB02940768911B1F /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				15E339F2BB5D3BBE7DE69D4D /* RocketCore */,
+				1D9D71154F9881033030DA98 /* Rocket */,
+				740EB4316B19E35C99A1E55F /* RocketTests */,
+				4A60DC994B165B9771AC424D /* RocketUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		085CB5DDB71D5A8E0F058FFC /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0E0B799A64A1B6993520CC65 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8F99516B65AC89FA6A348046 /* AppIcon.icon in Resources */,
+				74A66A6DF3D209A09B82D6B2 /* Welcome@2x.png in Resources */,
+				29CF328AC7B65F314F97E0BE /* WelcomeDark@2x.png in Resources */,
+				F0BF350167A2DC201A80F49E /* GoogleSignInLight@2x.png in Resources */,
+				E497EE422578FC07BECFB38C /* GoogleSignInDark@2x.png in Resources */,
+				995A412AA37C0C703F3CDDF9 /* ContactDawn.jpg in Resources */,
+				6A89A68F5B00F55A4A67613D /* ContactDusk.jpg in Resources */,
+				254CDA920FA753791214315F /* icon.png in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C3C164C78828AAFAB5D634F6 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		92BCBACEA09B4F0B79E32F17 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A0142AED93EB7547F5068EB8 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C37B44231430A198C5542EB6 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		ED095BDFB654992BD8DCC2F0 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		1A4E1126F8D9554D5ED34CFC /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = Rocket;
+			target = 1D9D71154F9881033030DA98 /* Rocket */;
+			targetProxy = DDDD2CF4428FD5094A53F6E4 /* PBXContainerItemProxy */;
+		};
+		53F0DBD1BA2B976E8A285664 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = Rocket;
+			target = 1D9D71154F9881033030DA98 /* Rocket */;
+			targetProxy = 0B2F6CC2A6AD860E7EEB17C6 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		18CD5901AEA0B68F5BAD6566 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = D6D96668D277DA4673BA2C33 /* Configuration.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				OTHER_SWIFT_FLAGS = "$(inherited) -package-name Rocket";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		1B1A2699002DD6E24E483BD6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = D6D96668D277DA4673BA2C33 /* Configuration.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				OTHER_SWIFT_FLAGS = "$(inherited) -package-name Rocket";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		2374DD557508214432D34DCE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				DEFINES_MODULE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				OTHER_LDFLAGS = "-ObjC";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		5E6D3A46868610AD82DFB536 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(ROCKET_BUNDLE_ID).RocketTests";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Rocket.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Rocket";
+			};
+			name = Debug;
+		};
+		8E057574150B0E3A55DA1621 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(ROCKET_BUNDLE_ID).RocketUITests";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Rocket;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		942FAC4AB1E22B0E33FD28D3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.reflect.rocket;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		CDB8593B4A3AB6D8CCD7FEE2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				DEFINES_MODULE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				OTHER_LDFLAGS = "-ObjC";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		ED2B7FF30663AF90140D21FB /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(ROCKET_BUNDLE_ID).RocketTests";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Rocket.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Rocket";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		EE0764850FA80912D8FB28EB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(ROCKET_BUNDLE_ID)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		FED03DD9B7BB4F01E94C9D7C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(ROCKET_BUNDLE_ID).RocketUITests";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Rocket;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		0351FA7D1BC81407E09771CB /* Build configuration list for PBXNativeTarget "RocketCore" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2374DD557508214432D34DCE /* Release */,
+				CDB8593B4A3AB6D8CCD7FEE2 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		52D0582BC9F79AF9203ECBD0 /* Build configuration list for PBXNativeTarget "RocketUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8E057574150B0E3A55DA1621 /* Release */,
+				FED03DD9B7BB4F01E94C9D7C /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		8659DCE63F832039898AE78E /* Build configuration list for PBXNativeTarget "RocketTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				ED2B7FF30663AF90140D21FB /* Release */,
+				5E6D3A46868610AD82DFB536 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B8921D4A2DC96F555ECD382C /* Build configuration list for PBXProject "Rocket" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				18CD5901AEA0B68F5BAD6566 /* Debug */,
+				1B1A2699002DD6E24E483BD6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		DA6677771A74750DFA0BCE4F /* Build configuration list for PBXNativeTarget "Rocket" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				942FAC4AB1E22B0E33FD28D3 /* Release */,
+				EE0764850FA80912D8FB28EB /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 306AF83504AD40123DB057CE /* Project object */;
+}

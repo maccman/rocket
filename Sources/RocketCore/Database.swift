@@ -103,8 +103,14 @@ package final class Persistence {
         let fresh = !fm.fileExists(atPath: url.path)
         let target = fresh ? folder.appendingPathComponent(".inbox-\(UUID().uuidString)") : url
         defer { if fresh { try? fm.removeItem(at: target) } }
-        if fresh && !fm.createFile(atPath: target.path, contents: nil, attributes: [.posixPermissions: 0o600]) {
-            throw Problem("Couldn’t initialize a private database.")
+        if fresh {
+            var attributes: [FileAttributeKey: Any] = [.posixPermissions: 0o600]
+            #if os(iOS)
+                attributes[.protectionKey] = FileProtectionType.complete
+            #endif
+            guard fm.createFile(atPath: target.path, contents: nil, attributes: attributes) else {
+                throw Problem("Couldn’t initialize a private database.")
+            }
         }
         if !fresh && !hasBaseline { _ = try load() }
         var changes = try Changes(items: state.items, previous: fresh ? [:] : previous, rewrite: rewriteIDs)

@@ -226,3 +226,63 @@ extension Item {
         revision = event.id
     }
 }
+
+extension Samples {
+    /// A mail-only walkthrough with a real photo attachment and no connected accounts.
+    package static func mail(now: Date = .now, cover: MailFile?) -> [Item] {
+        let me = "support@studio.example"
+        let maya = "maya@studio.example"
+        func message(_ minutes: Int, _ body: String, mine: Bool = false, files: [MailFile] = []) -> Post {
+            let id = "trail-\(minutes)"
+            var post = Post(
+                mine ? "You" : "Maya Chen", body, at: now.addingTimeInterval(-Double(minutes) * 60), mine: mine, id: id)
+            let from = mine ? me : maya
+            post.mail = Envelope(
+                from: from, to: [mine ? maya : me], cc: [], replyTo: [from], messageID: "<\(id)@studio.example>",
+                references: [], attachments: files.map(\.part), authenticated: true)
+            return post
+        }
+        let posts = [
+            message(20, "The printer needs our cover by Monday. Any favorites?"),
+            message(16, "Do you still have that sunrise from the ridge?", mine: true),
+            message(8, "This one?", files: [cover].compactMap { $0 }),
+            message(6, "That’s the one. Can it wrap around the spine?", mine: true),
+            message(0, "Yes! Proofs on Friday."),
+        ]
+        var trail = Item(
+            id: "sample-trail", source: .gmail, sender: "Maya Chen", title: "Trail guide cover",
+            posts: posts, destination: .sample, revision: posts.last!.id)
+        trail.mailAccount = me
+        trail.teamTo = [maya]
+        trail.reason = "Team reply"
+        trail.priority = 4
+
+        let forward = message(
+            1800,
+            """
+            I’ve set the samples on your desk. Let’s go with the ivory.
+
+            ---------- Forwarded message ---------
+            From: Jo Wilson <jo@print.example>
+            Date: Feb 18, 2026 at 4:45 PM
+            Subject: Re: Paper stock
+            To: Maya Chen <maya@studio.example>
+
+            Yes, I sent both colors this morning. The ivory has a warmer finish.
+
+            On Feb 17, 2026 at 1:05 PM Maya Chen <maya@studio.example> wrote:
+            > Can we see the ivory next to the bright white?
+            >
+            > On Feb 16, 2026 at 9:15 AM Jo Wilson <jo@print.example> wrote:
+            >> I’d use cotton paper for the letterpress edition.
+            """)
+        var paper = Item(
+            id: "sample-forward", source: .gmail, sender: forward.author, title: "Paper stock",
+            posts: [forward], destination: .sample, revision: forward.id)
+        paper.mailAccount = me
+        paper.teamTo = [maya]
+        paper.bucket = .closed
+        paper.unread = false
+        return [trail, paper] + make(now: now).filter { $0.source == .gmail }
+    }
+}

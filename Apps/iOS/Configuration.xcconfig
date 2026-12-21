@@ -1,0 +1,6 @@
+// Debug builds use this identifier. Release has the registered EAS bundle ID.
+// Put personal overrides in an untracked Local.xcconfig.
+ROCKET_BUNDLE_ID = app.rocket.ios
+GOOGLE_CLIENT_ID_PREFIX = unconfigured
+GEMINI_PROJECT_ID =
+#include? "Local.xcconfig"

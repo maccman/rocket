@@ -292,7 +292,13 @@ package struct MailDraft: Identifiable, Codable, Equatable, Sendable {
     // Keep the preview editable across Save & Close without treating it as a manual subject.
     package internal(set) var suggestedSubject: String?
     package var intent: MailIntent?
-    package var bcc: [String] { intent?.blindCopies ?? [] }
+    /// New mail can have unfinished input. Replies always get blind copies from their reviewed intent.
+    package var newMessageBcc: String?
+    package var bcc: [String] {
+        if let intent { return intent.blindCopies ?? [] }
+        guard thread == nil, let newMessageBcc else { return [] }
+        return (try? Address.resolve(newMessageBcc, people: [])) ?? []
+    }
     package var requestRecord: RequestRecord?
     package var files: [MailFile] = []
     package var thread: String?
@@ -308,7 +314,8 @@ package struct MailDraft: Identifiable, Codable, Equatable, Sendable {
     package var messageID: String { "<\(id.uuidString.lowercased())@rocket.app>" }
     package var hasContent: Bool { !text.trimmed.isEmpty || !files.isEmpty }
     package var isEmpty: Bool {
-        to.isEmpty && cc.isEmpty && subject.isEmpty && text.isEmpty && files.isEmpty && record.empty
+        to.isEmpty && cc.isEmpty && newMessageBcc?.isEmpty != false
+            && subject.isEmpty && text.isEmpty && files.isEmpty && record.empty
     }
     package init() {}
 
@@ -316,7 +323,7 @@ package struct MailDraft: Identifiable, Codable, Equatable, Sendable {
     /// edit, and keep the draft if we can't reconstruct the original defaults.
     package func isBlankReply(to item: Item?) -> Bool {
         guard var item, item.mailAccount == from,
-            intent == nil, attempted == nil, accepted == nil, missingFromSentAt == nil,
+            intent == nil, newMessageBcc == nil, attempted == nil, accepted == nil, missingFromSentAt == nil,
             text.trimmed.isEmpty, files.isEmpty, record.empty
         else { return false }
         // If a reply arrived before the upgrade, compare against the message
@@ -392,13 +399,21 @@ package struct MailDraft: Identifiable, Codable, Equatable, Sendable {
         guard from.isEmpty || from == copy.from else { throw Problem("This draft belongs to another account.") }
         let targets = try Address.resolve(to, people: people)
         let copies = try Address.resolve(cc, people: people).filter { !targets.contains($0) }
-        if !bcc.isEmpty {
-            guard let intent, intent.audience != .team, intent.teamReference == nil,
-                Set(bcc).count == bcc.count, Set(bcc).isDisjoint(with: targets + copies + [copy.from]),
-                try bcc.allSatisfy({ try Address.email($0) == $0 })
+        if let newMessageBcc {
+            guard thread == nil, intent == nil, parent == nil, references.isEmpty, record.update == nil else {
+                throw Problem("Review blind copies in the original conversation.")
+            }
+            let addresses = try Address.resolve(newMessageBcc, people: people)
+            copy.newMessageBcc = addresses.isEmpty ? nil : addresses.joined(separator: ", ")
+        }
+        let blind = copy.bcc
+        if !blind.isEmpty {
+            guard intent?.audience != .team, intent?.teamReference == nil,
+                Set(blind).count == blind.count, Set(blind).isDisjoint(with: targets + copies + [copy.from]),
+                try blind.allSatisfy({ try Address.email($0) == $0 })
             else { throw Problem("Check the blind copy recipients.") }
         }
-        guard !targets.isEmpty, targets.count + copies.count + bcc.count <= 100 else {
+        guard !targets.isEmpty, targets.count + copies.count + blind.count <= 100 else {
             throw Problem("Choose at least one To recipient and at most 100 recipients.")
         }
         copy.to = targets.joined(separator: ", ")

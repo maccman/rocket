@@ -82,13 +82,22 @@ package enum GoogleAccess {
     )
         throws -> URL
     {
-        guard !clientID.isEmpty, !state.isEmpty, !challenge.isEmpty, port != 0,
+        guard port != 0 else { throw Problem("Can’t start Google sign-in.") }
+        return try authorization(
+            clientID: clientID, redirect: "http://127.0.0.1:\(port)/", state: state, challenge: challenge,
+            purpose: purpose)
+    }
+
+    package static func authorization(
+        clientID: String, redirect: String, state: String, challenge: String, purpose: Purpose = .gmail
+    ) throws -> URL {
+        guard !clientID.isEmpty, !state.isEmpty, !challenge.isEmpty, !redirect.isEmpty,
             var url = URLComponents(string: "https://accounts.google.com/o/oauth2/v2/auth")
         else {
             throw Problem("Can’t start Google sign-in.")
         }
         let parameters = [
-            "client_id": clientID, "redirect_uri": "http://127.0.0.1:\(port)/", "response_type": "code",
+            "client_id": clientID, "redirect_uri": redirect, "response_type": "code",
             "scope": purpose.scopes, "code_challenge_method": "S256",
             "code_challenge": challenge, "state": state, "access_type": "offline",
             "prompt": purpose == .gmail ? "select_account consent" : "consent",
@@ -108,7 +117,13 @@ package enum GoogleAccess {
     package static func callback(_ line: String, state: String) -> Callback? {
         let parts = line.split(separator: " ")
         guard parts.count == 3, parts[0] == "GET", parts[1].hasPrefix("/?"), parts[2].hasPrefix("HTTP/"),
-            let fields = URLComponents(string: String(parts[1]))?.queryItems, !state.isEmpty,
+            let fields = URLComponents(string: String(parts[1]))?.queryItems
+        else { return nil }
+        return callback(fields, state: state)
+    }
+
+    package static func callback(_ fields: [URLQueryItem], state: String) -> Callback? {
+        guard !state.isEmpty,
             fields.filter({ $0.name == "state" }).map(\.value) == [state]
         else { return nil }
         if let error = fields.first(where: { $0.name == "error" }) {
