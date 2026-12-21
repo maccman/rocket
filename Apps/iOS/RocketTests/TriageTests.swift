@@ -7,6 +7,40 @@ import Testing
 @MainActor struct TriageTests {
     private let client = "123-example.apps.googleusercontent.com"
 
+    @Test func sortingAlwaysHasOneActiveChoice() throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try LocalPaths.prepare(folder)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let m = Model(folder: folder, contactPermission: nil)
+        defer { m.stop() }
+        var access = TriageAccess()
+        access.contains = { _ in true }
+        #expect(m.activeSorting == .local)
+        m.enableSorting(.api, consent: .openAI, access: access)
+        #expect(m.activeSorting == .local)
+
+        _ = try m.db.addMailbox(Mailbox(email: "hello@studio.example", cursor: "1"))
+        m.enableSorting(.api, consent: .openAI, access: access)
+        #expect(m.activeSorting == .api)
+        m.enableSorting(.jev, consent: .openAI, access: access)
+        m.enableSorting(.geminiOAuth, consent: .geminiOAuth, access: access)
+        #expect(m.activeSorting == .api)
+        access.contains = { $0 != .jev }
+        m.enableSorting(.jev, consent: .jev, access: access)
+        #expect(m.activeSorting == .api)
+
+        m.enableSorting(.gemini, consent: .gemini, access: access)
+        #expect(m.activeSorting == .gemini)
+        #expect(m.activeSorting.phoneName == TriageEngine.geminiOAuth.phoneName)
+        m.disableSorting()
+        #expect(m.activeSorting == .local)
+        m.enableSorting(.gemini, access: access)
+        #expect(m.activeSorting == .local)
+        m.enableSorting(.api, consent: .openAI, access: access)
+        m.chooseSorting(.local)
+        #expect(m.activeSorting == .local && !m.sortsNewGmail)
+    }
+
     @Test func geminiUsesAnIndependentGrantAndRefreshesWithoutASecret() async throws {
         let attempt = try #require(GoogleSignIn(clientID: client, purpose: .gemini))
         let request = try #require(URLComponents(url: attempt.authorization, resolvingAgainstBaseURL: false))

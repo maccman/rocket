@@ -18,17 +18,17 @@ struct SignInTests {
 
     @Test func signInRequiresMatchingBundleConfiguration() {
         var info: [String: Any] = ["GoogleClientID": Self.id]
-        #expect(GoogleSignIn.clientID(in: info) == nil)
+        #expect(GoogleClients(info: info).primary?.id == nil)
         info["CFBundleURLTypes"] = [["CFBundleURLSchemes": ["com.googleusercontent.apps.123-other"]]]
-        #expect(GoogleSignIn.clientID(in: info) == nil)
+        #expect(GoogleClients(info: info).primary?.id == nil)
         info["CFBundleURLTypes"] = [
             ["CFBundleURLSchemes": ["unrelated"]],
             ["CFBundleURLSchemes": ["com.googleusercontent.apps.123-example"]],
         ]
-        #expect(GoogleSignIn.clientID(in: info) == Self.id)
+        #expect(GoogleClients(info: info).primary?.id == Self.id)
         info["GoogleClientID"] = "unconfigured.apps.googleusercontent.com"
         info["CFBundleURLTypes"] = [["CFBundleURLSchemes": ["com.googleusercontent.apps.unconfigured"]]]
-        #expect(GoogleSignIn.clientID(in: info) == nil)
+        #expect(GoogleClients(info: info).primary?.id == nil)
     }
 
     @Test func bindsTheCodeToTheCurrentAttempt() async throws {
@@ -179,5 +179,157 @@ struct SignInTests {
         model.disconnect(mailbox.id)
         #expect(vault.saved.withLock { $0.isEmpty })
         #expect(model.db.mailboxes.isEmpty)
+    }
+}
+
+extension SignInTests {
+    private var personalInfo: [String: Any] {
+        let personal = [
+            "name": "Personal", "clientID": Self.id, "match": GoogleClients.Client.fingerprint("one@example.org"),
+        ]
+        let work = [
+            "name": "Work", "clientID": "456-work.apps.googleusercontent.com",
+            "match": GoogleClients.Client.fingerprint("one@example.net"),
+        ]
+        return [
+            "GoogleClientID": Self.id, "GooglePersonalClients": [personal, work],
+            "CFBundleURLTypes": [
+                [
+                    "CFBundleURLSchemes": [
+                        "com.googleusercontent.apps.123-example", "com.googleusercontent.apps.456-work",
+                    ]
+                ]
+            ],
+        ]
+    }
+
+    @Test func privateClientFollowsMailboxAcrossAddsAndReconnects() async throws {
+        let directory = GoogleClients(info: personalInfo)
+        let first = Mailbox(email: "one@example.org", cursor: "1")
+        let second = Mailbox(email: "one@example.net", cursor: "2")
+        let other = Mailbox(email: "other@example.net", cursor: "3")
+        #expect(directory.personal)
+        #expect(directory.available(for: []).map(\.name) == ["Personal", "Work"])
+        #expect(directory.primary?.accepts(" ONE@example.org ") == true)
+        #expect(directory.available(for: [first]).map(\.name) == ["Work"])
+        #expect(directory.available(for: [second]).map(\.name) == ["Personal"])
+        #expect(directory.available(for: [first, second]).isEmpty)
+        #expect(directory.available(for: [other], reconnecting: other.id).isEmpty)
+        #expect(directory.available(for: [first], reconnecting: second.id).isEmpty)
+        let client = try #require(directory.available(for: [first, second], reconnecting: second.id).first)
+        #expect(client.name == "Work")
+        #expect(!client.accepts(first.email))
+        #expect(directory.needsReconnect(second, currentID: "previous-client"))
+        #expect(!directory.needsReconnect(second, currentID: nil))
+        #expect(!directory.needsReconnect(second, currentID: client.id))
+        let attempt = try #require(GoogleSignIn(clientID: client.id, loginHint: second.email))
+        let url = try #require(URLComponents(url: attempt.authorization, resolvingAgainstBaseURL: false))
+        let fields = Dictionary(uniqueKeysWithValues: (url.queryItems ?? []).map { ($0.name, $0.value ?? "") })
+        #expect(fields["client_id"] == client.id)
+        #expect(fields["redirect_uri"] == "com.googleusercontent.apps.456-work:/oauth2redirect")
+        #expect(fields["login_hint"] == second.email)
+        #expect(fields["prompt"] == "consent")
+        let wrong = try #require(
+            URL(
+                string: "com.googleusercontent.apps.123-example:/oauth2redirect?state=" + attempt.state
+                    + "&code=example"))
+        await #expect(throws: Problem.self) {
+            try await attempt.exchange(
+                wrong,
+                using: Transport { _ in
+                    Issue.record("A callback from the other account must not reach the network.")
+                    return Data()
+                })
+        }
+    }
+
+    @Test func privateConfigurationCannotSilentlyFallBackToSharedSignIn() throws {
+        let source = personalInfo
+        let entries = try #require(source["GooglePersonalClients"] as? [[String: String]])
+        for key in ["clientID", "match", "name"] {
+            var info = source
+            var duplicate = entries
+            duplicate[1][key] = duplicate[0][key]
+            info["GooglePersonalClients"] = duplicate
+            #expect(GoogleClients(info: info).clients.isEmpty)
+        }
+        var bad = source
+        bad["GooglePersonalClients"] = []
+        #expect(GoogleClients(info: bad).primary == nil)
+        bad["GooglePersonalClients"] = [["clientID": Self.id, "name": "Private", "match": "invalid"]]
+        #expect(GoogleClients(info: bad).primary == nil)
+        var missingCallback = source
+        missingCallback["CFBundleURLTypes"] = [["CFBundleURLSchemes": ["com.googleusercontent.apps.123-example"]]]
+        #expect(GoogleClients(info: missingCallback).clients.isEmpty)
+        var shared = source
+        shared["GooglePersonalClients"] = nil
+        let directory = GoogleClients(info: shared)
+        #expect(!directory.personal)
+        #expect(directory.available(for: [Mailbox(email: "one@example.org", cursor: "3")]).count == 1)
+        #expect(directory.primary?.accepts("any@example.net") == true)
+    }
+
+    @MainActor @Test func replacingATestingGrantPreservesBothMailboxes() async throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try LocalPaths.prepare(folder)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let directory = GoogleClients(info: personalInfo)
+        let personal = try #require(directory.primary)
+        let work = try #require(directory.clients.last)
+        let vault = TestVault()
+        let transport = Transport { request in
+            let url = try #require(request.url)
+            try #require(url.host == "gmail.googleapis.com")
+            let token = request.value(forHTTPHeaderField: "Authorization")
+            switch url.lastPathComponent {
+            case "profile":
+                let email = token == "Bearer work" ? "one@example.net" : "one@example.org"
+                return Data(#"{"emailAddress":"\#(email)","historyId":"101"}"#.utf8)
+            case "threads": return Data("{}".utf8)
+            case "history": return Data(#"{"historyId":"101"}"#.utf8)
+            default: throw Problem("Unexpected Gmail request")
+            }
+        }
+        let access = AccountAccess(
+            read: { connection, _ in try #require(vault.saved.withLock { $0[connection.key] }) },
+            save: { key, value in vault.saved.withLock { $0[key] = value } },
+            remove: { key in vault.saved.withLock { $0[key] = nil } }, transport: transport)
+        let model = Model(folder: folder, contactPermission: nil, access: access)
+        defer { model.stop() }
+        func waitForSync() async throws {
+            let end = ContinuousClock.now.advanced(by: .seconds(5))
+            while !model.syncing.isEmpty && ContinuousClock.now < end {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            try #require(model.syncing.isEmpty && model.issues.isEmpty)
+        }
+        try await model.connect(credential: Credential(token: "old", clientID: "old-client"))
+        try await waitForSync()
+        let first = try #require(model.db.mailbox(for: "one@example.org"))
+        #expect(directory.needsReconnect(first, currentID: model.gmailClientIDs[first.id]))
+        let secondGrant = Credential(
+            token: "work", clientID: work.id, refresh: "B", scopes: [GoogleAccess.mail], expiresAt: .distantFuture)
+        await #expect(throws: Problem.self) {
+            try await model.connect(credential: secondGrant, matchesAccount: personal.accepts)
+        }
+        #expect(vault.saved.withLock { $0.count == 1 })
+        try await model.connect(credential: secondGrant, matchesAccount: work.accepts)
+        try await waitForSync()
+        let second = try #require(model.db.mailbox(for: "one@example.net"))
+        await #expect(throws: Problem.self) {
+            try await model.connect(credential: secondGrant, reconnecting: first.id, matchesAccount: personal.accepts)
+        }
+        #expect(vault.saved.withLock { $0[first.id.key]?.token == "old" })
+        let migrated = Credential(
+            token: "new", clientID: personal.id, refresh: "A", scopes: [GoogleAccess.mail], expiresAt: .distantFuture)
+        try await model.connect(credential: migrated, reconnecting: first.id, matchesAccount: personal.accepts)
+        try await waitForSync()
+        #expect(!directory.needsReconnect(first, currentID: model.gmailClientIDs[first.id]))
+        #expect(model.db.connections == [first.id, second.id])
+        #expect(first.threadID("shared") != second.threadID("shared"))
+        #expect(vault.saved.withLock { $0[first.id.key]?.refresh == "A" && $0[second.id.key]?.refresh == "B" })
+        model.disconnect(second.id)
+        #expect(model.gmailClientIDs[second.id] == nil)
+        #expect(vault.saved.withLock { $0.count == 1 && $0[first.id.key]?.refresh == "A" })
     }
 }

@@ -89,19 +89,24 @@ package enum GoogleAccess {
     }
 
     package static func authorization(
-        clientID: String, redirect: String, state: String, challenge: String, purpose: Purpose = .gmail
+        clientID: String, redirect: String, state: String, challenge: String, purpose: Purpose = .gmail,
+        loginHint: String? = nil
     ) throws -> URL {
         guard !clientID.isEmpty, !state.isEmpty, !challenge.isEmpty, !redirect.isEmpty,
             var url = URLComponents(string: "https://accounts.google.com/o/oauth2/v2/auth")
         else {
             throw Problem("Can’t start Google sign-in.")
         }
-        let parameters = [
+        var parameters = [
             "client_id": clientID, "redirect_uri": redirect, "response_type": "code",
             "scope": purpose.scopes, "code_challenge_method": "S256",
             "code_challenge": challenge, "state": state, "access_type": "offline",
             "prompt": purpose == .gmail ? "select_account consent" : "consent",
         ]
+        if purpose == .gmail, let loginHint, !loginHint.isEmpty {
+            parameters["login_hint"] = loginHint
+            parameters["prompt"] = "consent"
+        }
         url.queryItems = parameters.map { URLQueryItem(name: $0.key, value: $0.value) }
         guard let result = url.url else { throw Problem("Invalid sign-in URL.") }
         return result

@@ -6,9 +6,32 @@ Use Xcode for [local development](../../Apps/iOS/README.md#build-and-test). An i
 
 ## Google sign-in
 
-Create an [iOS OAuth client](https://developers.google.com/identity/sign-in/ios/start-integrating) for the Release bundle identifier in the same Google Cloud project that enables [Gmail](https://console.cloud.google.com/apis/library/gmail.googleapis.com) and [People](https://console.cloud.google.com/apis/library/people.googleapis.com). Check the [audience](https://console.cloud.google.com/auth/audience) and the app name Google shows during consent. An internal app is restricted to its Workspace organization. If an external app is in testing, add the intended accounts as test users.
+Register an [iOS OAuth client](https://developers.google.com/identity/sign-in/ios/start-integrating) for the Release bundle identifier `app.reflect.rocket` and the team in [app.json](../../Apps/app.json). Leave the App Store ID empty for an unpublished app. Enable [Gmail](https://console.cloud.google.com/apis/library/gmail.googleapis.com) and [People](https://console.cloud.google.com/apis/library/people.googleapis.com) in each client’s project. Keep desktop credentials separate.
 
-The Rocket preview uses `app.reflect.rocket` and the team in [app.json](../../Apps/app.json). Register a separate iOS client alongside any desktop client. Leave the App Store ID empty for an unpublished app.
+### Private previews
+
+[Google Personal mode](https://support.google.com/cloud/answer/15549945?hl=en) limits each client to its creator and avoids the seven-day expiration for external test users. Existing Internal or External projects cannot convert to Personal. Workspace policies and other reasons for reauthorization still apply.
+
+1. Sign in to [Personal mode onboarding](https://console.cloud.google.com/auth/overview/personal?clientType=ios) with the first mailbox. Create a project and an iOS client. Verify the creator in **Audience** and enable both APIs. Repeat under each additional Google account. Adding another owner to the first project will not work.
+2. In the **preview** environment of the Rocket EAS project, set `GOOGLE_PERSONAL_CLIENTS` as a **sensitive** string. Use a JSON array in the order the profiles should appear. The first client also handles the optional, separate Google Cloud sign-in for Gemini. That account needs access to the selected billing project.
+3. Give each entry a short, distinct label, the public ID prefix before `.apps.googleusercontent.com` and the SHA-256 fingerprint of the primary Gmail address. Trim and lowercase the address before hashing it as UTF-8 without a trailing newline. For example, run `printf %s hello@example.org | shasum -a 256` and copy the 64 hex digits.
+
+Replace the placeholders before saving the variable.
+
+```json
+[
+  {"name":"Personal","prefix":"123-example","match":"<first fingerprint>"},
+  {"name":"Work","prefix":"456-example","match":"<second fingerprint>"}
+]
+```
+
+The [build script](../../Apps/prepare_ios.py) replaces the shared client and registers one callback per private client. A malformed list stops the build. The labels, client IDs and fingerprints are visible in the installed app. Fingerprints help route reconnects and can be guessed from known addresses. Google enforces access. Rocket checks the Gmail profile before writing a credential to Keychain.
+
+After updating in place, reconnect each existing mailbox once from Settings. Connecting a new mailbox uses the remaining profile. Keep the prior OAuth project available to older installations.
+
+### Shared previews
+
+For a single shared client, leave `GOOGLE_PERSONAL_CLIENTS` unset. Check the [audience](https://console.cloud.google.com/auth/audience) and the app name Google shows during consent. An internal app is restricted to its Workspace organization. External testing requires an explicit tester list and Gmail reauthorization every seven days.
 
 Use the prefix before `.apps.googleusercontent.com` in the public iOS client ID. From `Apps`, set it **only for this project** in the preview environment. Replace the example value.
 
@@ -17,7 +40,9 @@ npx --yes eas-cli@28.5.0 env:set preview --scope project \
   --name GOOGLE_CLIENT_ID_PREFIX --value 123-example --visibility plaintext
 ```
 
-The workflow writes this value to the worker’s temporary `Local.xcconfig`. Xcode expands the identifier and reversed callback scheme in [Info.plist](../../Apps/iOS/Info.plist). A build without this setting leads with the sample inbox. Changing it requires a new build. Never upload desktop client JSON, a client secret, refresh tokens or a developer’s local configuration.
+### Build configuration
+
+The worker generates `Preview.xcconfig` and, for private builds, `Preview-Info.plist` from [Info.plist](../../Apps/iOS/Info.plist). A build without either client setting leads with the sample inbox. Changing clients requires a new build. Never upload desktop client JSON, a client secret, refresh tokens or a developer’s local configuration.
 
 The app requests [Gmail modify](https://developers.google.com/workspace/gmail/api/auth/scopes), profile and optional read-only contact permissions. Check [Google’s verification requirements](https://support.google.com/cloud/answer/13464323) before expanding the audience. Signing a build for a phone does not give it access to a mailbox.
 
@@ -37,7 +62,7 @@ npx --yes eas-cli@28.5.0 build --platform ios --profile preview \
   --non-interactive --freeze-credentials
 ```
 
-[.easignore](../../.easignore) limits the upload to native app inputs, shared Swift sources, artwork and Expo configuration. Run `python3 scripts/test-ios-preview.py` from the repository root to build the tracked preview files with a stand-in client ID and check the callback. When adding source folders or assets, inspect the actual archive too.
+[.easignore](../../.easignore) limits the upload to native app inputs, shared Swift sources, artwork and Expo configuration. Run `python3 scripts/test-ios-preview.py` from the repository root to check sample and shared configuration, build the tracked preview files with two fictional Personal clients and verify both callbacks. When adding source folders or assets, inspect the actual archive too.
 
 ```sh
 # From Apps

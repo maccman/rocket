@@ -6,36 +6,32 @@ import SwiftUI
 /// A single authorization attempt. The system browser owns the callback, and the
 /// code exchange must use the verifier that produced this attempt's challenge.
 struct GoogleSignIn {
-    private static let bundledClientID = Bundle.main.infoDictionary.flatMap(clientID(in:))
-    static var isConfigured: Bool { bundledClientID != nil }
+    static var isConfigured: Bool { GoogleClients.bundled.primary != nil }
 
     let clientID: String
     let scheme: String
     let state: String
     private let purpose: GoogleAccess.Purpose
     private let verifier: String
+    private let loginHint: String?
     var redirect: String { scheme + ":/oauth2redirect" }
 
-    /// A valid ID without its corresponding callback cannot complete sign-in.
-    static func clientID(in info: [String: Any]) -> String? {
-        guard let id = info["GoogleClientID"] as? String, let scheme = callbackScheme(for: id),
-            let types = info["CFBundleURLTypes"] as? [[String: Any]],
-            types.contains(where: { ($0["CFBundleURLSchemes"] as? [String])?.contains(scheme) == true })
-        else { return nil }
-        return id
-    }
-
-    private static func callbackScheme(for id: String) -> String? {
+    static func callbackScheme(for id: String) -> String? {
         guard let match = id.wholeMatch(of: /([a-z0-9]+(?:-[a-z0-9]+)*)\.apps\.googleusercontent\.com/),
             match.1 != "unconfigured"
         else { return nil }
         return "com.googleusercontent.apps." + match.1
     }
 
-    init?(clientID: String? = Self.bundledClientID, purpose: GoogleAccess.Purpose = .gmail) {
+    init?(
+        clientID: String? = GoogleClients.bundled.primary?.id,
+        purpose: GoogleAccess.Purpose = .gmail,
+        loginHint: String? = nil
+    ) {
         guard let clientID, let scheme = Self.callbackScheme(for: clientID) else { return nil }
         self.clientID = clientID
         self.purpose = purpose
+        self.loginHint = loginHint
         self.scheme = scheme
         state = Self.randomString()
         verifier = Self.randomString()
@@ -50,7 +46,8 @@ struct GoogleSignIn {
         get throws {
             try GoogleAccess.authorization(
                 clientID: clientID, redirect: redirect, state: state,
-                challenge: Data(SHA256.hash(data: Data(verifier.utf8))).urlToken, purpose: purpose)
+                challenge: Data(SHA256.hash(data: Data(verifier.utf8))).urlToken, purpose: purpose,
+                loginHint: loginHint)
         }
     }
 
@@ -67,7 +64,7 @@ struct GoogleSignIn {
         case .restricted:
             throw Problem("Google Workspace restricts access to this app. Try an account in the allowed organization.")
         case .wrongAccount:
-            throw Problem("This Google app is for personal use. Sign in with the account that created it.")
+            throw Problem("Choose the Google account that matches the profile you selected in Rocket.")
         case .granted(let code):
             try Task.checkCancellation()
             let credential = try await Credential.exchange(
@@ -100,16 +97,45 @@ struct ConnectGmail: View {
     @Environment(\.dismiss) private var dismiss
     @State private var task: Task<Void, Never>?
     @State private var issue: String?
+    @State private var selection: String?
+
+    private var choices: [GoogleClients.Client] {
+        GoogleClients.bundled.available(for: m.db.mailboxes, reconnecting: reconnecting)
+    }
+
+    private var selected: GoogleClients.Client? {
+        choices.first { $0.id == selection } ?? choices.first
+    }
 
     var body: some View {
+        GeometryReader { size in
+            form(compact: size.size.height < 680)
+        }
+        .background(Color(uiColor: .systemGroupedBackground))
+        .navigationTitle(reconnecting == nil ? "Connect Gmail" : "Google sign-in")
+        .navigationBarTitleDisplayMode(.inline)
+        .interactiveDismissDisabled(task != nil)
+        .onDisappear { task?.cancel() }
+    }
+
+    private func form(compact: Bool) -> some View {
         ScrollView {
-            VStack(spacing: 20) {
-                Artwork.rocket.resizable().scaledToFit().frame(width: 100).accessibilityHidden(true)
+            VStack(spacing: compact ? 16 : 20) {
+                if !compact {
+                    Artwork.rocket.resizable().scaledToFit().frame(width: 100).accessibilityHidden(true)
+                }
                 VStack(spacing: 8) {
                     Text(reconnecting == nil ? "Add a Gmail account" : "Reconnect Gmail")
                         .font(.title2.bold())
                     if let reconnecting, let mailbox = m.db.mailbox(for: reconnecting) {
                         Text(verbatim: mailbox.email).foregroundStyle(.secondary)
+                    } else if GoogleClients.bundled.personal {
+                        Text(
+                            choices.isEmpty
+                                ? "All accounts set up for this build are already connected."
+                                : "Choose the matching account in Google’s sign-in window."
+                        )
+                        .foregroundStyle(.secondary)
                     } else if GoogleSignIn.isConfigured {
                         Text("Choose what to share with Rocket in Google’s sign-in window.")
                             .foregroundStyle(.secondary)
@@ -120,49 +146,79 @@ struct ConnectGmail: View {
                         .foregroundStyle(.secondary)
                     }
                 }.multilineTextAlignment(.center)
-                VStack(alignment: .leading, spacing: 20) {
-                    Explanation(
-                        "Read, archive and send email", icon: "envelope",
-                        "Rocket sends when you tap Send. You have five seconds to undo.")
-                    Explanation(
-                        "Contacts are optional", icon: "person.crop.circle",
-                        "Allow read-only access for names, photos and address suggestions.")
-                    Explanation(
-                        "Keep a copy on this device", icon: "iphone",
-                        "Start with recent and starred inbox mail, then sync 30 days of Inbox and Sent.")
-                }.padding(20).background(.background, in: .rect(cornerRadius: 22))
-                if let issue {
-                    Text(issue).font(.callout).foregroundStyle(.red).textSelection(.enabled)
-                }
-                if task != nil {
-                    ProgressView("Connecting…")
-                    Button("Cancel", role: .cancel) { task?.cancel() }
-                } else if GoogleSignIn.isConfigured {
-                    Button(action: signIn) {
-                        (scheme == .dark ? Artwork.signInDark : Artwork.signInLight)
-                            .resizable().scaledToFit().frame(maxWidth: 220)
+                if let selected, let name = selected.name {
+                    if choices.count > 1 {
+                        Picker(
+                            "Google account",
+                            selection: Binding(
+                                get: { selected.id },
+                                set: {
+                                    selection = $0
+                                    issue = nil
+                                }
+                            )
+                        ) {
+                            ForEach(choices) { option in
+                                Text(verbatim: option.name ?? "").tag(option.id)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .accessibilityIdentifier("google-account-picker")
+                        .disabled(task != nil)
+                    } else {
+                        Label("\(name) account", systemImage: "lock.fill")
+                            .font(.subheadline.weight(.medium))
                     }
-                    .buttonStyle(.plain).accessibilityLabel("Sign in with Google")
-                    .disabled(!m.writable || m.restoringGmail)
-                } else if m.db.mailboxes.isEmpty {
-                    Button("Try the sample inbox") {
-                        m.finishWelcome(samples: true)
-                        dismiss()
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .accessibilityIdentifier("sample-from-gmail")
+                } else if reconnecting != nil && GoogleClients.bundled.personal {
+                    Text("This account has no private sign-in in this build. Your saved mail stays here.")
+                        .foregroundStyle(.secondary)
                 }
-            }.padding(20).frame(maxWidth: 540)
+                if selected != nil || !GoogleSignIn.isConfigured {
+                    VStack(alignment: .leading, spacing: compact ? 14 : 20) {
+                        Explanation(
+                            "Read, archive and send email", icon: "envelope",
+                            "Rocket sends when you tap Send. You have five seconds to undo.")
+                        Explanation(
+                            "Contacts are optional", icon: "person.crop.circle",
+                            "Allow read-only access for names, photos and address suggestions.")
+                        Explanation(
+                            "Keep a copy on this device", icon: "iphone",
+                            reconnecting == nil
+                                ? "Start with recent and starred inbox mail, then sync 30 days of Inbox and Sent."
+                                : "Reconnecting keeps your messages, notes and drafts.")
+                    }.padding(compact ? 16 : 20).background(.background, in: .rect(cornerRadius: 22))
+                    if let issue {
+                        Text(issue).font(.callout).foregroundStyle(.red).textSelection(.enabled)
+                    }
+                    if task != nil {
+                        ProgressView("Connecting…")
+                        Button("Cancel", role: .cancel) { task?.cancel() }
+                    } else if GoogleSignIn.isConfigured {
+                        Button(action: signIn) {
+                            (scheme == .dark ? Artwork.signInDark : Artwork.signInLight)
+                                .resizable().scaledToFit().frame(maxWidth: 220)
+                        }
+                        .buttonStyle(.plain).accessibilityLabel("Sign in with Google")
+                        .disabled(!m.writable || m.restoringGmail)
+                    } else if m.db.mailboxes.isEmpty {
+                        Button("Try the sample inbox") {
+                            m.finishWelcome(samples: true)
+                            dismiss()
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("sample-from-gmail")
+                    }
+                }
+            }.padding(compact ? 16 : 20).frame(maxWidth: 540)
         }
         .frame(maxWidth: .infinity)
-        .background(Color(uiColor: .systemGroupedBackground))
-        .navigationTitle("Connect Gmail").navigationBarTitleDisplayMode(.inline)
-        .interactiveDismissDisabled(task != nil)
-        .onDisappear { task?.cancel() }
     }
 
     private func signIn() {
-        guard task == nil, let attempt = GoogleSignIn() else { return }
+        let address = reconnecting.flatMap { m.db.mailbox(for: $0)?.email }
+        guard task == nil, let client = selected,
+            let attempt = GoogleSignIn(clientID: client.id, loginHint: address)
+        else { return }
         issue = nil
         task = Task {
             defer { task = nil }
@@ -172,7 +228,7 @@ struct ConnectGmail: View {
                     additionalHeaderFields: [:])
                 let credential = try await attempt.exchange(response, using: m.access.transport)
                 try Task.checkCancellation()
-                try await m.connect(credential: credential, reconnecting: reconnecting)
+                try await m.connect(credential: credential, reconnecting: reconnecting, matchesAccount: client.accepts)
                 connected()
                 dismiss()
             } catch ASWebAuthenticationSessionError.canceledLogin {

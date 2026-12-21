@@ -34,7 +34,7 @@ Local rules work from the start. A rule targets one mailbox and matches a sender
 
 ![On-device and API choices, a fictional key test and an optional pass over older conversations](providers.webp)
 
-The implementation groups providers and rules under **Triage**. Gemini Decision 2 supports a Google Cloud sign-in and an AI Studio key. Each provider gets its own name, key, link and data disclosure. A successful test with a made-up message saves a key in Keychain. It grants no access to real mail. A separate choice enables sorting eligible new messages. Reviewing existing conversations is another explicit action, with a small batch first and a way to stop.
+The [implemented Triage screen](../../Apps/iOS/README.md#triage-and-ai-summaries) lists Local rules, Apple Intelligence, Gemini Decision 2, OpenAI and Jev together. One checkmark shows the method for new mail. Opening a cloud option leaves the current choice in place. Gemini supports Google Cloud sign-in and an AI Studio key. Testing a connection sends a fictional message. Choose **Use for new mail** and confirm before sharing eligible messages. Reviewing existing conversations is a separate action, with a small batch first and a way to stop.
 
 ## Privacy, sample mail and About
 
