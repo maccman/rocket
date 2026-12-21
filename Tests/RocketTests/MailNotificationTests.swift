@@ -325,18 +325,20 @@ private func mail(
         model.automaticSummaries = false
         let tile = NSApp.dockTile
         let previous = tile.badgeLabel
+        tile.badgeLabel = "99"
         let window = ComposerWindow(hosting: RootView(model: model).environment(model.photos))
         defer {
             window.close()
             tile.badgeLabel = previous
         }
-        @MainActor func waitForBadge(_ expected: String?) async throws {
-            for _ in 0..<80 where tile.badgeLabel != expected {
+        @MainActor func waitForBadge(_ expected: String?, and ready: () -> Bool = { true }) async throws {
+            for _ in 0..<120 where tile.badgeLabel != expected || !ready() {
                 try await Task.sleep(for: .milliseconds(25))
             }
             try #require(tile.badgeLabel == expected)
+            try #require(ready())
         }
-        try await Task.sleep(for: .milliseconds(80))
+        try await waitForBadge(nil)
         #expect(notifications.authorizations == 0)
         let first = Mailbox(email: "home@example.org", cursor: "1")
         let second = Mailbox(email: "work@example.org", cursor: "2")
@@ -344,9 +346,12 @@ private func mail(
         let a = try mail(first, labels: ["INBOX", "UNREAD", "STARRED"])
         let b = try mail(second)
         model.mergeMail([a], initial: true)
-        try await waitForBadge("1")
-        #expect(notifications.authorizations == 1 && notifications.posted.isEmpty)
-        model.mergeMail([b], arrivals: [b.id])
+        // Authorization runs in its own task and may finish after the badge updates.
+        try await waitForBadge("1") { notifications.authorizations > 0 }
+        #expect(notifications.authorizations == 1)
+        #expect(notifications.posted.isEmpty)
+        let routine = try mail(second, thread: "routine", labels: ["INBOX", "UNREAD", "CATEGORY_UPDATES"])
+        model.mergeMail([b, routine], arrivals: [b.id, routine.id])
         await notifications.finish(model)
         try await waitForBadge("2")
         #expect(notifications.posted.map(\.identifier) == [b.id])
@@ -354,14 +359,12 @@ private func mail(
         model.openMailNotification(b.id)
         let older = try mail(first, thread: "older", revision: "old", labels: ["INBOX", "UNREAD", "STARRED"])
         model.mergeMail([older], initial: true)
-        for _ in 0..<80 where notifications.removed.isEmpty {
-            try await Task.sleep(for: .milliseconds(25))
-        }
-        #expect(tile.badgeLabel == "2")
+        try await waitForBadge("2") { !notifications.removed.isEmpty }
         #expect(model.item?.mailAccount == second.email && notifications.removed == [b.id])
         model.open(a.id)
         try await waitForBadge("1")
         model.open(older.id)
         try await waitForBadge(nil)
+        #expect(model.overview.unread == 1 && model.lookup(routine.id)?.unread == true)
     }
 }
