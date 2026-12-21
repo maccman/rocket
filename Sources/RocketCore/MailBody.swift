@@ -189,43 +189,46 @@ enum MailBody {
     static func visible(_ text: String, includingForward: Bool = false) -> String {
         if let forward = ForwardedEmail(text) {
             if includingForward || forward.introduction.isEmpty { return text }
-            return removingQuotesAndSignature(forward.introduction)
+            return removingQuotesAndSignature(forward.introduction).text
         }
-        return removingQuotesAndSignature(text)
+        return removingQuotesAndSignature(text).text
     }
 
-    private static func removingQuotesAndSignature(_ originalText: String) -> String {
-        guard originalText.contains(where: \.isNewline) else { return originalText }
-        let lines = originalText.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init)
-        let trimmed = lines.map(\.trimmed)
+    /// Keep the original from the first folded reply. A signature alone never starts a reply.
+    static func removingQuotesAndSignature(_ originalText: String) -> (text: String, quoted: Substring?) {
+        guard originalText.contains(where: \.isNewline) else { return (originalText, nil) }
+        let lines = originalText.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+        let trimmed = lines.map { String($0).trimmed }
         var kept = [String]()
         var i = 0
-        var changed = false
+        var quoted: Substring?
+        func skipQuote(until end: Int) {
+            if quoted == nil { quoted = originalText[lines[i].startIndex...] }
+            i = end
+        }
         while i < lines.count {
             let line = trimmed[i]
             if line.hasPrefix(">") {
-                i += 1
-                changed = true
+                skipQuote(until: i + 1)
                 continue
             }
             if let end = attributionEnd(trimmed, start: i) {
                 let next = trimmed[end...].first { !$0.isEmpty }
                 if next?.hasPrefix(">") == true {
                     // Skip only the attribution. Keep interleaved answers, including bottom posts.
-                    i = end
-                    changed = true
+                    skipQuote(until: end)
                     continue
                 }
                 if !kept.isEmpty && !trimmed[end...].contains(where: { $0.hasPrefix(">") }) {
-                    changed = true
+                    skipQuote(until: lines.count)
                     break
                 }
             }
             if !kept.isEmpty && (matches(original, line) || outlookHeaders(trimmed, at: i)) {
-                changed = true
+                skipQuote(until: lines.count)
                 break
             }
-            if !line.isEmpty || kept.last?.trimmed.isEmpty == false { kept.append(lines[i]) }
+            if !line.isEmpty || kept.last?.trimmed.isEmpty == false { kept.append(String(lines[i])) }
             i += 1
         }
         if let boundary = signature(in: kept) {
@@ -236,11 +239,11 @@ enum MailBody {
             {
                 kept.removeSubrange(last...)
             }
-            changed = true
+        } else if quoted == nil {
+            return (originalText, nil)
         }
-        guard changed else { return originalText }
         let body = kept.joined(separator: "\n").trimmed
-        return body.isEmpty ? originalText : body
+        return body.isEmpty ? (originalText, nil) : (body, quoted)
     }
 
     // A translated attribution can contain an address followed by an unfamiliar verb.

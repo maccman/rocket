@@ -37,19 +37,19 @@ package enum TeamForward: Equatable {
         else { return nil }
         // A forward inside an older reply may not be from the teammate who wrote the note.
         let earlier = Self.replyStart(in: introduction)
-        guard earlier == nil, let forward = ForwardedEmail(raw, marker: divider) else {
-            let note = post.readableText
-            if let shown = ForwardedEmail.dividerRange(in: note) {
-                // Incomplete headers can leave the first part visible but fold a nested reply.
-                let visible = note[shown.lowerBound...]
-                guard visible != raw[divider.lowerBound...],
-                    let hidden = Self.replyStart(in: raw[divider.upperBound...]),
-                    !String(visible).singleLine.contains(String(raw[hidden...]).singleLine)
-                else { return nil }
-                self = .original(raw[hidden...])
-            } else {
+        guard let forward = ForwardedEmail(raw, marker: divider) else {
+            // Incomplete headers can leave the opening visible but fold a nested reply.
+            if let html = mail.unquotedHTMLText, ForwardedEmail.dividerRange(in: html) == nil {
                 self = .original(raw[(earlier ?? divider.lowerBound)...])
+            } else if let hidden = MailBody.removingQuotesAndSignature(raw).quoted {
+                self = .original(hidden)
+            } else {
+                return nil
             }
+            return
+        }
+        if let earlier {
+            self = .original(raw[earlier...])
             return
         }
         // A reply below an HTML quote belongs in the note. Never attribute it to the quoted sender.

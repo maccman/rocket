@@ -202,6 +202,19 @@ private func forward(_ text: String, date: String = stamp, note: String = "Great
     #expect(TeamForward(post) == nil)
 }
 
+@Test func partialForwardDisclosesOnlyAnActuallyFoldedReply() {
+    var post = forward("Missing sender.")
+    let opening = "Great!\n\n\(divider)\nFrom: A colleague\n\n"
+    post.text = opening + "Budget > 1000\n\n> 100"
+    #expect(post.readableText == opening + "Budget > 1000")
+    #expect(TeamForward(post) == .original("> 100"))
+
+    let contact = "Please contact <person@example.org>:"
+    post.text = opening + contact + "\n\n--\nJordan Kim\njordan@client.example"
+    #expect(post.readableText == opening + contact)
+    #expect(TeamForward(post) == nil)
+}
+
 @Test func unindentedTranslatedRepliesDoNotInheritTheForwardSender() throws {
     for attribution in [
         "Il giorno lun 16 feb 2026 Maya ha scritto:",
