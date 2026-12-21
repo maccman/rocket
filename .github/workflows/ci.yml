@@ -64,12 +64,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Build for iPhone and iPad
+      - name: Build the iPhone and iPad preview inputs
         run: |
           xcodebuild -version
-          xcodebuild -quiet -project Apps/iOS/Rocket.xcodeproj -scheme Rocket-iOS \
-            -destination 'generic/platform=iOS' -configuration Release \
-            CODE_SIGNING_ALLOWED=NO SWIFT_TREAT_WARNINGS_AS_ERRORS=YES build
+          python3 scripts/test-ios-preview.py
       - name: Test with the sample inbox
         run: |
           simulator=$(xcrun simctl list devices available --json | python3 -c '

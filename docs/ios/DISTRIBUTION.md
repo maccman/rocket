@@ -35,7 +35,7 @@ npx --yes eas-cli@28.5.0 build --platform ios --profile preview \
   --non-interactive --freeze-credentials
 ```
 
-[.easignore](../../.easignore) limits the upload to native app inputs, shared Swift sources, artwork and Expo configuration. When adding source folders or assets, check the archive before building.
+[.easignore](../../.easignore) limits the upload to native app inputs, shared Swift sources, artwork and Expo configuration. Run `python3 scripts/test-ios-preview.py` from the repository root to build the tracked preview files with a stand-in client ID and check the callback. When adding source folders or assets, inspect the actual archive too.
 
 ```sh
 # From Apps

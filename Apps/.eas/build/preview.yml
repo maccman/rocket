@@ -9,7 +9,7 @@ build:
           test -d ios || mv iOS ios
           prefix="$(printenv GOOGLE_CLIENT_ID_PREFIX || true)"
           if [[ -n "$prefix" ]]; then
-            [[ "$prefix" =~ ^[a-z0-9-]+$ ]] || exit 1
+            [[ "$prefix" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ && "$prefix" != unconfigured ]] || exit 1
             printf 'GOOGLE_CLIENT_ID_PREFIX = %s\n' "$prefix" > ios/Local.xcconfig
           fi
     # Use the checked-in SwiftUI project. There are no pods or JS bundles.

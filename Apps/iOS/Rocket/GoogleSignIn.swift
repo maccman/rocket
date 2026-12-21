@@ -6,7 +6,8 @@ import SwiftUI
 /// A single authorization attempt. The system browser owns the callback, and the
 /// code exchange must use the verifier that produced this attempt's challenge.
 struct GoogleSignIn {
-    static let isConfigured = GoogleSignIn() != nil
+    private static let bundledClientID = Bundle.main.infoDictionary.flatMap(clientID(in:))
+    static var isConfigured: Bool { bundledClientID != nil }
 
     let clientID: String
     let scheme: String
@@ -14,12 +15,26 @@ struct GoogleSignIn {
     private let verifier: String
     var redirect: String { scheme + ":/oauth2redirect" }
 
-    init?(clientID: String? = Bundle.main.object(forInfoDictionaryKey: "GoogleClientID") as? String) {
-        guard let clientID, let match = clientID.wholeMatch(of: /([a-z0-9-]+)\.apps\.googleusercontent\.com/),
+    /// A valid ID without its corresponding callback cannot complete sign-in.
+    static func clientID(in info: [String: Any]) -> String? {
+        guard let id = info["GoogleClientID"] as? String, let scheme = callbackScheme(for: id),
+            let types = info["CFBundleURLTypes"] as? [[String: Any]],
+            types.contains(where: { ($0["CFBundleURLSchemes"] as? [String])?.contains(scheme) == true })
+        else { return nil }
+        return id
+    }
+
+    private static func callbackScheme(for id: String) -> String? {
+        guard let match = id.wholeMatch(of: /([a-z0-9]+(?:-[a-z0-9]+)*)\.apps\.googleusercontent\.com/),
             match.1 != "unconfigured"
         else { return nil }
+        return "com.googleusercontent.apps." + match.1
+    }
+
+    init?(clientID: String? = Self.bundledClientID) {
+        guard let clientID, let scheme = Self.callbackScheme(for: clientID) else { return nil }
         self.clientID = clientID
-        scheme = "com.googleusercontent.apps." + match.1
+        self.scheme = scheme
         state = Self.randomString()
         verifier = Self.randomString()
     }
@@ -45,8 +60,10 @@ struct GoogleSignIn {
         else { throw Problem("This sign-in response doesn’t match your request. Try again.") }
         switch callback {
         case .denied: throw Problem("Google didn’t grant Gmail access. You can try again at any time.")
-        case .restricted: throw Problem("Your Google Workspace administrator restricts access to this account.")
-        case .wrongAccount: throw Problem("Sign in with the same Gmail account to reconnect.")
+        case .restricted:
+            throw Problem("Google Workspace restricts access to this app. Try an account in the allowed organization.")
+        case .wrongAccount:
+            throw Problem("This Google app is for personal use. Sign in with the account that created it.")
         case .granted(let code):
             try Task.checkCancellation()
             let credential = try await Credential.exchange(
@@ -116,10 +133,8 @@ struct ConnectGmail: View {
                 if task != nil {
                     ProgressView("Connecting…")
                     Button("Cancel", role: .cancel) { task?.cancel() }
-                } else if let attempt = GoogleSignIn() {
-                    Button {
-                        signIn(attempt)
-                    } label: {
+                } else if GoogleSignIn.isConfigured {
+                    Button(action: signIn) {
                         (scheme == .dark ? Artwork.signInDark : Artwork.signInLight)
                             .resizable().scaledToFit().frame(maxWidth: 220)
                     }
@@ -142,8 +157,8 @@ struct ConnectGmail: View {
         .onDisappear { task?.cancel() }
     }
 
-    private func signIn(_ attempt: GoogleSignIn) {
-        guard task == nil else { return }
+    private func signIn() {
+        guard task == nil, let attempt = GoogleSignIn() else { return }
         issue = nil
         task = Task {
             defer { task = nil }

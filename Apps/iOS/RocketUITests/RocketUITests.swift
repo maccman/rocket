@@ -376,6 +376,9 @@ import XCTest
             if !sample.isHittable { app.swipeUp() }
             sample.tap()
             XCTAssertTrue(app.buttons["mailboxes"].waitForExistence(timeout: 5))
+        } else {
+            XCTAssertTrue(app.buttons["Sign in with Google"].waitForExistence(timeout: 5))
+            XCTAssertFalse(app.buttons["sample-from-gmail"].exists)
         }
     }
 
