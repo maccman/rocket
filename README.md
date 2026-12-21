@@ -2,78 +2,47 @@
 
 <p align="center">
   <strong>Email that feels like chat.</strong><br>
-  A native Mac app for all your Gmail accounts.
+  A native Gmail client for Mac, iPhone and iPad.
 </p>
 
 <p align="center">
-  <a href="https://rocket.app/download"><img src="docs/download-mac.svg" width="208" alt="Download Rocket for Mac"></a><br>
-  Free · <a href="LICENSE">Open source</a> · macOS 26+ · Apple silicon
-</p>
-
-<p align="center">
+  <a href="https://rocket.app/download">Download for Mac</a> ·
+  <a href="Apps/iOS/README.md">Try the iOS preview</a> ·
   <a href="https://rocket.app/#demo">Try the demo</a> ·
-  <a href="docs/GUIDE.md">User guide</a> ·
-  <a href="https://github.com/maccman/rocket/releases/latest">Release notes</a>
+  <a href="docs/GUIDE.md">Mac guide</a>
 </p>
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/inbox-dark.webp">
-    <img src="docs/readme/inbox.webp" alt="Rocket’s Priority inbox beside a team conversation with Maya about a trail guide cover. Her sunrise photo appears inline above the reply box.">
+    <img src="docs/readme/inbox.webp" width="74%" alt="The Mac inbox beside Maya’s conversation about a trail guide cover.">
   </picture>
+  <img src="Apps/iOS/Screenshots/chat.webp" width="22.5%" alt="The same conversation on iPhone, with the photo inline and a team reply field at the bottom.">
 </p>
 
-Open a thread and reply right below the latest message. Rocket folds away signatures and quoted text. Press **⌘Return** to send or **⇧⌘Return** to send and archive. Your reply appears immediately, with five seconds to click **Undo**.
+Reply right below the latest message. Rocket folds away signatures and quoted text, keeps private notes separate from replies and gives you five seconds to undo a send.
 
-**Priority** starts with up to 12 conversations that need your attention. Press **⇧P** to add or remove a thread. [Rocket learns from your choices](docs/TRIAGE.md#priority-learning). **All** shows every active thread, newest first.
+## Choose your device
 
-## Try it without signing in
+| App | Requirements | Get started |
+| --- | --- | --- |
+| [Mac](Apps/macOS/README.md) | macOS 26+, Apple silicon | [Download Rocket](https://rocket.app/download) or [build the app](Apps/macOS/README.md#build-from-source) |
+| [iPhone and iPad](Apps/iOS/README.md) | iOS or iPadOS 26+ | [Run in Simulator](Apps/iOS/README.md#build-and-test) or use an [internal Expo preview](Apps/iOS/README.md#install-an-internal-preview) on a registered device |
 
-[Download Rocket](https://rocket.app/download), drag it into Applications and choose **Try the sample inbox**.
+Choose **Try the sample inbox** to explore Rocket without a Google account. Open **November invoice**, review the suggested reply and choose **Simulate send**. The conversation stays on your device. To use your own mail, follow the [Mac setup](docs/GOOGLE.md#connect-a-personal-gmail-account) or [iOS setup](Apps/iOS/README.md#enable-gmail-in-a-personal-build).
 
-Open **November invoice**. Anna wants to change the company name but keep the invoice number. Read Finance’s **Team only** message, then click **Review suggested reply**. Edit the draft and choose **Simulate send** to see your reply in the thread without emailing anyone.
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/reply-dark.webp">
-    <img src="docs/readme/reply.webp" alt="Anna’s question, a team message and a private note appear above a suggested reply addressed to Anna with two people on Bcc.">
-  </picture>
-</p>
-
-With Gmail connected, **Team** sends a separate email. Your **Reply** to Anna leaves out the team discussion. Maya and Finance [get a copy on Bcc](docs/CONVERSATIONS.md#who-gets-a-copy) because Anna hasn’t seen their addresses in this thread. To reply just to Anna, expand the recipients and choose **Sender only**.
-
-## Connect Gmail
-
-1. Click **Get started** on the welcome screen or **Connect Gmail** in the sample inbox.
-2. Choose **Copy instructions** for a browser agent or **Set up manually**. The [setup guide](docs/GOOGLE.md#connect-a-personal-gmail-account) walks you through creating Desktop app credentials and enabling the Gmail and People APIs.
-3. Drop the JSON file from Google Cloud into Rocket. Keep it out of chat.
-4. Click **Sign in with Google** and choose the account that created the credentials.
-
-Repeat setup for each address in **Settings → Connections → Add Gmail Account**. Hold **Option** to see which account received each message. Rocket replies from that account.
-
-## Find older mail
-
-Rocket loads the 20 newest conversations in your Gmail inbox plus every starred conversation there. It then syncs the last 30 days of Inbox and Sent in the background.
-
-**⌘F** searches synced mail on your Mac. Select a match to jump to that message, or choose [Search Gmail](docs/CONNECTIONS.md#gmail-search) to look further back. With [semantic search](docs/GUIDE.md#search-by-meaning) enabled, “shipping status” can find a message that says “out for delivery.”
-
-## What stays on your Mac
-
-Rocket connects directly to Gmail without a separate Rocket account. Your Mac stores synced mail and drafts in plain text. Keychain holds your credentials. Archiving and snoozing in Rocket leave your Gmail inbox unchanged.
-
-AI is optional. Apple Intelligence can summarize conversations on your Mac. [Cloud sorting](docs/TRIAGE.md#choose-how-to-sort) sends message excerpts to the provider you choose. [Claude Code and Codex](docs/CONNECTIONS.md#claude-code-and-codex) can suggest replies and may share mail with their providers. Only you can send.
-
-[Privacy and security](SECURITY.md) · [Connect an agent](docs/GUIDE.md#connect-an-agent) · [Keyboard shortcuts](docs/GUIDE.md#keyboard-shortcuts)
+On Mac, use **⌘F** to search and **⌘Return** to send. On iPhone, swipe a conversation to archive or snooze it, then tap the mailbox title to switch folders or open Settings. On iPad, the list stays beside the open conversation when space allows.
 
 ## Build from source
 
-With Xcode 26 and Swift 6.2 or later, run these commands from the repository root.
+Open [Rocket.xcworkspace](Rocket.xcworkspace) in Xcode 26 or later. Choose **Rocket** for My Mac or **Rocket-iOS** for an iPhone or iPad. Each app also builds on its own.
 
-```sh
-./scripts/build-app.sh release
-open build/Rocket.app
-```
+| Source | Responsibility |
+| --- | --- |
+| [Apps/macOS](Apps/macOS) | SwiftUI and AppKit, keyboard shortcuts, local tools and Sparkle updates |
+| [Apps/iOS](Apps/iOS) | SwiftUI for iPhone and iPad, system sign-in, file and photo pickers, and device models |
+| [Apps/Shared](Apps/Shared) | Account state, contacts, sync, search results, drafts and delivery |
+| [Sources/RocketCore](Sources/RocketCore) | Mail model, storage, Gmail, conversations and inbox rules |
+| [Sources](Sources) · [Tests](Tests) | Swift package targets, Mac integrations and test suites |
 
-Local builds have automatic updates turned off. Use [Rocket Preview](CONTRIBUTING.md#local-preview) for a separate development inbox.
-
-[Contributing](CONTRIBUTING.md) · [Report a bug](https://github.com/maccman/rocket/issues) · [Credits](THIRD_PARTY.md) · [MIT license](LICENSE)
+[Contributing](CONTRIBUTING.md) · [Privacy and security](SECURITY.md) · [Release notes](https://github.com/maccman/rocket/releases/latest) · [Report a bug](https://github.com/maccman/rocket/issues) · [Credits](THIRD_PARTY.md) · [MIT license](LICENSE)

@@ -1,4 +1,6 @@
-# Releasing Rocket
+# Releasing Rocket for Mac
+
+For iPhone and iPad builds, use the [iOS distribution guide](ios/DISTRIBUTION.md). The Mac release workflow and the Expo preview profile have separate signing and distribution steps.
 
 ## Automatic releases
 

@@ -196,7 +196,8 @@ work="$(mktemp -d)"
 swift build --disable-keychain --target PublicHTTPS
 swiftc -parse-as-library -O -swift-version 6 -package-name rocket \
   -module-name RocketCore -I .build/debug/PublicHTTPS.build \
-  .build/debug/PublicHTTPS.build/PublicHTTPS.c.o -lcurl Sources/RocketCore/*.swift \
+  .build/debug/PublicHTTPS.build/PublicHTTPS.c.o -lcurl \
+  Sources/RocketCore/*.swift Sources/RocketCore/macOS/*.swift \
   scripts/benchmark-triage.swift -o "$work/triage"
 "$work/triage"
 ```

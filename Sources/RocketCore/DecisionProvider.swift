@@ -24,11 +24,13 @@ enum DecisionOutcome: Sendable {
             let decision = try await appleIntelligence(first.evidence)
             return [(first, decision.map(DecisionOutcome.decision) ?? .refused)]
         }
-        if let agent = first.engine.agent {
-            let cli = CLITriage(agent: agent, path: first.path)
-            let decision = try await cli.classify(first.evidence) { current(first) }
-            return [(first, .decision(decision))]
-        }
+        #if os(macOS)
+            if let agent = first.engine.agent {
+                let cli = CLITriage(agent: agent, path: first.path)
+                let decision = try await cli.classify(first.evidence) { current(first) }
+                return [(first, .decision(decision))]
+            }
+        #endif
         guard let api = first.engine.decisionAPI else { return [] }
         let credential = try await credential(api)
         // Refetches can reveal a passcode or change consent while awaiting a key.

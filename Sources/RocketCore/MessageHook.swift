@@ -17,14 +17,16 @@ package struct MessageHook: Codable, Equatable, Sendable {
 
         package var pathKey: String { source?.rawValue ?? "agy" }
 
-        package func executable(path: String = "") -> String? {
-            if let source { return Agent.executable(source, path: path) }
-            return Agent.executable(named: "agy", path: path)
-        }
+        #if os(macOS)
+            package func executable(path: String = "") -> String? {
+                if let source { return Agent.executable(source, path: path) }
+                return Agent.executable(named: "agy", path: path)
+            }
 
-        package func executable(in preferences: Preferences) -> String? {
-            executable(path: preferences.paths[pathKey] ?? "")
-        }
+            package func executable(in preferences: Preferences) -> String? {
+                executable(path: preferences.paths[pathKey] ?? "")
+            }
+        #endif
     }
 
     package let agent: Harness

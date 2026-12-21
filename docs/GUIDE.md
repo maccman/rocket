@@ -28,7 +28,7 @@ Choose **Get started** or press **⌘4** and choose **Add Gmail Account**. The g
 
 On first launch, continue to **Priority** to choose Apple Intelligence, the optional d3 download or local rules. For d3, select **Download model**, then **Use d3 when ready** to continue setup while Rocket downloads the model. Viewing download progress leaves your sorting preferences unchanged.
 
-You can skip the assistant step. Setting up writing tools checks your CLI sign-in, links the Rocket command and installs the **rocket-inbox** skill. **Suggest replies to new mail** requires a separate mailbox choice and approval. **Show agent notifications** controls whether agent reports appear in the inbox and count toward the Dock badge. Reports still arrive and remain available through Search and the agent report filter.
+You can skip the assistant step. Setting up writing tools checks your CLI sign-in, links the Rocket command and installs the **rocket-inbox** skill. **Suggest replies to new mail** requires a separate mailbox choice and approval. **Show agent notifications** controls whether reports appear in the inbox and whether unread Priority reports count toward the Dock badge. Reports still arrive and remain available through Search and the agent report filter.
 
 **Finish later** saves your place. Use the inbox reminder or **Help → Set Up Rocket** to return. If you leave during Google sign-in, import the JSON again when you come back.
 
@@ -74,7 +74,7 @@ Rocket folds recognized signatures and quoted replies. Click the recipients next
 
 When someone adds a note above a forwarded email, Rocket keeps the note visible. Click **Show forwarded message** to read the rest in place. A forward with no note stays open unless it repeats a visible email. Only then can Rocket group likely copies of attachments by filename, type and size without downloading them.
 
-**AI Summary** at the top of a conversation leads with the latest email. Longer exchanges can include up to four points covering decisions, deadlines and open questions. Click the heading to hide or show the summary, or right-click to copy it. Rocket includes email marked **Direct to you**. Team discussions, drafts and attachments stay out of the summary. When automatic summaries are off, you can still choose **Summarize** in long email conversations on Macs with Apple Intelligence.
+If you enable summaries, **AI Summary** at the top of a conversation leads with the latest email. Longer exchanges can include up to four points covering decisions, deadlines and open questions. Click the heading to hide or show the summary, or right-click to copy it. Rocket includes email marked **Direct to you**. Team discussions, drafts and attachments stay out of the summary. Choose **On Request** in **Settings → General → AI Summaries** for a **Summarize** button on Macs with Apple Intelligence.
 
 Click an attachment or focus it and press **Space** for Quick Look. Drag it to Finder, choose **Save As…** or use **Save All…** for several files. Right-click a file and choose **Attach to New Message…** to send a copy. Photos and PDF pages load as you scroll. [How attachments are downloaded](CONNECTIONS.md#reading-attachments)
 
@@ -124,7 +124,7 @@ Use **More → Suggest requests** to extract questions from a draft with Claude 
 
 - **Newsletters, Updates and Promotions.** Press **⌘7** for newsletters and digests, **⌘8** for receipts and account notices, or **⌘9** for cold pitches and marketing campaigns. These lists use [AI triage and local delivery hints](TRIAGE.md#how-rocket-sorts-gmail) and show the newest mail first. Choose **Move to Inbox** to take a conversation out of a list.
 - **Triage.** Gmail starts in the inbox unless a rule, an assigned request or your own activity takes precedence. AI can flag work and important updates. Gmail labels, list headers and unsubscribe links help sort the initial view. Open a thread to see the reason. Create a phrase rule under the ••• menu, or use a sender rule for a connected account. The most recent matching rule wins. Manage rules in **Settings → Triage**.
-- **Previews and summaries.** The full list shows the sender, subject and a single line from the latest message. Choose **View → Layout → Compact** for shorter rows. Apple Intelligence can prepare summaries on this Mac for visible conversations in Priority. Other conversations are summarized when you open them. Turn off **Summarize messages automatically** in **Settings → General**.
+- **Previews and summaries.** The full list shows the sender, subject and a single line from the latest message. Choose **View → Layout → Compact** for shorter rows. Summaries are off by default. Choose **Automatic** in **Settings → General → AI Summaries** to prepare summaries on this Mac for visible Priority conversations and longer threads you open.
 - **Snooze.** Click the clock on a conversation or in the reader. Choose a preset or **Pick Date & Time…**. In **Go → Later**, the conversations due back soonest appear first. Use the clock again to change the time or choose **Unsnooze**. When the snooze ends, the conversation returns to your inbox unread.
 
 ### Automatic triage
@@ -188,7 +188,7 @@ Open **Settings → Agents → Manage Skills** in the app that should receive re
 
 By default, FYIs appear in **All** and action requests also appear in **Priority**. Omit `--attention` to allow optional AI triage. Local reports are one-way. Use an addressed email request for a conversation that needs a reply in Rocket.
 
-Open **All** and use **View options → Agent reports only** to see every active report. The Dock badge counts all unread agent reports in Inbox, including FYIs. Messages queue while Rocket is closed.
+Open **All** and use **View options → Agent reports only** to see every active report. Only unread reports visible in **Priority** count toward the Dock badge. Messages queue while Rocket is closed.
 
 [Set up a scheduled task, prevent duplicate posts and resync stale skills](AGENT-NOTIFICATIONS.md)
 

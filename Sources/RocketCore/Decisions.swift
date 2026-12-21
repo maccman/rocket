@@ -66,7 +66,7 @@ package enum DecisionError: LocalizedError, Equatable, Sendable {
         case .http(429): return "\(provider) rate limit or quota reached. Check API usage and billing."
         case .http(let code): return "\(provider) returned HTTP \(code)."
         case .invalid: return "\(provider) returned an unexpected decision."
-        case .noKey: return "Check the \(provider) API key in Settings → Triage and unlock Keychain."
+        case .noKey: return "Check the \(provider) API key in Settings and unlock Keychain."
         case .offline: return "Couldn’t reach \(provider). Check your connection."
         }
     }

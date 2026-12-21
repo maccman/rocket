@@ -158,7 +158,7 @@ import Testing
             m.showSetup(.priority)
             m.skipSetupStep()
             m.skipSetupStep()
-            #expect(m.automaticSummaries && m.showsAgentNotifications)
+            #expect(m.summaryMode == .off && m.showsAgentNotifications)
         }
     }
 

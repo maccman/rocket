@@ -6,10 +6,10 @@ package enum AppleTriage {
     package static var unavailableReason: String? {
         switch SystemLanguageModel.default.availability {
         case .available: nil
-        case .unavailable(.deviceNotEligible): "This Mac doesn’t support Apple Intelligence."
-        case .unavailable(.appleIntelligenceNotEnabled): "Turn on Apple Intelligence in System Settings."
+        case .unavailable(.deviceNotEligible): "This device doesn’t support Apple Intelligence."
+        case .unavailable(.appleIntelligenceNotEnabled): "Turn on Apple Intelligence in Settings."
         case .unavailable(.modelNotReady): "Apple Intelligence is getting ready. Try again later."
-        default: "Apple Intelligence is unavailable on this Mac."
+        default: "Apple Intelligence is unavailable on this device."
         }
     }
 
@@ -183,7 +183,7 @@ package enum AppleTriage {
 
     package static func isMessageIssue(_ error: any Error) -> Bool {
         #if canImport(FoundationModels, _version: 2.0)
-            if #available(macOS 27, *), let error = error as? LanguageModelError {
+            if #available(macOS 27, iOS 27, *), let error = error as? LanguageModelError {
                 switch error {
                 case .guardrailViolation, .refusal, .unsupportedLanguageOrLocale, .contextSizeExceeded: return true
                 default: return false
