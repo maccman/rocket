@@ -16,7 +16,7 @@ extension Model {
         let setup = TriageSetup(model: self)
         setup.select(engine)
         if let enabled, summaries.available() {
-            automaticSummaries = enabled
+            if enabled || summaryMode != .onRequest { automaticSummaries = enabled }
         } else if db.preferences.onboarding?.firstRun == true && db.preferences.automaticSummaries == nil {
             automaticSummaries = false
         }
@@ -100,7 +100,7 @@ struct PrioritySetup: View {
                 SetupHint("exclamationmark.triangle", issue, warning: true)
             }
             Toggle(isOn: $summarize) {
-                SetupLabel("Summarize conversations", reason ?? "Uses Apple Intelligence on this Mac.")
+                SetupLabel("Summarize automatically", reason ?? "Uses Apple Intelligence on this Mac.")
             }.toggleStyle(.switch).disabled(reason != nil)
             Button("How Priority works", systemImage: "chevron.right") { explaining = true }
                 .buttonStyle(.plain).foregroundStyle(.secondary)

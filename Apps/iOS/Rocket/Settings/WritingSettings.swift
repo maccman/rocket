@@ -28,13 +28,12 @@ struct WritingSettings: View {
             } else {
                 SettingsIntro(
                     title: "Apple Intelligence", symbol: "sparkles", color: .purple,
-                    detail: "Rocket uses the model on this device for summaries and writing suggestions.")
+                    detail: "Rocket uses the model on this device for writing suggestions.")
                 Section {
-                    Toggle("Automatic summaries", isOn: $m.automaticSummaries)
                     Toggle("Suggest subjects", isOn: $suggestSubjects)
                     NavigationLink("Reply style") { ReplyStyleSettings(m: m) }
                 } header: {
-                    Text("Reading and writing")
+                    Text("Writing suggestions")
                 } footer: {
                     Text(
                         "Tap Suggest Reply in a conversation to get a draft. Check the text and recipients before sending."

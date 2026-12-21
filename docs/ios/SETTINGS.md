@@ -20,7 +20,11 @@ Start sign-in in a system browser session using an iOS OAuth client. Contacts ar
 
 Select text in the composer for the system’s Writing Tools. Request a reply in context, then review its text and recipients before sending. Keep instructions and the choice to use prior replies under Reply Style. If the model is unavailable, leave the editor fully usable. Never switch writing to a remote assistant automatically.
 
-## Sorting, rules and priority
+## AI Summaries
+
+The implemented app has a separate **AI Summaries** page. Start with **Off**, offer **On Request** for a single conversation, and let people choose whether to show a preview in **Automatic** mode. Use Apple Intelligence on the device. Open the full summary in a sheet so the latest reply stays in place.
+
+## Triage, rules and priority
 
 ![Sorting controls, rules for one account, and a new rule that archives studio receipts](sorting.webp)
 
@@ -30,7 +34,7 @@ Local rules work from the start. A rule targets one mailbox and matches a sender
 
 ![On-device and API choices, a fictional key test and an optional pass over older conversations](providers.webp)
 
-Use Gemini as the example for all three API key forms. Each provider gets its own name, key, link and data disclosure. A successful test with a made-up message saves a key in Keychain. It grants no access to real mail. A separate choice enables sorting eligible new messages. Reviewing existing conversations is another explicit action, with a small batch first and a way to stop.
+The implementation groups providers and rules under **Triage**. Gemini Decision 2 supports a Google Cloud sign-in and an AI Studio key. Each provider gets its own name, key, link and data disclosure. A successful test with a made-up message saves a key in Keychain. It grants no access to real mail. A separate choice enables sorting eligible new messages. Reviewing existing conversations is another explicit action, with a small batch first and a way to stop.
 
 ## Privacy, sample mail and About
 
@@ -54,5 +58,5 @@ Show the provider, scope across accounts, data shared and possible charges befor
 | Connections and desktop credentials file | Configure the iOS client once at build time. Use Google sign-in and manage each mailbox in its own view. |
 | Default writing assistant and cleanup command | On-device summaries, subjects and reply suggestions. Edit selected text with iOS Writing Tools. |
 | Mailbox access, skills, agent notifications and Advanced | Omit shell commands, executable paths, local agent servers, skill installation and unattended mailbox hooks. No companion Mac or remote command relay is required. |
-| Triage engines and model files | Start with rules. Offer Apple Intelligence on supported devices and direct, opt-in API connections. Leave desktop tools, local model downloads and Google Cloud project setup on the Mac. |
+| Triage engines and model files | Start with rules. Offer Apple Intelligence on supported devices and direct, opt-in API connections. Use a separate system sign-in for Gemini with an editable Google Cloud project ID. Leave desktop tools and local model downloads on the Mac. |
 | Sample Inbox | Show, hide or reset samples alongside Settings. Confirm deletion separately. |

@@ -67,7 +67,7 @@ struct ProviderSettings: View {
                         }.pickerStyle(.segmented).disabled(task != nil)
                     } footer: {
                         Text(
-                            "The Gemini Decisions API uses Gemini Decision 2 to identify requests, important updates and routine mail."
+                            "The Gemini Decisions API identifies requests, important updates and routine mail."
                         )
                     }
                 }
@@ -84,7 +84,15 @@ struct ProviderSettings: View {
                     Text("Gmail")
                 } footer: {
                     VStack(alignment: .leading, spacing: 6) {
-                        if m.db.mailboxes.isEmpty { Text("Connect Gmail to enable sorting.") }
+                        if m.db.mailboxes.isEmpty {
+                            Text("Connect Gmail to enable sorting.")
+                        } else if !enabled && m.sortsNewGmail {
+                            let current = m.db.preferences.triage
+                            let name =
+                                current == .gemini
+                                ? "Gemini with an API key" : current.decisionAPI?.rawValue ?? current.phoneName
+                            Text("Turning this on replaces \(name) for new mail.")
+                        }
                         Text(
                             "When you turn this on, \(api.rawValue) receives the subject and an excerpt of each eligible new message. Attachments stay out."
                         )

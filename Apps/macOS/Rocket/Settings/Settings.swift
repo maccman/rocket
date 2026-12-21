@@ -54,13 +54,22 @@ private struct GeneralSettings: View {
                     Text("Automatically").tag(RefreshSchedule.automatic)
                     Text("Manually").tag(RefreshSchedule.minutes(0))
                 }
-                if m.summaries.available() {
-                    Toggle(isOn: $m.automaticSummaries) {
-                        Text("Summarize messages automatically")
-                        Text("Apple Intelligence runs on this Mac for visible Priority threads and any you open.")
+                SemanticRow(model: m)
+            }
+            Section {
+                Picker("AI Summaries", selection: $m.summaryMode) {
+                    ForEach(SummaryMode.allCases, id: \.self) { mode in
+                        Text(mode.rawValue).tag(mode)
                     }
                 }
-                SemanticRow(model: m)
+                if m.automaticSummaries {
+                    Toggle("Start expanded", isOn: $m.showSummaryPreview)
+                }
+            } footer: {
+                Text(
+                    m.summaries.available()
+                        ? m.summaryMode.detail + " Apple Intelligence runs on this Mac."
+                        : "Summaries require Apple Intelligence on this Mac.")
             }
             if m.updates.configured { UpdateSettings(updates: m.updates) }
         }

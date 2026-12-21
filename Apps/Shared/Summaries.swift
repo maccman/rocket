@@ -191,7 +191,35 @@ struct ThreadDigest: Equatable, Sendable {
     }
 }
 
+enum SummaryMode: String, CaseIterable {
+    case off = "Off"
+    case onRequest = "On Request"
+    case automatic = "Automatic"
+
+    var detail: String {
+        switch self {
+        case .off: "Hide summary controls and stop generating summaries."
+        case .onRequest: "Show a Summarize button in eligible conversations."
+        case .automatic: "Prepare summaries for visible Priority conversations and longer messages you open."
+        }
+    }
+}
+
+struct SummaryRequest: Equatable {
+    let input: SummaryInput
+    let automatic: Bool
+    let scope: String?
+}
+
 extension Model {
+    func summaryRequest(for conversation: Conversation) -> SummaryRequest? {
+        guard summaryMode != .off, summaries.available(), let input = SummaryInput(conversation) else { return nil }
+        let scope =
+            conversation.item.source == .gmail
+            ? (conversation.directWorkNoteIDs.isEmpty ? "External email" : "Includes direct email") : nil
+        return SummaryRequest(input: input, automatic: automaticSummaries && input.automatic, scope: scope)
+    }
+
     func prefetchSummary(id: String) {
         guard inboxScope == .priority, automaticSummaries, route.thread != id, summaries.available(),
             let item = lookup(id), item.inInbox,
@@ -200,11 +228,25 @@ extension Model {
         summaries.request(input, prefetch: true)
     }
 
-    var automaticSummaries: Bool {
-        get { db.preferences.automaticSummaries != false }
+    var summaryMode: SummaryMode {
+        get {
+            if db.preferences.automaticSummaries == true { return .automatic }
+            return db.preferences.manualSummaries == true ? .onRequest : .off
+        }
         set {
-            db.preferences.automaticSummaries = newValue
+            db.preferences.automaticSummaries = newValue == .automatic
+            db.preferences.manualSummaries = newValue == .onRequest
             summaries.clear()
         }
+    }
+
+    var automaticSummaries: Bool {
+        get { summaryMode == .automatic }
+        set { summaryMode = newValue ? .automatic : .off }
+    }
+
+    var showSummaryPreview: Bool {
+        get { db.preferences.showSummaryPreview != false }
+        set { db.preferences.showSummaryPreview = newValue }
     }
 }

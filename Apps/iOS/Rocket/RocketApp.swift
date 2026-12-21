@@ -37,7 +37,15 @@ struct RocketApp: App {
                     save: { _, _ in throw URLError(.notConnectedToInternet) },
                     remove: { _ in },
                     transport: Transport { _ in throw URLError(.notConnectedToInternet) })
-                let m = Model(folder: folder, contactPermission: nil, access: offline)
+                let summaries = SummaryQueue(
+                    available: { ProcessInfo.processInfo.environment["ROCKET_TEST_SUMMARIES"] == "1" },
+                    generate: { _ in
+                        ThreadDigest([
+                            "Anna wants to keep the original invoice number.",
+                            "She needs the November invoice reissued under Pine Studio LLC.",
+                        ])
+                    })
+                let m = Model(folder: folder, contactPermission: nil, summaries: summaries, access: offline)
                 if ProcessInfo.processInfo.environment["ROCKET_TEST_ACCOUNT"] == "1",
                     m.writable, m.db.preferences.onboarding != nil
                 {

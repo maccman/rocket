@@ -36,9 +36,6 @@ struct ThreadView: View {
                             Label("Requests (\(thread.item.requests.count))", systemImage: "checklist")
                         }.buttonStyle(.bordered)
                     }
-                    if let input = SummaryInput(thread), m.summaries.available() {
-                        SummaryPanel(m: m, input: input)
-                    }
                     if start > 0 {
                         Button("Show \(start) earlier messages", systemImage: "chevron.up") {
                             expanded = true
@@ -90,6 +87,16 @@ struct ThreadView: View {
             .safeAreaInset(edge: .top, spacing: 0) {
                 if let search = m.readerSearch, search.matches.count > 1 {
                     MatchControls(m: m, search: search).padding(.top, 4).padding(.bottom, 8)
+                } else if m.readerSearch == nil, let request = m.summaryRequest(for: thread) {
+                    ConversationSummary(m: m, request: request)
+                        .frame(maxWidth: 740).padding(.horizontal, 16).padding(.vertical, 6)
+                        .frame(maxWidth: .infinity).background(Color.paper)
+                        .overlay(alignment: .bottom) {
+                            LinearGradient(
+                                colors: [Color.paper, Color.paper.opacity(0)], startPoint: .top, endPoint: .bottom
+                            )
+                            .frame(height: 12).offset(y: 12).allowsHitTesting(false)
+                        }
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -193,34 +200,6 @@ struct ThreadView: View {
                 Text("Unread").font(.caption.weight(.medium)).fixedSize()
                 Rectangle().frame(height: 0.5)
             }.foregroundStyle(.tint)
-        }
-    }
-}
-
-private struct SummaryPanel: View {
-    let m: Model
-    let input: SummaryInput
-    @State private var job: SummaryQueue.Job?
-
-    var body: some View {
-        Group {
-            switch job?.state {
-            case .waiting: ProgressView("Summarizing…").controlSize(.small)
-            case .ready(let digest):
-                DisclosureGroup("Summary") {
-                    Text(digest.copyText).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.top, 6)
-                }
-                .padding(14).background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 16))
-            case .failed:
-                Button("Try summary again") { job = m.summaries.request(input, retry: true) }
-            default:
-                Button("Summarize", systemImage: "sparkles") { job = m.summaries.request(input) }
-            }
-        }
-        .font(.subheadline)
-        .task(id: input) {
-            job = input.automatic && m.automaticSummaries ? m.summaries.request(input) : nil
         }
     }
 }

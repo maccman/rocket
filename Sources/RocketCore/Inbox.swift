@@ -215,8 +215,10 @@ package struct Preferences: Codable, Sendable {
     package var paths: [String: String] = [:]
     // Preserve explicit opt-outs from the retired Apple Contacts switch. Missing means no prior choice.
     package var useMacPhotos: Bool?
-    // Inboxes from before automatic summaries default to the on-device experience.
+    // An explicit automatic opt-in survives an upgrade. Missing choices keep summaries off.
     package var automaticSummaries: Bool?
+    package var manualSummaries: Bool?
+    package var showSummaryPreview: Bool?
     package var semanticSearch: Bool? = false
     var pausedConnections: Set<Connection> = []
     package var preferAll = false

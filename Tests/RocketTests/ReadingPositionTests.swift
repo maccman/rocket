@@ -312,6 +312,7 @@ func summaryArrivalKeepsTheLatestReplyVisibleUnlessReadingHistory(atBottom: Bool
         })
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     let model = Model(folder: folder, summaries: queue)
+    model.summaryMode = .automatic
     defer {
         release.continuation.finish()
         model.stop()
@@ -383,6 +384,7 @@ func sidebarPreparesOnlyVisiblePrioritySummariesAndRefreshesNewReplies(compact: 
         })
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     let model = Model(folder: folder, summaries: queue)
+    model.summaryMode = .automatic
     defer {
         model.stop()
         try? FileManager.default.removeItem(at: folder)

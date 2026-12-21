@@ -1,11 +1,12 @@
 import XCTest
 
 @MainActor final class RocketUITests: XCTestCase {
-    private func launch(account: Bool = false) -> XCUIApplication {
+    private func launch(account: Bool = false, summaries: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchEnvironment["ROCKET_TEST_INBOX"] = UUID().uuidString
         if account { app.launchEnvironment["ROCKET_TEST_ACCOUNT"] = "1" }
+        if summaries { app.launchEnvironment["ROCKET_TEST_SUMMARIES"] = "1" }
         app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         return app
@@ -274,6 +275,67 @@ import XCTest
         reveal(app.buttons["Settings"], in: app)
         app.buttons["Settings"].tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+    }
+
+    func testSummariesAreOptionalAndStayOnDevice() {
+        let app = launch(summaries: true)
+        let sample = app.buttons["Try the sample inbox"]
+        XCTAssertTrue(sample.waitForExistence(timeout: 10))
+        sample.tap()
+        let invoice = app.buttons["thread-sample-support"]
+        XCTAssertTrue(invoice.waitForExistence(timeout: 5))
+        invoice.tap()
+        XCTAssertTrue(app.buttons["Review suggested reply"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Summarize"].exists)
+        XCTAssertFalse(app.buttons["AI Summary"].exists)
+
+        func relaunch() {
+            app.terminate()
+            app.launch()
+            XCTAssertTrue(app.buttons["mailboxes"].waitForExistence(timeout: 10))
+        }
+        func choices() {
+            settings(app)
+            let summaries = app.buttons["AI Summaries"]
+            reveal(summaries, in: app)
+            summaries.tap()
+            XCTAssertTrue(app.buttons["summaries-Off"].waitForExistence(timeout: 5))
+        }
+        func closeSettings() {
+            app.buttons["BackButton"].firstMatch.tap()
+            app.buttons["Close"].firstMatch.tap()
+            XCTAssertTrue(invoice.waitForExistence(timeout: 5))
+        }
+
+        relaunch()
+        choices()
+        XCTAssertTrue(app.buttons["summaries-Off"].isSelected)
+        capture("Summaries off")
+        app.buttons["summaries-On Request"].tap()
+        closeSettings()
+        invoice.tap()
+        let manual = app.buttons["Summarize"]
+        XCTAssertTrue(manual.waitForExistence(timeout: 5))
+        capture("Summarize")
+        manual.tap()
+        XCTAssertTrue(app.navigationBars["AI Summary"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Anna wants to keep the original invoice number."].exists)
+        capture("Full summary")
+        app.buttons["Close summary"].tap()
+        relaunch()
+        choices()
+        XCTAssertTrue(app.buttons["summaries-On Request"].isSelected)
+        app.buttons["summaries-Automatic"].tap()
+        XCTAssertTrue(app.switches["Show preview"].waitForExistence(timeout: 5))
+        capture("Automatic summaries")
+        closeSettings()
+        invoice.tap()
+        let preview = app.buttons["AI Summary"]
+        XCTAssertTrue(preview.waitForExistence(timeout: 5))
+        capture("Summary preview")
+        preview.tap()
+        XCTAssertTrue(app.buttons["Copy Summary"].waitForExistence(timeout: 5))
+        app.buttons["Close summary"].tap()
     }
 
     func testCloudSortingIsOptIn() {

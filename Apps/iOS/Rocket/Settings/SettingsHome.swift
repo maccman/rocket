@@ -41,6 +41,15 @@ struct SettingsHome: View {
                         PreferenceLabel("Writing", "pencil", .purple)
                     }
                     NavigationLink {
+                        SummarySettings(m: m)
+                    } label: {
+                        LabeledContent {
+                            Text(m.summaryMode.rawValue)
+                        } label: {
+                            PreferenceLabel("AI Summaries", "sparkles", .pink)
+                        }
+                    }.accessibilityIdentifier("AI Summaries")
+                    NavigationLink {
                         TriageSettings(m: m)
                     } label: {
                         LabeledContent {

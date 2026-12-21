@@ -170,7 +170,7 @@ struct TriageSettings: View {
     }
 
     private func localOption(_ option: TriageEngine, _ icon: String, _ color: Color) -> some View {
-        let selected = engine == option
+        let selected = engine == option || (option == .local && engine.decisionAPI != nil && !m.sortsNewGmail)
         return Button {
             m.chooseSorting(option)
         } label: {

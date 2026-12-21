@@ -32,13 +32,13 @@ When Gmail provides both plain text and HTML, Rocket keeps the plain text and ch
 
 The sidebar shows a snippet of the latest message, including team posts and your own replies. To hide snippets, turn off **Show Previews** in the **View** menu.
 
-Apple Intelligence can prepare summaries on this Mac for conversations visible in Priority. When you open a conversation, Rocket shows the summary immediately if it's ready and still matches the messages. Otherwise, the open conversation gets priority. Rocket keeps summaries in memory until you quit or they drop out of the cache.
+Summaries start off. In **Settings → General → AI Summaries**, choose **On Request** to show a **Summarize** button or **Automatic** to let Apple Intelligence prepare summaries on this Mac for conversations visible in Priority. When you open a conversation, Rocket shows the summary immediately if it's ready and still matches the messages. Otherwise, the open conversation gets priority. Rocket keeps summaries in memory until you quit or they drop out of the cache.
 
-**AI Summary** starts with the latest update or question. A simple exchange may need only one sentence. Longer threads can show up to four points covering who agreed to what, any conditions or deadlines, and what’s still open. Click the heading to collapse or expand it. Right-click the summary and choose **Copy Summary** to copy all the points.
+**AI Summary** starts with the latest update or question. A simple exchange may need only one sentence. Longer threads can show up to four points covering who agreed to what, any conditions or deadlines, and what’s still open. Click the heading to collapse or expand it. Use **Copy Summary** to copy all the points. Turn off **Start expanded** in General if you prefer to open the summary yourself.
 
 Rocket uses excerpts from the latest email and up to nine earlier emails. **External email** means team discussions are excluded. **Includes direct email** means the conversation also contains mail marked **Direct to you**. Team discussions, private notes, drafts and attachments always stay out. Check the original messages before acting. Rocket never inserts a summary into your reply.
 
-Rocket skips short standalone messages of 60 characters or fewer. Turn off **Summarize messages automatically** in **Settings → General** to return to manual summaries in email conversations with six or more messages.
+In Automatic mode, Rocket leaves standalone messages of 60 characters or fewer for you to summarize on request. Choosing **Off** hides the controls, cancels pending work and clears the summary cache.
 
 ## Write to the right audience
 
