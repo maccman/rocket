@@ -271,7 +271,11 @@ struct ContactPhotoPermission {
         try FileManager.default.createDirectory(
             at: file.deletingLastPathComponent(), withIntermediateDirectories: true,
             attributes: [.posixPermissions: 0o700])
-        try data.write(to: file, options: .atomic)
+        #if os(iOS)
+            try data.write(to: file, options: [.atomic, .completeFileProtection])
+        #else
+            try data.write(to: file, options: .atomic)
+        #endif
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
     }
     func hasCustom(_ email: String) -> Bool {

@@ -1,0 +1,162 @@
+import Foundation
+import RocketCore
+import Testing
+
+@testable import Rocket
+
+@MainActor struct MailTests {
+    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    let owner = "support@studio.example"
+
+    private func makeModel(transport: Transport) throws -> Model {
+        try LocalPaths.prepare(folder)
+        let access = AccountAccess(
+            read: { _, _ in Credential(token: "test") },
+            save: { _, _ in Issue.record("Unexpected Keychain write") },
+            remove: { _ in Issue.record("Unexpected Keychain removal") }, transport: transport)
+        let m = Model(folder: folder, contactPermission: nil, access: access)
+        m.resetSamples()
+        m.finishWelcome(samples: true)
+        return m
+    }
+
+    private var offline: Transport {
+        Transport { _ in
+            Issue.record("Unexpected network access")
+            throw URLError(.notConnectedToInternet)
+        }
+    }
+
+    @Test func teamDraftIsNotSentWithTheCustomerReply() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let m = try makeModel(transport: offline)
+        defer { m.stop() }
+        _ = try m.db.addMailbox(Mailbox(email: owner, cursor: "1"))
+        m.db.preferences.showSample = true
+        m.open("sample-support")
+        let current = try #require(m.item)
+        let original = m.db.conversation(for: current)
+        let target = try #require(original.latestReply)
+        let recipients = try #require(original.recipients(for: target, senderOnly: true))
+        m.edit(current.id) {
+            $0.write("Discuss with Finance", for: .team)
+            $0.write("Hi Anna", for: target, recipients: recipients)
+        }
+        let thread = m.db.conversation(for: try #require(m.item))
+        let draft = try thread.draft(for: target)
+        #expect(draft.to == "anna@pine.example" && draft.cc.isEmpty && draft.bcc.isEmpty)
+        #expect(draft.text == "Hi Anna")
+        try m.queueSend(draft, delay: .zero)
+        let pending = try #require(m.pendingSend)
+        #expect(pending.sample)
+        await pending.job.value
+        let updated = try #require(m.item)
+        #expect(updated.posts.count == current.posts.count + 1)
+        #expect(updated.posts.last?.text == "Hi Anna")
+        #expect(updated.text(for: .team) == "Discuss with Finance")
+        #expect(updated.text(for: target).isEmpty)
+    }
+
+    @Test func suggestionInputExcludesTeamNotesAndDrafts() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let m = try makeModel(transport: offline)
+        defer { m.stop() }
+        var item = try #require(m.lookup("sample-support"))
+        item.write("Unsent text", for: .team)
+        let thread = m.db.conversation(for: item)
+        let input = try #require(DeviceReply(thread, inbox: m.db))
+        let encoded = String(decoding: try JSONEncoder().encode(input), as: UTF8.self)
+        #expect(input.messages.count == 2)
+        #expect(encoded.contains("Pine Studio LLC"))
+        #expect(!encoded.contains("Unsent text"))
+        #expect(!encoded.contains("check the new PDF"))
+        #expect(!encoded.contains("Maya is checking"))
+        #expect(!encoded.contains("@studio.example"))
+        #expect(input.examples.isEmpty)
+        item.write("Already writing", for: try #require(thread.latestReply))
+        #expect(DeviceReply(m.db.conversation(for: item), inbox: m.db) == nil)
+    }
+
+    @Test func oldRecipientSheetCannotOverwriteNewerEdits() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let m = try makeModel(transport: offline)
+        defer { m.stop() }
+        m.open("sample-support")
+        let item = try #require(m.item)
+        let conversation = m.db.conversation(for: item)
+        let target = try #require(conversation.latestReply)
+        let review = InlineReply(model: m, conversation: conversation, mode: target)
+        let sender = try #require(conversation.recipients(for: target, senderOnly: true))
+        m.edit(item.id) { $0.write("Revised", for: target, recipients: review.recipients) }
+        #expect(throws: Problem.self) { try review.address(sender) }
+        #expect(m.item?.text(for: target) == "Revised")
+    }
+
+    @Test func unconfirmedGmailDeliveryStaysLockedAfterRelaunch() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let transport = Transport { request in
+            let url = try #require(request.url)
+            #expect(url.host == "gmail.googleapis.com")
+            if url.path.hasSuffix("/settings/sendAs") {
+                return Data(
+                    #"{"sendAs":[{"sendAsEmail":"support@studio.example","isPrimary":true,"displayName":"Support"}]}"#
+                        .utf8)
+            }
+            #expect(url.path.hasSuffix("/messages/send"))
+            #expect(request.httpMethod == "POST")
+            throw URLError(.networkConnectionLost)
+        }
+        let m = try makeModel(transport: transport)
+        _ = try m.db.addMailbox(Mailbox(email: owner, cursor: "1"))
+        var message = MailDraft()
+        message.from = owner
+        message.to = "customer@example.org"
+        message.newMessageBcc = "maya@studio.example"
+        message.subject = "Proof"
+        message.text = "Please review"
+        try m.queueSend(message, delay: .zero)
+        let pending = try #require(m.pendingSend)
+        #expect(!pending.sample)
+        await pending.job.value
+        #expect(m.error?.contains("Delivery unconfirmed") == true)
+        m.stop()
+
+        let reopened = Model(folder: folder, contactPermission: nil, access: m.access)
+        defer { reopened.stop() }
+        let record = try #require(reopened.db.drafts.first)
+        #expect(record.attempted != nil)
+        #expect(record.bcc == ["maya@studio.example"])
+        #expect(record.id == message.id)
+        #expect(!reopened.db.canQueue(message))
+        #expect(throws: Problem.self) { try reopened.queueSend(message) }
+    }
+
+    @Test func attachmentsAreSnapshotsAndHaveDeviceProtection() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let m = try makeModel(transport: offline)
+        defer { m.stop() }
+        let data = Data("original".utf8)
+        let document = folder.appending(path: "proof.txt")
+        try data.write(to: document)
+        let source = AttachmentSource.local(document)
+        let files = try await source.load(remaining: data.count, store: m.attachments)
+        try Data("change".utf8).write(to: document)
+        let file = try #require(files.first)
+        #expect(file.data == data)
+        let attachment = MailAttachment(account: "draft", message: file.id.uuidString, part: file.part)
+        let copy = try await m.attachments.url(for: attachment)
+        #expect(try Data(contentsOf: copy) == data)
+        let properties = try FileManager.default.attributesOfItem(atPath: copy.path)
+        #expect((properties[.posixPermissions] as? NSNumber)?.intValue == 0o600)
+        #expect(try folder.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true)
+        #if !targetEnvironment(simulator)
+            // Simulator files live on the host and have no iOS data protection class.
+            for url in [copy, m.store.url] {
+                #expect(try url.resourceValues(forKeys: [.fileProtectionKey]).fileProtection == .complete)
+            }
+        #endif
+        await #expect(throws: Problem.self) {
+            try await source.load(remaining: 1, store: m.attachments)
+        }
+    }
+}

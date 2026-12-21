@@ -199,7 +199,11 @@ struct MailAttachment: Identifiable, Sendable {
                 at: url.deletingLastPathComponent(), withIntermediateDirectories: true,
                 attributes: [.posixPermissions: 0o700])
         }
-        try bytes.write(to: url, options: replace ? .atomic : .withoutOverwriting)
+        var options: Data.WritingOptions = replace ? .atomic : .withoutOverwriting
+        #if os(iOS)
+            options.insert(.completeFileProtection)
+        #endif
+        try bytes.write(to: url, options: options)
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
         #if os(macOS)
             try (url as NSURL).setResourceValue(
@@ -208,8 +212,6 @@ struct MailAttachment: Identifiable, Sendable {
                     kLSQuarantineTypeKey as String: kLSQuarantineTypeEmailAttachment,
                 ],
                 forKey: .quarantinePropertiesKey)
-        #else
-            try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: url.path)
         #endif
     }
 }

@@ -78,6 +78,7 @@ struct ThreadView: View {
                 .padding(.horizontal, 16).padding(.top, 12)
             }
             .defaultScrollAnchor(.bottom, for: .initialOffset)
+            .defaultScrollAnchor(atEnd && m.readerSearch == nil ? .bottom : nil, for: .sizeChanges)
             .defaultScrollAnchor(.top, for: .alignment)
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .top, spacing: 0) {
@@ -88,6 +89,10 @@ struct ThreadView: View {
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 ReplyBar(m: m, conversation: thread, selection: $selection) { end(proxy) }
                     .frame(maxWidth: 760)
+                    .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { before, after in
+                        guard before != after, atEnd, m.readerSearch == nil else { return }
+                        proxy.scrollTo("bottom", anchor: .bottom)
+                    }
                     .overlay(alignment: .topTrailing) {
                         if !atEnd {
                             Button {

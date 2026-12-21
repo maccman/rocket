@@ -7,6 +7,7 @@ struct AttachButton: View {
     let add: ([AttachmentSource]) -> Void
     var actions: Bool = false
     var suggest: (() -> Void)?
+    var claim: (() -> Void)?
     @State private var pickingPhoto = false
     @State private var pickingFile = false
     @State private var photos: [PhotosPickerItem] = []
@@ -18,6 +19,11 @@ struct AttachButton: View {
                 Menu {
                     Button("Attach files", systemImage: "paperclip") { pickingFile = true }
                     Button("Choose photos", systemImage: "photo") { pickingPhoto = true }
+                    if let claim {
+                        Button("I’ll reply to the customer", systemImage: "person.crop.circle.badge.checkmark") {
+                            claim()
+                        }
+                    }
                     if let suggest {
                         Button("Suggest Reply", systemImage: "sparkles") { suggest() }
                     }

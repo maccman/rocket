@@ -1,10 +1,11 @@
 import XCTest
 
 @MainActor final class RocketUITests: XCTestCase {
-    private func launch() -> XCUIApplication {
+    private func launch(account: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchEnvironment["ROCKET_TEST_INBOX"] = UUID().uuidString
+        if account { app.launchEnvironment["ROCKET_TEST_ACCOUNT"] = "1" }
         app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         return app
@@ -122,7 +123,7 @@ import XCTest
         let message = app.descendants(matching: .any)["compose-body"].firstMatch
         message.tap()
         message.typeText("Does this version work for you?")
-        app.buttons["Hide keyboard"].tap()
+        app.buttons["compose-hide-keyboard"].tap()
         capture("Compose")
         app.buttons["Save draft"].tap()
         XCTAssertTrue(app.buttons["mailboxes"].waitForExistence(timeout: 5))
@@ -250,5 +251,86 @@ import XCTest
         app.buttons["About Rocket"].tap()
         XCTAssertTrue(app.navigationBars["About Rocket"].waitForExistence(timeout: 5))
         capture("About")
+    }
+
+    func testAccountRulesAndDisconnect() {
+        let app = launch(account: true)
+        XCTAssertTrue(app.buttons["mailboxes"].waitForExistence(timeout: 10))
+        settings(app)
+        let account = app.buttons.matching(NSPredicate(format: "label CONTAINS 'willow@studio.example'")).firstMatch
+        XCTAssertTrue(account.waitForExistence(timeout: 5))
+        capture("Account list")
+        app.buttons["Sorting & Priority"].tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sorting rules'")).firstMatch.tap()
+        app.buttons["New rule"].tap()
+        let sender = app.textFields["Sender address"]
+        XCTAssertTrue(sender.waitForExistence(timeout: 5))
+        sender.tap()
+        sender.typeText("receipts@studio.example")
+        capture("New rule")
+        app.buttons["Save rule"].tap()
+        XCTAssertTrue(app.staticTexts["receipts@studio.example"].waitForExistence(timeout: 5))
+        capture("Rules")
+        app.buttons["BackButton"].firstMatch.tap()
+        app.buttons["BackButton"].firstMatch.tap()
+        account.tap()
+        let disconnect = app.buttons["Disconnect and remove data"]
+        XCTAssertTrue(disconnect.waitForExistence(timeout: 5))
+        capture("Account")
+        disconnect.tap()
+        let confirm = app.alerts.buttons["Disconnect"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        capture("Disconnect")
+        confirm.tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        XCTAssertFalse(account.exists)
+    }
+
+    func testConnectGmailIntro() {
+        let app = launch()
+        let connect = app.buttons["Connect Gmail"]
+        XCTAssertTrue(connect.waitForExistence(timeout: 10))
+        connect.tap()
+        XCTAssertTrue(app.staticTexts["Add a Gmail account"].waitForExistence(timeout: 5))
+        capture("Connect")
+        XCTAssertFalse(app.buttons["Import credentials"].exists)
+    }
+
+    func testTeamMentionsAndSeparateDrafts() {
+        let app = sampleInbox()
+        app.buttons["thread-sample-support"].tap()
+        let body = app.descendants(matching: .any)["reply-body"].firstMatch
+        XCTAssertTrue(body.waitForExistence(timeout: 5))
+        body.tap()
+        body.typeText("@ma")
+        let maya = app.buttons["mention-maya@studio.example"]
+        XCTAssertTrue(maya.waitForExistence(timeout: 4))
+        capture("Team mentions")
+        maya.tap()
+        body.typeText("Please check this number against the invoice we sent last month.")
+        let privateDraft = "@maya Please check this number against the invoice we sent last month."
+        XCTAssertEqual(body.value as? String, privateDraft)
+        capture("Long team draft")
+        app.segmentedControls.buttons["Reply"].tap()
+        XCTAssertFalse((body.value as? String)?.contains("Please check") == true)
+        app.segmentedControls.buttons["Team"].tap()
+        XCTAssertEqual(body.value as? String, privateDraft)
+    }
+
+    func testComposeMentionAddressesTheDraft() {
+        let app = sampleInbox()
+        app.buttons["New message"].firstMatch.tap()
+        let message = app.descendants(matching: .any)["compose-body"].firstMatch
+        XCTAssertTrue(message.waitForExistence(timeout: 5))
+        message.tap()
+        message.typeText("Hey @may")
+        let maya = app.buttons["mention-maya@studio.example"]
+        XCTAssertTrue(maya.waitForExistence(timeout: 4))
+        capture("Compose mentions")
+        maya.tap()
+        XCTAssertEqual(message.value as? String, "Hey @maya ")
+        XCTAssertFalse(maya.exists)
+        XCTAssertTrue(
+            app.buttons.matching(NSPredicate(format: "label CONTAINS 'maya@studio.example'")).firstMatch.exists)
     }
 }

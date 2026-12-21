@@ -152,6 +152,9 @@ extension MailDraft {
         }
         let targets = try Address.resolve(to, people: people)
         let copies = try Address.resolve(cc, people: people)
+        if let newMessageBcc, try Address.resolve(newMessageBcc, people: people).contains(person.email) {
+            throw Problem("That address is on Bcc. Move it to a visible field before mentioning it.")
+        }
         guard !targets.contains(person.email), !copies.contains(person.email) else { return }
         if thread == nil || targets.isEmpty {
             to = (targets + [person.email]).joined(separator: ", ")

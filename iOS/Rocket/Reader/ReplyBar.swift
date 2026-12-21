@@ -10,6 +10,7 @@ struct ReplyBar: View {
     @State private var suggestion: Task<Void, Never>?
     @State private var issue: String?
     @FocusState private var focused: Audience?
+    @State private var caret: TextSelection?
     @Environment(\.verticalSizeClass) private var height
     @Environment(\.dynamicTypeSize) private var type
 
@@ -35,6 +36,7 @@ struct ReplyBar: View {
             suggestion?.cancel()
             imports.cancel()
         }
+        .onChange(of: mode) { caret = nil }
         .onChange(of: focused) { _, selected in
             if let selected, selected == mode {
                 selection.select(selected)
@@ -76,7 +78,7 @@ struct ReplyBar: View {
                     }
                     .accessibilityLabel("Dismiss suggestion").foregroundStyle(.secondary)
                 }
-            } else if let proposal = conversation.suggestion, team && m.db.replyDraft(for: item) == nil {
+            } else if let proposal = conversation.suggestion, team, focused == nil, m.db.replyDraft(for: item) == nil {
                 Button("Review suggested reply", systemImage: "sparkles") { select(proposal.audience) }
                     .font(.subheadline.weight(.medium)).frame(minHeight: 36).disabled(imports.busy)
             }
@@ -109,6 +111,22 @@ struct ReplyBar: View {
                             issue = error.localizedDescription
                         }
                     }, compact: true)
+                if let list = reply.recipients, focused == reply.mode, !reply.changed, reply.outgoing == nil {
+                    MentionStrip(
+                        m: m, account: conversation.account, text: value.wrappedValue,
+                        selection: caret, visible: list.to + list.cc, hidden: list.bcc,
+                        thread: conversation, teamOnly: team, senderOnly: list.senderOnly
+                    ) { completion in
+                        do {
+                            guard !team || completion.person.team else { return }
+                            let audience = try reply.apply(completion)
+                            selection.select(audience)
+                            caret = TextSelection(insertionPoint: completion.caret)
+                            issue = nil
+                            if !list.fields.all.contains(completion.person.email) { review(audience) }
+                        } catch { issue = error.localizedDescription }
+                    }.disabled(imports.busy)
+                }
                 editor(reply, value: value)
             } else {
                 Text("Rocket couldn’t verify these recipients. Check the original email before replying.")
@@ -188,7 +206,7 @@ struct ReplyBar: View {
             !team && reply.mode == conversation.latestReply && reply.proposal == nil
             && reply.outgoing == nil && empty && m.summaries.available() && conversation.replyContext != nil
         let separate = type.isAccessibilitySize || (height != .compact && value.wrappedValue.count > 60)
-        let field = TextField(team ? "Team message" : "Reply", text: value, axis: .vertical)
+        let field = TextField(team ? "Team message" : "Reply", text: value, selection: $caret, axis: .vertical)
             .textFieldStyle(.plain)
             .lineLimit(1...(height == .compact ? 2 : 6))
             .focused($focused, equals: reply.mode)
@@ -201,7 +219,12 @@ struct ReplyBar: View {
                 add: { sources in
                     selection.select(reply.mode)
                     imports.add(sources, store: m.attachments, files: { reply.files }, commit: reply.updateFiles)
-                }, actions: true, suggest: canSuggest ? { suggest() } : nil
+                }, actions: true, suggest: canSuggest ? { suggest() } : nil,
+                claim: team && !conversation.internalOnly && empty && reply.outgoing == nil
+                    ? {
+                        value.wrappedValue = Conversation.ownershipNote
+                        focused = .team
+                    } : nil
             )
             .foregroundStyle(.secondary).padding(.leading, -9)
             HStack(spacing: 6) {

@@ -8,6 +8,7 @@ struct AttachmentPreview: View {
     let file: MailAttachment
     var compact = false
     @State private var thumbnail: UIImage?
+    @State private var previewFailed = false
     @State private var preview: URL?
     @State private var downloading = false
     @State private var issue: String?
@@ -23,11 +24,17 @@ struct AttachmentPreview: View {
                 }
             }
         } label: {
-            if let thumbnail {
-                Color.clear
+            if file.automatic && file.photo && !previewFailed {
+                Color.secondary.opacity(0.10)
                     .frame(idealWidth: compact ? 72 : 340, maxWidth: compact ? 72 : 340)
                     .frame(height: compact ? 66 : 150)
-                    .overlay { Image(uiImage: thumbnail).resizable().scaledToFill() }
+                    .overlay {
+                        if let thumbnail {
+                            Image(uiImage: thumbnail).resizable().scaledToFill()
+                        } else {
+                            Image(systemName: "photo").font(.title2).foregroundStyle(.secondary)
+                        }
+                    }
                     .clipShape(.rect(cornerRadius: compact ? 11 : 17))
                     .overlay { if downloading { ProgressView() } }
             } else {
@@ -50,6 +57,8 @@ struct AttachmentPreview: View {
         .accessibilityLabel("Preview \(file.name), \(file.size)")
         .task(id: file.id) {
             thumbnail = nil
+            previewFailed = false
+            defer { if !Task.isCancelled { previewFailed = thumbnail == nil } }
             guard file.automatic, file.photo,
                 let url = try? await store.url(for: file, automatic: true)
             else { return }

@@ -84,6 +84,15 @@ jobs:
                       sys.exit()
           sys.exit("No iPhone simulator running iOS 26 or later")
           ')
-          xcodebuild -quiet -project iOS/Rocket.xcodeproj -scheme Rocket \
+          xcodebuild -project iOS/Rocket.xcodeproj -scheme Rocket \
             -destination "platform=iOS Simulator,id=$simulator" \
+            -resultBundlePath "$RUNNER_TEMP/Rocket-iOS.xcresult" \
             -parallel-testing-enabled NO SWIFT_TREAT_WARNINGS_AS_ERRORS=YES test
+      - name: Keep simulator diagnostics for failed tests
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Rocket-iOS-tests-${{ github.sha }}
+          path: ${{ runner.temp }}/Rocket-iOS.xcresult
+          if-no-files-found: ignore
+          retention-days: 5

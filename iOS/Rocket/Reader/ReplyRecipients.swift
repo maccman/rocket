@@ -106,7 +106,7 @@ struct ReplyRecipients: View {
                 .padding(.horizontal, 20).padding(.vertical, 8)
             }
         }
-        .presentationDetents(type.isAccessibilitySize ? [.large] : [.fraction(0.63), .large])
+        .presentationDetents(type.isAccessibilitySize ? [.large] : [.height(535), .large])
         .presentationDragIndicator(.visible)
     }
 

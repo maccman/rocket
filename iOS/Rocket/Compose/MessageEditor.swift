@@ -34,6 +34,7 @@ private struct Editor: View {
     @State private var history = RecipientHistory()
     @State private var issue: String?
     @FocusState private var focus: MessageField?
+    @State private var caret: TextSelection?
 
     private var mailbox: Mailbox? { m.db.mailbox(for: draft.from) }
     private var newMessage: Bool { draft.thread == nil && draft.intent == nil }
@@ -60,7 +61,7 @@ private struct Editor: View {
                     Divider()
                     subject
                     Divider()
-                    TextField("Message", text: $draft.text, axis: .vertical)
+                    TextField("Message", text: $draft.text, selection: $caret, axis: .vertical)
                         .focused($focus, equals: .body).textFieldStyle(.plain)
                         .lineLimit(1...).writingToolsBehavior(.complete)
                         .frame(maxWidth: .infinity, minHeight: 108, alignment: .topLeading)
@@ -106,31 +107,48 @@ private struct Editor: View {
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                HStack {
-                    AttachButton(add: { m.attachToMessage($0) })
-                    if draft.record.update == nil && draft.record.asks.count < 12 {
-                        Button {
-                            request = Ask(owner: targets.first ?? "", title: "")
-                        } label: {
-                            Image(systemName: "checklist").font(.title3).frame(width: 44, height: 44)
+                VStack(spacing: 4) {
+                    if focus == .body, draft.record.update == nil {
+                        let visible = DraftAddresses(to: draft.to, cc: draft.cc, people: m.db.people)
+                        let hidden = (try? Address.resolve(bcc.wrappedValue, people: m.db.people)) ?? []
+                        MentionStrip(
+                            m: m, account: draft.from, text: draft.text, selection: caret,
+                            visible: visible.all, hidden: hidden
+                        ) { completion in
+                            do {
+                                try draft.apply(completion, people: m.db.people)
+                                caret = TextSelection(insertionPoint: completion.caret)
+                            } catch { issue = error.localizedDescription }
                         }
-                        .accessibilityLabel("Add request").glassEffect(.regular.interactive(), in: .circle)
+                        .background(Color.paper).padding(.horizontal, 16)
                     }
-                    Spacer()
-                    if focus != nil {
-                        Button {
-                            focus = nil
-                        } label: {
-                            Image(systemName: "keyboard.chevron.compact.down").frame(width: 44, height: 44)
-                        }.accessibilityLabel("Hide keyboard").glassEffect(.regular.interactive(), in: .circle)
-                    }
-                }.padding(.horizontal, 18).padding(.vertical, 8)
+                    HStack {
+                        AttachButton(add: { m.attachToMessage($0) })
+                        if draft.record.update == nil && draft.record.asks.count < 12 {
+                            Button {
+                                request = Ask(owner: targets.first ?? "", title: "")
+                            } label: {
+                                Image(systemName: "checklist").font(.title3).frame(width: 44, height: 44)
+                            }
+                            .accessibilityLabel("Add request").glassEffect(.regular.interactive(), in: .circle)
+                        }
+                        Spacer()
+                        if focus != nil {
+                            Button {
+                                focus = nil
+                            } label: {
+                                Image(systemName: "keyboard.chevron.compact.down").frame(width: 44, height: 44)
+                            }.accessibilityLabel("Hide keyboard").accessibilityIdentifier("compose-hide-keyboard")
+                                .glassEffect(.regular.interactive(), in: .circle)
+                        }
+                    }.padding(.horizontal, 18).padding(.vertical, 8)
+                }
             }
             .sheet(item: $request) { ask in
                 RequestEditor(ask: ask, owners: targets, record: $draft.record)
             }
             .alert(
-                "Couldn’t send message",
+                "Check your message",
                 isPresented: Binding(
                     get: { issue != nil }, set: { if !$0 { issue = nil } })
             ) {

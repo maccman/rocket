@@ -28,11 +28,35 @@ struct RocketApp: App {
         }
     }
 
+    private func makeInbox(folder: URL) throws -> Model {
+        #if DEBUG
+            // UI tests never access the user's mailbox credentials or contact store.
+            if LocalPaths.testID != nil {
+                let offline = AccountAccess(
+                    read: { _, _ in throw URLError(.notConnectedToInternet) },
+                    save: { _, _ in throw URLError(.notConnectedToInternet) },
+                    remove: { _ in },
+                    transport: Transport { _ in throw URLError(.notConnectedToInternet) })
+                let m = Model(folder: folder, contactPermission: nil, access: offline)
+                if ProcessInfo.processInfo.environment["ROCKET_TEST_ACCOUNT"] == "1",
+                    m.writable, m.db.preferences.onboarding != nil
+                {
+                    let mailbox = Mailbox(email: "willow@studio.example", cursor: "1")
+                    _ = try m.db.addMailbox(mailbox)
+                    m.db.setPaused(true, for: mailbox.id)
+                    m.finishWelcome(samples: false)
+                }
+                return m
+            }
+        #endif
+        return Model(folder: folder, contactPermission: ContactPhotoPermission())
+    }
+
     private func load() {
         do {
             let folder = LocalPaths.support
             try LocalPaths.prepare(folder)
-            let m = Model(folder: folder, contactPermission: ContactPhotoPermission())
+            let m = try makeInbox(folder: folder)
             guard m.writable else {
                 problem = m.error
                 return

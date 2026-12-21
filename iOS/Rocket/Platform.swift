@@ -3,10 +3,16 @@ import RocketCore
 import SwiftUI
 
 enum LocalPaths {
+    #if DEBUG
+        static var testID: UUID? {
+            ProcessInfo.processInfo.environment["ROCKET_TEST_INBOX"].flatMap(UUID.init(uuidString:))
+        }
+    #endif
+
     static var support: URL {
-        #if DEBUG && targetEnvironment(simulator)
-            if let id = ProcessInfo.processInfo.environment["ROCKET_TEST_INBOX"], let token = UUID(uuidString: id) {
-                return URL.temporaryDirectory.appending(path: token.uuidString, directoryHint: .isDirectory)
+        #if DEBUG
+            if let testID {
+                return URL.temporaryDirectory.appending(path: testID.uuidString, directoryHint: .isDirectory)
             }
         #endif
         return URL.applicationSupportDirectory.appending(path: "Rocket", directoryHint: .isDirectory)

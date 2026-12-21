@@ -89,6 +89,12 @@ import Testing
     let people = [Identity(name: "Maya", handle: "maya", email: "maya@studio.example")]
     let saved = try JSONDecoder().decode(MailDraft.self, from: JSONEncoder().encode(draft))
     #expect(saved == draft)
+    let mention = try #require(
+        Mention.matches(
+            "maya", account: draft.from, recipients: [], posts: [], recent: [], people: people, contacts: [], team: people
+        ).first)
+    #expect(throws: Problem.self) { try draft.addMention(mention, people: people) }
+    #expect(draft.to == "customer@example.com")
     let ready = try draft.prepared(people: people, account: draft.from)
     #expect(ready.bcc == ["maya@studio.example", "pat@studio.example"])
     let bytes = try #require(Data(urlEncoded: ready.raw()))
