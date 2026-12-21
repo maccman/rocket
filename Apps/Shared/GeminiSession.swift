@@ -22,9 +22,12 @@ actor GeminiSession {
 
     func access(_ grant: Credential) async throws -> DecisionCredential {
         guard let project = grant.projectID, GoogleAccess.validProject(project),
-            let client = grant.clientID, !client.isEmpty, let secret = grant.secret, !secret.isEmpty,
+            let client = grant.clientID, !client.isEmpty,
             let refresh = grant.refresh, !refresh.isEmpty, grant.scopes?.contains(GoogleAccess.cloud) == true
         else { throw DecisionError.noKey }
+        #if os(macOS)
+            guard grant.secret?.isEmpty == false else { throw DecisionError.noKey }
+        #endif
         try Task.checkCancellation()
         let id = SHA256.hash(data: Data("\(project)\n\(client)\n\(refresh)".utf8))
         if id != identity {
@@ -41,11 +44,7 @@ actor GeminiSession {
         } else {
             task = Task { [transport] in
                 do {
-                    let result = try await Credential.exchange(
-                        [
-                            "client_id": client, "client_secret": secret, "refresh_token": refresh,
-                            "grant_type": "refresh_token",
-                        ], transport: transport)
+                    let result = try await grant.refreshed(using: transport)
                     guard !result.token.isEmpty, result.scopes?.contains(GoogleAccess.cloud) != false,
                         let expiry = result.expiresAt, expiry > .now
                     else { throw DecisionError.noKey }

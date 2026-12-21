@@ -12,6 +12,7 @@ struct GoogleSignIn {
     let clientID: String
     let scheme: String
     let state: String
+    private let purpose: GoogleAccess.Purpose
     private let verifier: String
     var redirect: String { scheme + ":/oauth2redirect" }
 
@@ -31,9 +32,10 @@ struct GoogleSignIn {
         return "com.googleusercontent.apps." + match.1
     }
 
-    init?(clientID: String? = Self.bundledClientID) {
+    init?(clientID: String? = Self.bundledClientID, purpose: GoogleAccess.Purpose = .gmail) {
         guard let clientID, let scheme = Self.callbackScheme(for: clientID) else { return nil }
         self.clientID = clientID
+        self.purpose = purpose
         self.scheme = scheme
         state = Self.randomString()
         verifier = Self.randomString()
@@ -48,7 +50,7 @@ struct GoogleSignIn {
         get throws {
             try GoogleAccess.authorization(
                 clientID: clientID, redirect: redirect, state: state,
-                challenge: Data(SHA256.hash(data: Data(verifier.utf8))).urlToken)
+                challenge: Data(SHA256.hash(data: Data(verifier.utf8))).urlToken, purpose: purpose)
         }
     }
 
@@ -59,7 +61,9 @@ struct GoogleSignIn {
             let callback = GoogleAccess.callback(fields, state: state)
         else { throw Problem("This sign-in response doesn’t match your request. Try again.") }
         switch callback {
-        case .denied: throw Problem("Google didn’t grant Gmail access. You can try again at any time.")
+        case .denied:
+            let service = purpose == .gmail ? "Gmail" : "Google Cloud"
+            throw Problem("Google didn’t grant \(service) access. You can try again at any time.")
         case .restricted:
             throw Problem("Google Workspace restricts access to this app. Try an account in the allowed organization.")
         case .wrongAccount:
@@ -71,7 +75,7 @@ struct GoogleSignIn {
                     "code": code, "code_verifier": verifier, "redirect_uri": redirect,
                     "client_id": clientID, "grant_type": "authorization_code",
                 ], transport: transport)
-            try GoogleAccess.Purpose.gmail.validate(credential.scopes)
+            try purpose.validate(credential.scopes)
             guard credential.refresh?.isEmpty == false else {
                 throw Problem("Google didn’t return a refresh token. Sign in again to allow offline access.")
             }

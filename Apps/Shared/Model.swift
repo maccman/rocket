@@ -366,6 +366,7 @@ struct ActionNotice: Identifiable {
             // A fresh Mac inbox offers a desktop sign-in. On iOS only an explicit provider choice can enable it.
             switch db.preferences.triage {
             case .local, .appleIntelligence, .gemini, .api, .jev: break
+            case .geminiOAuth where GoogleAccess.validProject(db.preferences.geminiProject ?? ""): break
             default: db.preferences.selectTriage(.local)
             }
             searchInstalled = true

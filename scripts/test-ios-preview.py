@@ -41,7 +41,7 @@ def check(work):
     config = apps / "iOS/Local.xcconfig"
     if config.exists():
         raise SystemExit("Local.xcconfig must stay out of the preview upload")
-    config.write_text("GOOGLE_CLIENT_ID_PREFIX = 123-example\n")
+    config.write_text("GOOGLE_CLIENT_ID_PREFIX = 123-example\nGEMINI_PROJECT_ID = example-cloud\n")
 
     subprocess.run([
         "xcodebuild", "-quiet", "-project", str(apps / "iOS/Rocket.xcodeproj"),
@@ -54,6 +54,8 @@ def check(work):
     expo = json.loads((apps / "app.json").read_text())["expo"]
     if info["CFBundleShortVersionString"] != expo["version"]:
         raise SystemExit("Keep the app target and Expo version in sync")
+    if info["GeminiProjectID"] != "example-cloud":
+        raise SystemExit("Missing Google Cloud project in the preview")
     if (info["GoogleClientID"] != "123-example.apps.googleusercontent.com"
             or info["CFBundleURLTypes"][0]["CFBundleURLSchemes"] != ["com.googleusercontent.apps.123-example"]):
         raise SystemExit("The iOS client ID and Google callback must match")

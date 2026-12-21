@@ -4,6 +4,10 @@
 
 An iOS build uses a Google **iOS** OAuth client registered for its exact bundle identifier. On a configured build, choose **Connect Gmail** and review the permissions in Google's sign-in window. If you see **Gmail setup**, use the [personal Xcode build instructions](../Apps/iOS/README.md#enable-gmail-in-a-personal-build) or ask the maintainer for a [configured preview](ios/DISTRIBUTION.md#google-sign-in). The desktop JSON import below is specific to the Mac.
 
+For optional cloud sorting, open **Settings → Triage → Gemini Decision 2**. Choose **Google sign-in** and check the project that Google will bill. Use the [Cloud setup](#gemini-decision-2) below for billing, API access and permissions. The iOS client requests Cloud access separately from Gmail. It never needs a desktop client file. Alternatively, choose **API key** and use a [Gemini API key](https://aistudio.google.com/apikey) from a paid project.
+
+**Sign in and test** or **Test and save** sends a fictional message to the Gemini Decisions API. Google may charge for it. Rocket saves a successful connection in this device’s Keychain. Turn on **Sort new Gmail** and confirm to share excerpts of eligible new messages. Sorting existing mail requires a separate choice. Changing the connection turns sharing off for that provider.
+
 ## Connect a personal Gmail account
 
 Open **Get started** or **Settings → Connections → Add Gmail Account**. Choose **Use a browser agent** to preview and copy instructions, or **Set up manually**. The agent can prepare the form and check the APIs. Review Google’s terms, download the credentials and approve Gmail access yourself. Keep the JSON file, tokens and screenshots of the credentials out of chat.
@@ -21,7 +25,7 @@ To sign in again with an existing mailbox, choose **Manage → Reconnect → Use
 
 ## Gemini Decision 2
 
-New inboxes start with **Settings → Triage → Gemini Decision 2 → Google sign-in** selected and all sources off. Gemini sign-in is independent of Gmail. The [Google Cloud Decisions API](https://docs.cloud.google.com/gemini/platform/models/capabilities/decisions/developer-guide) uses a billed Cloud project. A Gemini app subscription alone does not provide this access.
+On Mac, new inboxes start with **Settings → Triage → Gemini Decision 2 → Google sign-in** selected and all sources off. Gemini sign-in is independent of Gmail. The [Google Cloud Decisions API](https://docs.cloud.google.com/gemini/platform/models/capabilities/decisions/developer-guide) uses a billed Cloud project. A Gemini app subscription alone does not provide this access.
 
 1. Choose a [Cloud project](https://console.cloud.google.com/projectselector2/home/dashboard) with billing enabled. Enable the [Gemini platform API](https://console.cloud.google.com/apis/library/aiplatform.googleapis.com). Your account needs `aiplatform.endpoints.predict` and `serviceusage.services.use` on that project. Google’s guide lists the Agent Platform User and Service Usage Consumer roles.
 2. Use a configured desktop client or create one in [Google Auth Platform](https://console.cloud.google.com/auth/overview). Configure the audience, add your account as a test user if needed, and add `https://www.googleapis.com/auth/cloud-platform` under **Data Access**. This scope authorizes broad Cloud access within your account’s permissions. Use an account with limited permissions. Rocket uses this grant only for Gemini triage. No Gmail or Contacts scopes are needed.

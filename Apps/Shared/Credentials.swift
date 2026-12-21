@@ -118,11 +118,7 @@ enum Vault {
 
     @concurrent static func decisionCredential(_ api: DecisionAPI) async throws -> DecisionCredential {
         let credential = try get(account(for: api), interactive: false)
-        #if os(macOS)
-            if api == .geminiOAuth { return try await GeminiSession.shared.access(credential) }
-        #else
-            guard api != .geminiOAuth else { throw DecisionError.noKey }
-        #endif
+        if api == .geminiOAuth { return try await GeminiSession.shared.access(credential) }
         return .key(credential.token)
     }
 

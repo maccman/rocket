@@ -3,6 +3,7 @@ import SwiftUI
 
 extension TriageEngine {
     var phoneName: String {
+        if self == .gemini || self == .geminiOAuth { return "Gemini Decision 2" }
         if self == .appleIntelligence { return "Apple Intelligence" }
         return decisionAPI?.rawValue ?? "Local rules"
     }
@@ -15,7 +16,7 @@ extension Model {
 
     /// Switching engines always invalidates work and permission for the old provider.
     func chooseSorting(_ engine: TriageEngine) {
-        guard engine == .local || engine == .appleIntelligence || [.gemini, .api, .jev].contains(engine),
+        guard engine == .local || engine == .appleIntelligence || engine.decisionAPI != nil,
             engine != db.preferences.triage
         else { return }
         decisions.reset()
@@ -32,7 +33,10 @@ extension Model {
     func enableSorting(_ engine: TriageEngine, consent: DecisionAPI? = nil, access: TriageAccess = TriageAccess()) {
         guard !db.mailboxes.isEmpty else { return }
         if let api = engine.decisionAPI {
-            guard [.gemini, .api, .jev].contains(engine), consent == api, access.contains(api) else { return }
+            guard consent == api, access.contains(api) else { return }
+            if api == .geminiOAuth {
+                guard GoogleAccess.validProject(db.preferences.geminiProject ?? "") else { return }
+            }
         } else {
             guard engine == .appleIntelligence, AppleTriage.unavailableReason == nil else { return }
         }
@@ -42,7 +46,7 @@ extension Model {
     }
 }
 
-struct SortingSettings: View {
+struct TriageSettings: View {
     @Bindable var m: Model
     @State private var testing: Task<Void, Never>?
     @State private var testResult: String?
@@ -51,11 +55,9 @@ struct SortingSettings: View {
     var body: some View {
         Form {
             Section {
-                NavigationLink {
-                    SortWith(m: m)
-                } label: {
-                    LabeledContent("Sort with", value: engine.phoneName)
-                }
+                localOption(.local, "list.bullet", .teal)
+                localOption(.appleIntelligence, "sparkles", .purple)
+                    .disabled(AppleTriage.unavailableReason != nil && engine != .appleIntelligence)
                 if engine == .appleIntelligence {
                     Toggle(
                         "Sort new Gmail",
@@ -66,17 +68,34 @@ struct SortingSettings: View {
                             }
                         )
                     ).disabled(!m.sortsNewGmail && (m.db.mailboxes.isEmpty || AppleTriage.unavailableReason != nil))
-                } else if engine.decisionAPI != nil {
-                    NavigationLink {
-                        ProviderSettings(m: m, engine: engine)
-                    } label: {
-                        LabeledContent("Sort new Gmail", value: m.sortsNewGmail ? "On" : "Off")
-                    }
                 }
             } header: {
-                Text("Sorting")
+                Text("On this device")
             } footer: {
-                Text(description)
+                if let reason = AppleTriage.unavailableReason {
+                    Text(reason)
+                } else if engine == .appleIntelligence && m.db.mailboxes.isEmpty {
+                    Text("Connect Gmail to sort new mail with Apple Intelligence.")
+                } else {
+                    Text(
+                        "Your rules always take precedence. Apple Intelligence can sort incoming mail while Rocket is open."
+                    )
+                }
+            }
+            Section {
+                provider(engine == .gemini ? .gemini : .geminiOAuth, detail: "Google sign-in or API key")
+                provider(.api)
+                provider(.jev)
+            } header: {
+                Text("Cloud providers")
+            } footer: {
+                if let api = engine.decisionAPI, m.sortsNewGmail {
+                    Text("\(api.rawValue) receives a subject and excerpt from each eligible new Gmail message.")
+                } else {
+                    Text(
+                        "Connect a provider to help identify important mail. Sharing excerpts is off until you allow it. Charges may apply."
+                    )
+                }
             }
             Section {
                 NavigationLink {
@@ -145,21 +164,39 @@ struct SortingSettings: View {
                 }
             }
         }
-        .navigationTitle("Sorting & Priority").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("Triage").navigationBarTitleDisplayMode(.inline)
         .onDisappear { testing?.cancel() }
         .onChange(of: engine) { testResult = nil }
     }
 
-    private var description: String {
-        if engine == .local { return "Rocket uses local rules. You can also choose a model to sort incoming mail." }
-        if m.db.mailboxes.isEmpty { return "Connect Gmail before enabling new mail sorting." }
-        if engine == .appleIntelligence, let reason = AppleTriage.unavailableReason { return reason }
-        if let api = engine.decisionAPI {
-            return
-                "When enabled, \(api.rawValue) receives eligible message excerpts from all syncing Gmail accounts. Your rules take precedence."
-        }
-        return
-            "Your rules take precedence. Apple Intelligence can sort incoming mail on this device while Rocket is open."
+    private func localOption(_ option: TriageEngine, _ icon: String, _ color: Color) -> some View {
+        let selected = engine == option
+        return Button {
+            m.chooseSorting(option)
+        } label: {
+            HStack {
+                PreferenceLabel(option.phoneName, icon, color)
+                Spacer()
+                if selected { Image(systemName: "checkmark").foregroundStyle(.tint) }
+            }
+        }.foregroundStyle(.primary).accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func provider(_ option: TriageEngine, detail: String? = nil) -> some View {
+        NavigationLink {
+            ProviderSettings(m: m, engine: option)
+        } label: {
+            LabeledContent {
+                if engine == option {
+                    Text(m.sortsNewGmail ? "On" : "Off")
+                }
+            } label: {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(option.phoneName)
+                    if let detail { Text(detail).font(.subheadline).foregroundStyle(.secondary) }
+                }
+            }
+        }.accessibilityIdentifier(option.phoneName)
     }
 
     private func test() {
@@ -169,74 +206,22 @@ struct SortingSettings: View {
             do {
                 let result: InboxDecision
                 if let api = engine.decisionAPI {
-                    result = try await TriageAccess().test(api, replacement: nil, project: "")
+                    result = try await TriageAccess().test(
+                        api, replacement: nil, project: m.db.preferences.geminiProject ?? "")
                 } else {
                     result = try await AppleTriage.test()
                 }
                 try Task.checkCancellation()
                 testResult = "Test complete. The sample was classified as \(result.category.rawValue)."
-            } catch { if !Task.isCancelled { testResult = error.localizedDescription } }
-        }
-    }
-}
-
-private struct SortWith: View {
-    @Bindable var m: Model
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        Form {
-            Section {
-                option(.local, "list.bullet", .teal)
-                option(.appleIntelligence, "sparkles", .purple).disabled(AppleTriage.unavailableReason != nil)
-            } header: {
-                Text("On this device")
-            } footer: {
-                if let reason = AppleTriage.unavailableReason { Text(reason) }
-                Text("Rocket starts with local rules. If Apple Intelligence is unavailable, the rules still work.")
-            }
-            Section {
-                ForEach([TriageEngine.gemini, .api, .jev], id: \.self) { engine in
-                    NavigationLink {
-                        ProviderSettings(m: m, engine: engine)
-                    } label: {
-                        HStack {
-                            Text(engine.phoneName)
-                            if m.db.preferences.triage == engine {
-                                Spacer()
-                                Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityLabel("Selected")
-                            }
-                        }
-                    }
+            } catch {
+                guard !Task.isCancelled else { return }
+                if let api = engine.decisionAPI, let error = error as? DecisionError {
+                    testResult = error.message(for: api)
+                } else {
+                    testResult = error.localizedDescription
                 }
-            } header: {
-                Text("Cloud providers")
-            } footer: {
-                Text(
-                    "Cloud sorting is optional. Connect your own API key, then choose whether to share mail excerpts. Provider charges may apply."
-                )
             }
-            Explanation(
-                "What leaves this device?", icon: "hand.raised",
-                "Only the sorting provider you enable receives message excerpts. Rocket’s writing suggestions use a separate model on this device."
-            )
-            .listRowBackground(Color.clear)
         }
-        .navigationTitle("Sort With").navigationBarTitleDisplayMode(.inline)
-    }
-
-    private func option(_ engine: TriageEngine, _ icon: String, _ color: Color) -> some View {
-        let selected = m.db.preferences.triage == engine
-        return Button {
-            m.chooseSorting(engine)
-            dismiss()
-        } label: {
-            HStack {
-                PreferenceLabel(engine.phoneName, icon, color)
-                Spacer()
-                if selected { Image(systemName: "checkmark").foregroundStyle(.tint) }
-            }
-        }.foregroundStyle(.primary).accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

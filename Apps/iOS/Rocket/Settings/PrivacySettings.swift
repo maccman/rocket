@@ -49,7 +49,7 @@ struct PrivacySettings: View {
                 )
                 Explanation(
                     "Sign-in details", icon: "key",
-                    "Rocket stores Gmail credentials and any provider keys in Keychain on this device.")
+                    "Rocket stores Google sign-ins and provider keys in Keychain on this device.")
                 Explanation("Sharing", icon: "hand.raised", sharing)
                 Explanation(
                     "Search", icon: "magnifyingglass",
@@ -62,7 +62,7 @@ struct PrivacySettings: View {
     private var sharing: String {
         if let api = m.db.preferences.triage.decisionAPI, m.db.preferences.triageSources?.contains(.gmail) == true {
             return
-                "\(api.rawValue) receives the subject and an excerpt of eligible Gmail messages. Change this in Sorting & Priority."
+                "\(api.rawValue) receives the subject and an excerpt of eligible Gmail messages. Change this in Triage."
         }
         return "Cloud sorting is off. Rocket uses your device for its own writing suggestions."
     }

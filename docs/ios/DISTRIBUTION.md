@@ -21,6 +21,8 @@ The workflow writes this value to the worker’s temporary `Local.xcconfig`. Xco
 
 The app requests [Gmail modify](https://developers.google.com/workspace/gmail/api/auth/scopes), profile and optional read-only contact permissions. Check [Google’s verification requirements](https://support.google.com/cloud/answer/13464323) before expanding the audience. Signing a build for a phone does not give it access to a mailbox.
 
+To prefill an editable billing project for [Gemini Decision 2](../GOOGLE.md#iphone-and-ipad), set `GEMINI_PROJECT_ID` in the same preview environment. This is a public project ID. Leave it unset to show an empty field. Cloud authorization and permission to sort mail both happen on the device.
+
 ## Build
 
 1. Confirm the registered devices are included in Rocket’s provisioning profile. For a new device, use [Expo device registration](https://docs.expo.dev/build/internal-distribution/#manage-devices), then update Rocket’s profile or re-sign a compatible build. Device registration alone does not change an existing IPA.

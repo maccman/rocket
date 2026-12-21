@@ -56,10 +56,10 @@ import XCTest
         XCTAssertTrue(app.navigationBars["Writing"].waitForExistence(timeout: 5))
         capture("Writing")
         app.buttons["BackButton"].firstMatch.tap()
-        reveal(app.buttons["Sorting & Priority"], in: app)
-        app.buttons["Sorting & Priority"].tap()
-        XCTAssertTrue(app.navigationBars["Sorting & Priority"].waitForExistence(timeout: 5))
-        capture("Sorting")
+        reveal(app.buttons["Triage"], in: app)
+        app.buttons["Triage"].tap()
+        XCTAssertTrue(app.navigationBars["Triage"].waitForExistence(timeout: 5))
+        capture("Triage")
     }
 
     private func sampleInbox() -> XCUIApplication {
@@ -279,14 +279,18 @@ import XCTest
     func testCloudSortingIsOptIn() {
         let app = sampleInbox()
         settings(app)
-        reveal(app.buttons["Sorting & Priority"], in: app)
-        app.buttons["Sorting & Priority"].tap()
-        let sort = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sort with'")).firstMatch
-        XCTAssertTrue(sort.waitForExistence(timeout: 5))
-        sort.tap()
-        reveal(app.buttons["Gemini"], in: app)
-        capture("Sort with")
-        app.buttons["Gemini"].tap()
+        reveal(app.buttons["Triage"], in: app)
+        app.buttons["Triage"].tap()
+        let gemini = app.buttons["Gemini Decision 2"]
+        reveal(gemini, in: app)
+        gemini.tap()
+        XCTAssertTrue(app.navigationBars["Gemini Decision 2"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.textFields["Cloud project ID"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.secureTextFields["API key"].exists)
+        capture("Google Cloud")
+        let keyOption = app.segmentedControls.buttons["API key"]
+        XCTAssertTrue(keyOption.waitForExistence(timeout: 5))
+        keyOption.tap()
         let key = app.secureTextFields["API key"]
         XCTAssertTrue(key.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Test and save"].isEnabled)
@@ -333,9 +337,11 @@ import XCTest
         let account = app.buttons.matching(NSPredicate(format: "label CONTAINS 'willow@studio.example'")).firstMatch
         XCTAssertTrue(account.waitForExistence(timeout: 5))
         capture("Account list")
-        reveal(app.buttons["Sorting & Priority"], in: app)
-        app.buttons["Sorting & Priority"].tap()
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sorting rules'")).firstMatch.tap()
+        reveal(app.buttons["Triage"], in: app)
+        app.buttons["Triage"].tap()
+        let rules = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sorting rules'")).firstMatch
+        reveal(rules, in: app)
+        rules.tap()
         app.buttons["New rule"].tap()
         let sender = app.textFields["Sender address"]
         XCTAssertTrue(sender.waitForExistence(timeout: 5))

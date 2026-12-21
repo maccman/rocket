@@ -12,6 +12,11 @@ build:
             [[ "$prefix" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ && "$prefix" != unconfigured ]] || exit 1
             printf 'GOOGLE_CLIENT_ID_PREFIX = %s\n' "$prefix" > ios/Local.xcconfig
           fi
+          project="$(printenv GEMINI_PROJECT_ID || true)"
+          if [[ -n "$project" ]]; then
+            [[ "$project" =~ ^[a-z][a-z0-9-]{4,28}[a-z0-9]$ ]] || exit 1
+            printf 'GEMINI_PROJECT_ID = %s\n' "$project" >> ios/Local.xcconfig
+          fi
     # Use the checked-in SwiftUI project. There are no pods or JS bundles.
     - eas/configure_ios_credentials
     - eas/generate_gymfile_from_template:

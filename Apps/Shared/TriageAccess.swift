@@ -13,8 +13,8 @@ import Security
     #if os(macOS)
         var desktopClient: () -> DesktopClient? = { Credential.desktopClient }
         var makeLogin: () -> any GoogleSigningIn = { GoogleLogin() }
-        var session = GeminiSession.shared
     #endif
+    var session = GeminiSession.shared
     var verify: @MainActor (DecisionAPI, DecisionCredential) async throws -> InboxDecision = { api, credential in
         try await Decisions().test(api: api, credential: credential)
     }
@@ -23,14 +23,10 @@ import Security
         let entry = try replacement ?? read(api)
         let credential: DecisionCredential
         if api == .geminiOAuth {
-            #if os(macOS)
-                guard entry.projectID == project else { throw DecisionError.noKey }
-                // Testing another account must leave an active grant's token refresh alone.
-                let selectedSession = replacement == nil ? session : GeminiSession()
-                credential = try await selectedSession.access(entry)
-            #else
-                throw DecisionError.noKey
-            #endif
+            guard entry.projectID == project else { throw DecisionError.noKey }
+            // Testing another account must leave an active grant's token refresh alone.
+            let selectedSession = replacement == nil ? session : GeminiSession()
+            credential = try await selectedSession.access(entry)
         } else {
             credential = .key(entry.token)
         }

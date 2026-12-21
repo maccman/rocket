@@ -41,9 +41,13 @@ struct SettingsHome: View {
                         PreferenceLabel("Writing", "pencil", .purple)
                     }
                     NavigationLink {
-                        SortingSettings(m: m)
+                        TriageSettings(m: m)
                     } label: {
-                        PreferenceLabel("Sorting & Priority", "line.3.horizontal.decrease", .orange)
+                        LabeledContent {
+                            Text(m.sortsNewGmail ? m.db.preferences.triage.phoneName : "Local rules")
+                        } label: {
+                            PreferenceLabel("Triage", "line.3.horizontal.decrease", .orange)
+                        }.accessibilityIdentifier("Triage")
                     }
                 }
                 Section {
