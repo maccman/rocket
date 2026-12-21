@@ -257,9 +257,12 @@ import XCTest
         XCTAssertTrue(app.switches["Hide in app switcher"].waitForExistence(timeout: 5))
         capture("Privacy")
         app.buttons["BackButton"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
         let samples = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sample Inbox'")).firstMatch
         reveal(samples, in: app)
+        XCTAssertTrue(samples.wait(for: \.isHittable, toEqual: true, timeout: 10))
         samples.tap()
+        XCTAssertTrue(app.navigationBars["Sample Inbox"].waitForExistence(timeout: 10))
         let reset = app.buttons["Reset samples"]
         reveal(reset, in: app)
         capture("Sample settings")

@@ -59,7 +59,7 @@ jobs:
   ios:
     name: iOS build and tests
     runs-on: macos-26
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -84,6 +84,8 @@ jobs:
                       sys.exit()
           sys.exit("No iPhone simulator running iOS 26 or later")
           ')
+          # Finish first-boot migrations before XCTest starts driving the interface.
+          xcrun simctl bootstatus "$simulator" -b
           xcodebuild -project iOS/Rocket.xcodeproj -scheme Rocket \
             -destination "platform=iOS Simulator,id=$simulator" \
             -resultBundlePath "$RUNNER_TEMP/Rocket-iOS.xcresult" \
