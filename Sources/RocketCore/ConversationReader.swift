@@ -191,8 +191,10 @@ struct ForwardedEmail {
     let introduction: String
     let quotedText: Substring
     let sender: String
+    let senderName: String?
+    let date: String?
     private let subject: String
-    private let body: Substring
+    let body: Substring
     private lazy var canonicalBody = Self.canonical(String(body))
 
     private static let divider = try! NSRegularExpression(
@@ -205,6 +207,10 @@ struct ForwardedEmail {
 
     init?(_ raw: String) {
         guard let marker = Self.dividerRange(in: raw) else { return nil }
+        self.init(raw, marker: marker)
+    }
+
+    init?(_ raw: String, marker: Range<String.Index>) {
         // Bound header parsing even for very long forwarded conversations.
         let lines = raw[marker.upperBound...].split(
             maxSplits: 40, omittingEmptySubsequences: false, whereSeparator: \.isNewline)
@@ -229,10 +235,13 @@ struct ForwardedEmail {
             }
         }
         guard let from = headers["from"], let subject = headers["subject"], !subject.isEmpty else { return nil }
-        let senders = Address.parse(from, strict: true)
+        var name: String?
+        let senders = Address.parse(from, strict: true) { _, value in name = value }
         guard senders.count == 1 else { return nil }
         introduction = String(raw[..<marker.lowerBound]).replacingOccurrences(of: "\r\n", with: "\n").trimmed
         sender = senders[0]
+        senderName = name
+        date = headers["date"] ?? headers["sent"]
         self.subject = Self.baseSubject(subject)
         quotedText = raw[marker.lowerBound...]
         body = raw[firstBody.startIndex...]

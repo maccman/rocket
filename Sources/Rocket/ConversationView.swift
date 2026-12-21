@@ -119,6 +119,7 @@ struct ConversationView: View {
                         let preview = entry.kind == .outgoing
                         let previous = i == start ? nil : entries[i - 1]
                         let team = c.internalPost(post)
+                        let forward = team && !preview ? TeamForward(post, search: search?.phrase) : nil
                         let direct = directNotes.contains(post.id)
                         let newDay =
                             previous.map { !Calendar.current.isDate($0.post.date, inSameDayAs: post.date) } ?? true
@@ -140,7 +141,9 @@ struct ConversationView: View {
                             AgentNote(note: post, current: current)
                                 .padding(.top, newDay || previous?.kind == .note ? 0 : 20)
                         } else if team && !c.internalOnly {
-                            TeamMessage(m: m, c: c, post: post, outgoingDetails: preview ? details : nil) {
+                            TeamMessage(
+                                m: m, c: c, post: post, forward: forward, outgoingDetails: preview ? details : nil
+                            ) {
                                 replyTarget = .team
                             }.readerPost(post.id, current: current, unread: reply)
                                 .padding(.top, 12)
@@ -157,6 +160,10 @@ struct ConversationView: View {
                                 brandDomain: item.brandDomain(for: post), first: first, last: last,
                                 mentions: Mention.sentHandles(in: post, people: c.members),
                                 outgoingDetails: preview ? details : nil
+                            )
+                            .modifier(
+                                TeamForwardReader(
+                                    post: post, name: person?.name ?? post.author, forward: forward, chat: true)
                             )
                             .readerPost(post.id, current: current, unread: reply)
                             .padding(.top, first ? 16 : 3)
