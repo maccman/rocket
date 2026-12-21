@@ -43,9 +43,28 @@ extension Model {
     }
 
     enum SyncMode {
-        case automatic, manual, earlier
+        case automatic, manual, earlier, archive
 
-        var userInitiated: Bool { self != .automatic }
+        var userInitiated: Bool { self == .manual || self == .earlier }
+    }
+
+    func startGmailArchives(_ connection: Connection) {
+        guard writable, !restoringGmail, !keychainRequired.contains(connection), retries[connection] == nil,
+            db.hasGmailArchives(for: connection)
+        else { return }
+        startSync(connection, mode: .archive)
+    }
+
+    private func pushGmailArchives(_ connection: Connection, using service: Service) async throws {
+        while active(connection), writable, let change = beginGmailArchive(for: connection) {
+            // Persist before submission. A pause or an Undo may overtake the disk write.
+            try await writer.checkpoint(db)
+            guard active(connection), db.pendingGmailArchives?.contains(change) == true else { continue }
+            let missing = try await service.setMailArchived(change.archived, messages: change.messages)
+            finishGmailArchive(change, missing: missing)
+            if !missing.isEmpty { notify("Some messages are no longer available in Gmail.") }
+            try await writer.checkpoint(db)
+        }
     }
 
     func startSync(_ connection: Connection, mode: SyncMode) {
@@ -54,24 +73,50 @@ extension Model {
         syncing.insert(connection)
         Task {
             defer { syncing.remove(connection) }
+            if mode == .archive, !db.hasGmailArchives(for: connection) { return }
+            var archiving = mode == .archive
             do {
-                guard let service = try await syncService(for: connection, mode: mode) else { return }
-                let update = try await collect(connection, using: service, mode: mode)
+                guard let (service, canModify) = try await syncService(for: connection, mode: mode) else { return }
+                if mode != .archive {
+                    let update = try await collect(connection, using: service, mode: mode)
+                    guard active(connection) else { return }
+                    try apply(update, to: connection, mode: mode)
+                }
+                // Also picks up moves made while collecting mail or reconciling a send.
+                if db.hasGmailArchives(for: connection) {
+                    archiving = true
+                    guard canModify else {
+                        // An older read/send grant can still receive incoming mail.
+                        let message = "Reconnect Gmail to sync pending archive changes."
+                        issues[connection] = message
+                        if mode.userInitiated { self.error = "\(accountName(connection)) · \(message)" }
+                        retries[connection] = nil
+                        return
+                    }
+                    if mode == .archive {
+                        // Regular collection already verifies the credential against the mailbox.
+                        guard let box = db.mailbox(for: connection) else { return }
+                        _ = try await service.verifiedMailbox(previous: box)
+                    }
+                    try await pushGmailArchives(connection, using: service)
+                }
                 guard active(connection) else { return }
-                try apply(update, to: connection, mode: mode)
                 issues[connection] = nil
                 retries[connection] = nil
             } catch {
                 guard active(connection) else { return }
                 syncTokens[connection] = nil
                 retries[connection, default: SyncRetry()].failed(error, now: .now)
-                issues[connection] = error.localizedDescription
-                if mode.userInitiated { self.error = "\(accountName(connection)) · \(error.localizedDescription)" }
+                let message =
+                    archiving
+                    ? "Gmail archive changes pending. \(error.localizedDescription)" : error.localizedDescription
+                issues[connection] = message
+                if mode.userInitiated { self.error = "\(accountName(connection)) · \(message)" }
             }
         }
     }
 
-    private func syncService(for connection: Connection, mode: SyncMode) async throws -> Service? {
+    private func syncService(for connection: Connection, mode: SyncMode) async throws -> (Service, Bool)? {
         let credential: Credential
         do {
             credential = try await access.read(connection, mode.userInitiated)
@@ -85,13 +130,15 @@ extension Model {
         }
         guard active(connection) else { return nil }
         let unlocked = keychainRequired.remove(connection) != nil
-        if let email = db.mailbox(for: connection)?.email, unlocked || photos.google[email] == nil {
+        if mode != .archive, let email = db.mailbox(for: connection)?.email, unlocked || photos.google[email] == nil {
             photos.refresh(account: email, credential: credential, transport: access.transport)
             if unlocked { updateBrandAccess() }
         }
         let token = try await syncToken(for: connection, credential: credential)
         guard active(connection) else { return nil }
-        return Service(token: token, transport: access.transport)
+        return (
+            Service(token: token, transport: access.transport), credential.scopes?.contains(GoogleAccess.mail) != false
+        )
     }
 
     private func collect(_ connection: Connection, using service: Service, mode: SyncMode) async throws -> MailBatch? {
@@ -136,7 +183,7 @@ extension Model {
                 notify("Importing Gmail · \(mailbox.remaining) threads remaining")
             } else if mailbox.loadingRecent {
                 notify(mailbox.importDescription)
-            } else {
+            } else if !db.hasGmailArchives(for: mailbox.id) {
                 notify("\(accountName(mailbox.id)) is up to date")
             }
         }
@@ -151,7 +198,10 @@ extension Model {
         }
         syncing.insert(connection)
         Task {
-            defer { syncing.remove(connection) }
+            defer {
+                syncing.remove(connection)
+                startGmailArchives(connection)
+            }
             do {
                 let credential = try await access.read(connection, true)
                 if let scopes = credential.scopes, !scopes.contains(GoogleAccess.mail) {

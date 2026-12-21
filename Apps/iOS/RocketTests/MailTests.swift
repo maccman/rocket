@@ -1,5 +1,6 @@
 import Foundation
 import RocketCore
+import Synchronization
 import Testing
 
 @testable import Rocket
@@ -25,6 +26,44 @@ import Testing
             Issue.record("Unexpected network access")
             throw URLError(.notConnectedToInternet)
         }
+    }
+
+    @Test func archiveAndUndoUpdateGmailWhileSnoozeStaysOnDevice() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let writes = Mutex<[[String: [String]]]>([])
+        let transport = Transport { request in
+            switch request.url?.lastPathComponent {
+            case "profile": return Data(#"{"emailAddress":"support@studio.example","historyId":"1"}"#.utf8)
+            case "invoice": return Data(#"{"messages":[{"id":"in","labelIds":["INBOX","UNREAD"]}]}"#.utf8)
+            case "modify":
+                #expect(request.url?.path.hasSuffix("/messages/in/modify") == true)
+                let body = try JSONDecoder().decode([String: [String]].self, from: #require(request.httpBody))
+                writes.withLock { $0.append(body) }
+                return Data(#"{"id":"in"}"#.utf8)
+            default: throw Problem("Unexpected Gmail request")
+            }
+        }
+        let m = try makeModel(transport: transport)
+        defer { m.stop() }
+        let box = try m.db.addMailbox(Mailbox(email: owner, cursor: "1"))
+        let service = Service(token: "test", transport: transport)
+        let remote = try await service.thread("invoice", account: owner)
+        let item = try box.localItem(#require(remote))
+        m.db.items = [item]
+        m.snooze(item, until: Date.now.addingTimeInterval(3600))
+        m.undo()
+        #expect(m.db.pendingGmailArchives == nil && m.syncing.isEmpty)
+        for archived in [true, false] {
+            if archived { m.move(item, to: .closed) } else { m.undo() }
+            let deadline = ContinuousClock.now.advanced(by: .seconds(5))
+            while !m.syncing.isEmpty && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
+            try #require(m.syncing.isEmpty && m.issues.isEmpty)
+            #expect((m.lookup(item.id)?.bucket == .closed) == archived)
+        }
+        #expect(
+            writes.withLock { $0 } == [
+                ["removeLabelIds": ["INBOX"]], ["addLabelIds": ["INBOX"]],
+            ])
     }
 
     @Test func forwardedMailKeepsRepliesInternalAndRevealsHiddenMatches() throws {

@@ -28,7 +28,11 @@ The **Gmail** choice in **Settings → Triage** applies to all syncing accounts.
 
 Rocket opens the local inbox before reading credentials. If macOS requires Keychain approval, choose **Allow Access** in the inbox or press ⌘R for **Sync Now**. You can continue reading local conversations while sync waits.
 
-The first import uses Gmail’s unread labels. Opening, archiving and snoozing in Rocket are local actions. To explicitly change read status for an entire Gmail thread, open **More actions → Gmail Read Status**. Reconnect older read/send-only accounts for that capability.
+When you choose **Archive** or **Send & Archive**, Rocket removes the conversation from your Gmail inbox. You can still find it in Gmail’s **All Mail**. **Undo** or **Reopen** restores the messages Rocket archived. If a new reply arrives while the change is pending, it stays in the inbox.
+
+Rocket saves pending changes on this device and retries them on sync. Resume a paused account or use **Sync Now** if you check mail manually. Reconnect older read/send-only accounts to allow changes. Disconnecting removes any unsynced changes for that account. Earlier archives and moves made by sorting rules or agents stay on this device.
+
+**Snooze** moves a conversation to **Later** on this device. Gmail’s [public API](https://developers.google.com/workspace/gmail/api/reference/rest) has no snooze action, so the message stays in your Gmail inbox. The first import uses Gmail’s unread labels. Opening or archiving a conversation leaves its Gmail read status alone. To change it, open **More actions → Gmail Read Status**.
 
 When you connect a Gmail account, Rocket downloads the 20 newest Inbox conversations across all categories and every starred Inbox conversation, regardless of age. Each conversation includes the full thread. A star on any message puts the conversation in **Priority**. Gmail’s Important label alone doesn’t qualify. Choose **All** to see every active conversation.
 

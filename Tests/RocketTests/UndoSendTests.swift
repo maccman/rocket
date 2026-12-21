@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 
 @testable import Rocket
@@ -21,6 +22,27 @@ import Testing
 private func unexpectedService() async throws -> Service {
     Issue.record("Gmail was accessed unexpectedly")
     throw Problem("Unexpected Gmail access")
+}
+
+@MainActor private func withSentArchive(expected: Bool, _ run: (Model) async throws -> Void) async throws {
+    let writes = Mutex<[[String: [String]]]>([])
+    let access = AccountAccess(
+        read: { _, _ in Credential(token: "fixture") },
+        transport: Transport { request in
+            if request.url?.lastPathComponent == "profile" {
+                return Data(#"{"emailAddress":"support@studio.example","historyId":"1"}"#.utf8)
+            }
+            #expect(request.url?.path.hasSuffix("/messages/example-39/modify") == true)
+            let body = try JSONDecoder().decode([String: [String]].self, from: #require(request.httpBody))
+            writes.withLock { $0.append(body) }
+            return Data(#"{"id":"example-39"}"#.utf8)
+        })
+    try await withInbox(access: access) { model in
+        try await run(model)
+        try await waitForSync(model)
+        #expect(model.issues.isEmpty)
+        #expect(writes.withLock { $0 } == (expected ? [["removeLabelIds": ["INBOX"]]] : []))
+    }
 }
 
 @Test @MainActor func undoRestoresTheOriginalEditableDraftAndCancelsOnlyThatSend() async throws {
@@ -232,7 +254,7 @@ func sentCopyOnlyRestoresUnreadForNewIncomingMail(incomingDuringSend: Bool) asyn
 
 @Test(arguments: [false, true]) @MainActor
 func syncCanReplaceThePreviewBeforeTheSendRequestReturns(archive: Bool) async throws {
-    try await withInbox { model in
+    try await withSentArchive(expected: archive) { model in
         let account = newDraft(model).from
         var item = Samples.support()
         item.id = model.db.mailboxes[0].threadID("invoice")
@@ -583,7 +605,7 @@ func sentMailReconcilesTheDraftAfterTheCountdown(archive: Bool) async throws {
 
 @Test(arguments: [false, true]) @MainActor
 func delayedTeamSendArchivesOnlyTheReviewedConversation(newerReply: Bool) async throws {
-    try await withInbox { model in
+    try await withSentArchive(expected: !newerReply) { model in
         _ = newDraft(model)
         let box = model.db.mailboxes[0]
         model.db.teammates = ["maya@studio.example", "finance@studio.example"]

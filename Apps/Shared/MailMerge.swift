@@ -92,7 +92,7 @@ extension Model {
                 let latest = conversations.latest(in: root), draft.matches(latest)
             else { continue }
             archiveSent(root)
-            if firstMessage?.message.id == draft.id { notify("Sent and archived in Rocket") }
+            if firstMessage?.message.id == draft.id { notify("Sent and archived") }
         }
     }
 

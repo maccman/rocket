@@ -2,6 +2,8 @@
 
 Rocket connects directly to the services you choose. There is no Rocket cloud service or telemetry. Connected services have their own data policies.
 
+On Mac, iPhone and iPad, **Archive** and **Send & Archive** remove the Gmail `INBOX` label from the messages you archive. Undo and reopening restore it. Rocket saves pending label changes with the mailbox and retries them on sync. These actions leave Gmail’s read status unchanged. Snoozes, automated sorting and agent archives stay local.
+
 ## iPhone and iPad
 
 The [iOS app](Apps/iOS/README.md) uses the system sign-in window and a Google iOS client with PKCE. It stores Google credentials and optional sorting keys in Keychain using `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`. The local mailbox includes message text, drafts, notes, search data and rules. Rocket requests complete file protection for its database and attachment previews and excludes the mailbox folder from backup. Copies you export or share are independent. By default, Rocket covers its window in the app switcher.

@@ -132,7 +132,7 @@ struct NewRule: View {
                 } header: {
                     Text("Move to")
                 } footer: {
-                    Text("Moving messages in Rocket leaves the Gmail inbox unchanged.")
+                    Text("Sorting rules only move messages on this device.")
                 }
             }
             .navigationTitle("New Rule").navigationBarTitleDisplayMode(.inline)

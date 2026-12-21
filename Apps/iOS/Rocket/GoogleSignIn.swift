@@ -122,7 +122,7 @@ struct ConnectGmail: View {
                 }.multilineTextAlignment(.center)
                 VStack(alignment: .leading, spacing: 20) {
                     Explanation(
-                        "Read and send email", icon: "envelope",
+                        "Read, archive and send email", icon: "envelope",
                         "Rocket sends when you tap Send. You have five seconds to undo.")
                     Explanation(
                         "Contacts are optional", icon: "person.crop.circle",

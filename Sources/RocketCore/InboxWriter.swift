@@ -11,6 +11,14 @@ package final class InboxWriter: @unchecked Sendable {
     }
     package func load() throws -> Inbox { try io.sync { try store.load() } }
     package func save(_ inbox: Inbox) throws { try io.sync { try store.save(inbox) } }
+
+    /// Enqueue in the same order as edits and quit saves without blocking the UI on disk I/O.
+    @MainActor package func checkpoint(_ inbox: Inbox) async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            io.async { [self] in continuation.resume(with: Result { try store.save(inbox) }) }
+        }
+    }
+
     // Cache misses are recoverable. They must never stop inbox saves or literal search.
     func cache(_ batch: [VectorCache.Entry]) {
         io.async { [self] in try? store.cache(batch) }

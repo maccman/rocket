@@ -227,7 +227,38 @@ extension Service {
         }
     }
 
-    /// An explicit Gmail action, independent of Rocket's local archive and read status.
+    /// Only touch messages present when the user acted. A thread-wide modify on
+    /// retry could also archive a reply that arrived while Rocket was offline.
+    @discardableResult
+    package func setMailArchived(_ archived: Bool, messages: [String]) async throws -> Set<String> {
+        guard !messages.isEmpty, messages.count <= 1000,
+            messages.allSatisfy({ $0.wholeMatch(of: /[a-zA-Z0-9_-]+/) != nil })
+        else { throw Problem("Invalid Gmail message IDs.") }
+        let action = archived ? "removeLabelIds" : "addLabelIds"
+        if messages.count > 1 {
+            do {
+                _ = try await fetch(Self.google + "/messages/batchModify", body: ["ids": messages, action: ["INBOX"]])
+                return []
+            } catch MailError.missing {
+                // A deletion while offline must not strand the rest of the batch.
+            }
+        }
+        // A single-message update costs less quota than a batch.
+        var missing = Set<String>()
+        for id in messages {
+            try Task.checkCancellation()
+            do {
+                _ = try await fetch(
+                    Self.google + "/messages/" + id + "/modify", parameters: ["fields": "id"],
+                    body: [action: ["INBOX"]])
+            } catch MailError.missing {
+                missing.insert(id)
+            }
+        }
+        return missing
+    }
+
+    /// An explicit Gmail action, independent of Rocket's local read status.
     package func setMailRead(_ read: Bool, thread: String) async throws {
         guard thread.matches(#"^[a-zA-Z0-9_-]+$"#) else { throw Problem("Invalid Gmail thread.") }
         _ = try await request(

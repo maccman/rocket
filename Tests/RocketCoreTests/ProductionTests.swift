@@ -76,6 +76,27 @@ private func fixture() -> URL {
     }
 }
 
+@Test func gmailArchiveOnlyChangesInboxOnTheSelectedMessages() async throws {
+    for archived in [true, false] {
+        let service = Service(
+            token: "sample",
+            transport: Transport { request in
+                #expect(
+                    request.url?.absoluteString == "https://gmail.googleapis.com/gmail/v1/users/me/messages/batchModify"
+                )
+                #expect(request.httpMethod == "POST")
+                #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer sample")
+                let body = try JSONDecoder().decode([String: [String]].self, from: #require(request.httpBody))
+                #expect(body == ["ids": ["abc", "123"], archived ? "removeLabelIds" : "addLabelIds": ["INBOX"]])
+                return Data()
+            })
+        try await service.setMailArchived(archived, messages: ["abc", "123"])
+        for invalid in [[], ["../other"], ["abc", ""], ["abc\n"], Array(repeating: "a", count: 1001)] {
+            await #expect(throws: Problem.self) { try await service.setMailArchived(archived, messages: invalid) }
+        }
+    }
+}
+
 private func rejectedRequest(_ body: String, host: String = "gmail.googleapis.com", status: Int = 403) throws
     -> SyncFailure
 {

@@ -8,6 +8,7 @@ struct Reversal: Identifiable {
     let selection: String?
     var sample = false
     var priorityID: String?
+    var gmailArchive: GmailArchiveChange?
     let restore: @MainActor (Model) -> Bool
 }
 
@@ -28,6 +29,7 @@ extension Model {
         guard let previous = undoHistory.popLast() else { return }
         dismissNotice()
         guard previous.restore(self) else { return }
+        if let change = previous.gmailArchive { queueGmailArchive(change) }
         route = previous.route
         selection = previous.selection
     }

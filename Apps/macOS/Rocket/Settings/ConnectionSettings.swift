@@ -224,7 +224,7 @@ private struct AccountSheet: View {
             }
             if setup.oauth {
                 Text(
-                    "Rocket can read and send Gmail and update read status. You have five seconds to undo a send. Google Contacts provides names, photos and address suggestions. Other contacts adds photos of unsaved senders. Both contact permissions are optional and read-only."
+                    "Rocket can read, archive and send email and update read status in Gmail. You have five seconds to undo a send. Google Contacts provides names, photos and address suggestions. Other contacts adds photos of unsaved senders. Both contact permissions are optional and read-only."
                 )
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }

@@ -32,7 +32,7 @@ struct ConversationView: View {
                         systemImage: item.bucket == .closed ? "arrow.uturn.backward" : "archivebox"
                     ) {
                         m.move(item, to: item.bucket == .closed ? .needs : .closed)
-                    }.help(item.bucket == .closed ? "Reopen  E" : "Archive in Rocket  E")
+                    }.help(item.bucket == .closed ? "Reopen  E" : "Archive  E")
                     Menu {
                         Button(item.unread ? "Mark as Read" : "Mark as Unread") { m.toggleRead(item) }
                         if let reason = m.inboxFocus.assess(item, at: m.clock).reason {

@@ -36,7 +36,7 @@ Repeat for each additional address. Rocket starts with the 20 newest Inbox conve
 
 By default, Rocket checks Gmail every 10 seconds while active, every minute in the background and as soon as you return or wake your Mac. Use **⌘R** to refresh immediately. Temporary failures retry with increasing delays. Open **Settings → Connections → Manage** to reconnect or pause a mailbox without losing local work. New messages can reopen a closed thread. Local edits and snoozes survive refreshes.
 
-Rocket keeps a local history even if a message disappears from Gmail. Archiving or snoozing a conversation in Rocket leaves the Gmail inbox unchanged. [What syncs with Gmail](CONNECTIONS.md#gmail)
+Rocket keeps a local history even if a message disappears from Gmail. Archive and Reopen sync with Gmail. Snoozes stay on this Mac. [What syncs with Gmail](CONNECTIONS.md#gmail)
 
 Team discussions and shared requests travel by email. Each teammate sees the messages their own account received or sent. [How Rocket combines the threads](CONVERSATIONS.md#how-the-timeline-is-assembled)
 
@@ -53,7 +53,7 @@ Try **shipping status** in the sample inbox with **⌘F** or **⌘K**. Rocket ca
 ### Browse the inbox
 
 - In **Inbox**, choose **Priority** for a shortlist of up to 12 conversations, or **All** for every active conversation, newest first. For Gmail, choose **Not Priority** or **Mark as Priority** (⇧P) to [teach Rocket](TRIAGE.md#priority-learning) what belongs there. **Pin to Priority** keeps a conversation at the top across replies. Priority includes recent direct mail from teammates and agent decisions and alerts.
-- Press **E** to archive a conversation in Rocket and **⌘Z** to undo. Archived conversations leave both inbox views and stay searchable. Click the **Inbox** heading to open **Archive**, **Later**, **Hidden** and other mailboxes.
+- Press **E** to archive a conversation in Rocket and Gmail, or **⌘Z** to undo. Archived conversations leave both inbox views and stay searchable. Click the **Inbox** heading to open **Archive**, **Later**, **Hidden** and other mailboxes.
 - Press **⌘K** and search for Anna. Press **Tab** for actions such as **Discuss with Team**, or **Return** to open the conversation. To search your full local history, click the magnifying glass in the sidebar or press **⌘F**. The search field opens above the reading pane. Use **View options** in the sidebar toolbar to filter by account, source, category, unread status or agent reports. Use **View → Layout** to change the row layout or hide previews.
 - Click the sidebar button or press **⌃⌘S** to switch between the full list and avatars. **View → Sidebar → Automatic** switches to avatars below 1,000 points. The **Go** menu includes Promotions, Later and Hidden.
 - The sidebar is transparent by default. To add a tint, go to **Settings → General → Sidebar background**, choose **Gradient**, and click the color swatch. Rocket remembers your color when you switch back to **Transparent**.
@@ -207,7 +207,7 @@ Press **?** or **⌘/** for the shortcut guide. Use **J** or **K** to select a c
 | ⇧⌘A / ⇧⌘C | Attach files to a message or reply / focus Cc in New Message or the full reply editor |
 | Return | Start a new line in the message body, or accept a highlighted @mention |
 | ⌘Return | Send email or simulate a sample reply |
-| ⇧⌘Return | Send & Archive in Rocket. Undo during the countdown cancels both actions. |
+| ⇧⌘Return | Send & Archive. Undo during the countdown cancels both actions. |
 | ↑ ↓ or K J | Move through the current list |
 | Hold ⌥ Option | Show Gmail accounts in place of dates in a combined inbox or search |
 | O or Return / Esc | Open / leave a thread or field, or clear list filters |
@@ -226,7 +226,7 @@ Press **⌘Z** repeatedly to undo up to 30 recent actions in this session. This 
 
 For five seconds after Send, **⌘Z** cancels the send from the empty message field. Once you start typing the next message, **⌘Z** undoes text edits. You can still click **Undo** in the toolbar notification during those five seconds.
 
-Archive and read shortcuts only affect Rocket. To change read status in Gmail, use **More actions → Gmail Read Status**.
+Read shortcuts only affect Rocket. To change read status in Gmail, use **More actions → Gmail Read Status**.
 
 ## Update Rocket
 
