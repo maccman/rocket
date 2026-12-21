@@ -46,6 +46,7 @@ struct ReplyRecipientEditor<Leading: View, Trailing: View>: View {
     @State private var changes: [RecipientChange] = []
     @FocusState private var focused: ReplyField?
     @State private var enteredField = false
+    @State private var tabTarget: ReplyField?
     @Namespace private var editorSpace
     @State private var rowFrames: [ReplyField: CGRect] = [:]
     @GestureState private var drag: RecipientDrag?
@@ -166,7 +167,7 @@ struct ReplyRecipientEditor<Leading: View, Trailing: View>: View {
         .task(id: expanded && !team && inspecting == nil ? field : nil) {
             guard expanded, !team, inspecting == nil else { return }
             await Task.yield()
-            if !Task.isCancelled { focused = field }
+            if !Task.isCancelled && expanded { focused = field }
         }
         .onChange(of: expanded, initial: true) { _, open in
             if !open {
@@ -175,7 +176,9 @@ struct ReplyRecipientEditor<Leading: View, Trailing: View>: View {
             }
         }
         .onChange(of: focused) { _, row in
-            if row != nil { enteredField = true }
+            guard let row else { return }
+            enteredField = true
+            if row == tabTarget { tabTarget = nil }
         }
         .onChange(of: writing) { _, active in
             if active && expanded && (team || enteredField) && commit() { m.recipientReview = nil }
@@ -441,6 +444,7 @@ struct ReplyRecipientEditor<Leading: View, Trailing: View>: View {
     }
 
     private func clear() {
+        tabTarget = nil
         input = ""
         inspecting = nil
         showRecent = false
@@ -566,11 +570,11 @@ struct ReplyRecipientEditor<Leading: View, Trailing: View>: View {
     }
 
     private func key(_ event: NSEvent) -> Bool {
-        guard editable, m.item?.id == c.item.id, m.quickLookup == nil, m.composing == nil,
+        guard let window = event.window, editable, m.item?.id == c.item.id, m.quickLookup == nil, m.composing == nil,
             m.messageDetailsID == nil, !m.showKeys, m.error == nil,
-            (event.window?.firstResponder as? NSTextView)?.hasMarkedText() != true
+            (window.firstResponder as? NSTextView)?.hasMarkedText() != true
         else { return false }
-        if let editor = event.window?.firstResponder as? NSText, editor.isEditable, !writing, focused == nil {
+        if let editor = window.firstResponder as? NSText, editor.isEditable, !writing, focused == nil {
             return false
         }
         if !team, let row = ReplyField.allCases.first(where: { $0.shortcut == event.rocketShortcut }) {
@@ -591,7 +595,12 @@ struct ReplyRecipientEditor<Leading: View, Trailing: View>: View {
             undo()
             return true
         }
-        guard !team, focused != nil, event.shortcutModifiers.subtracting(.shift).isEmpty else { return false }
+        // SwiftUI removes the old field before the next one takes focus. A second Tab
+        // in that gap belongs to this editor only while the window itself has focus.
+        let betweenRows = event.keyCode == 48 && tabTarget == field && window.firstResponder === window
+        guard !team, focused != nil || betweenRows, event.shortcutModifiers.subtracting(.shift).isEmpty else {
+            return false
+        }
         switch event.keyCode {
         case 48:
             guard commit() else { return true }
@@ -599,8 +608,9 @@ struct ReplyRecipientEditor<Leading: View, Trailing: View>: View {
             let index = (rows.firstIndex(of: field) ?? 0) + (event.shortcutModifiers.contains(.shift) ? -1 : 1)
             if rows.indices.contains(index) {
                 field = rows[index]
-                focused = field
+                tabTarget = field
             } else {
+                focused = nil
                 m.recipientReview = nil
                 focusBody()
             }
