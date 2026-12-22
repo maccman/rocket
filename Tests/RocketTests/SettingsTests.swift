@@ -6,6 +6,25 @@ import Testing
 @testable import Rocket
 @testable import RocketCore
 
+@Test @MainActor func searchingKeepsTheSavedSidebarMode() async throws {
+    _ = NSApplication.shared
+    let suite = UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.set(SidebarMode.icons.rawValue, forKey: SidebarMode.preference)
+    try await withInbox { model in
+        model.db = Inbox()
+        let window = ComposerWindow(
+            hosting: RootView(model: model).environment(model.photos).defaultAppStorage(defaults)
+                .onAppear { model.startSearch() })
+        defer { window.close() }
+        _ = try await window.focusedEditor()
+        #expect(defaults.string(forKey: SidebarMode.preference) == SidebarMode.icons.rawValue)
+        model.closeSearch()
+        #expect(model.route.page == .inbox)
+    }
+}
+
 @Test @MainActor func sidebarTintRoundTripsPickerColorsAsOpaqueSRGB() {
     var tint = SidebarTint(rawValue: 0)
     tint.color = Color(.sRGB, red: 1, green: 0.5, blue: 0)

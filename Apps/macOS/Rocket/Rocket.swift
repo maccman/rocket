@@ -143,9 +143,11 @@ struct RootView: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @AppStorage(SidebarMode.preference) private var sidebarMode: SidebarMode = .automatic
     @State private var narrow = false
+    @State private var expandedForSearch = false
     @State private var historyAccount: String?
 
     private var compact: Bool { sidebarMode == .icons || (sidebarMode == .automatic && narrow) }
+    private var avatarsOnly: Bool { compact && !expandedForSearch }
 
     private var visibility: Binding<NavigationSplitViewVisibility> {
         Binding(
@@ -156,7 +158,8 @@ struct RootView: View {
     }
 
     private func flipSidebar() {
-        sidebarMode = compact ? .expanded : .icons
+        sidebarMode = avatarsOnly ? .expanded : .icons
+        expandedForSearch = false
     }
 
     private var replySheet: Binding<MailDraft?> {
@@ -192,15 +195,16 @@ struct RootView: View {
                 .toolbar {
                     if !compact { ToolbarSpacer(.flexible, placement: .primaryAction) }
                     ToolbarItem(placement: .primaryAction) {
-                        SidebarToolbar(m: model, compact: compact, toggle: flipSidebar)
+                        SidebarToolbar(m: model, compact: avatarsOnly, toggle: flipSidebar)
                     }.sharedBackgroundVisibility(.hidden)
                 }
         } detail: {
             HStack(spacing: 0) {
                 if compact {
-                    Sidebar(m: model, compact: true)
-                        // People still needs room for names and directory controls in avatar mode.
-                        .frame(width: model.showingContacts ? 264 : 86)
+                    // Show names and search hits in place. Opening the split sidebar can widen
+                    // the window past the Automatic threshold and leave it expanded after search.
+                    Sidebar(m: model, compact: avatarsOnly)
+                        .frame(width: model.showingContacts || expandedForSearch ? 264 : 86)
                         .background(SidebarMaterial().ignoresSafeArea())
                         .overlay(alignment: .trailing) { Divider().ignoresSafeArea() }
                 }
@@ -232,7 +236,9 @@ struct RootView: View {
             narrow = $0
         }
         .onChange(of: model.toggleSidebar) { flipSidebar() }
-        .onChange(of: model.focusSearch) { if compact { sidebarMode = .expanded } }
+        .onChange(of: model.focusSearch) { expandedForSearch = true }
+        .onChange(of: model.route.page) { if model.route.page != .search { expandedForSearch = false } }
+        .onChange(of: sidebarMode) { expandedForSearch = false }
         .task(
             id: SearchRefresh(
                 request: model.searchRequest, revision: model.searchRequest == nil ? 0 : model.searchRevision)
