@@ -16,7 +16,7 @@ extension Model {
             next.filters.mailAccount = selectedAccount
         }
         showListKeepingReader(next)
-        if !db.mailboxes.isEmpty { db.preferences.preferAll = scope == .all }
+        preferredInboxScope = scope
     }
 
     func showMailboxPage(_ page: Page, query: String = "") {

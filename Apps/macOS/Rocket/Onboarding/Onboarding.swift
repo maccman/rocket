@@ -48,14 +48,14 @@ extension Model {
         if empty && step == .welcome { db.preferences.showSample = true }
         let samples = empty && db.preferences.showSample && (step == .welcome || progress.firstRun)
         db.preferences.onboarding = progress.moving(to: empty ? .gmail : step, deferred: true)
-        showInbox(scope: samples ? .priority : inboxScope)
+        showInbox(scope: samples ? preferredInboxScope : inboxScope)
         if samples, let example = rows.first(where: \.sample) { open(example.id) }
     }
 
     func finishSetup(scope: InboxScope, opening item: Item? = nil) {
         guard !db.mailboxes.isEmpty else { return }
         db.preferences.onboarding = nil
-        db.preferences.preferAll = scope == .all
+        preferredInboxScope = scope
         showInbox(scope: scope)
         if let item, visibleItem(item.id) != nil { open(item.id) }
     }

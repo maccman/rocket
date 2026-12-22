@@ -224,6 +224,7 @@ package struct Preferences: Codable, Sendable {
     package var semanticSearch: Bool? = false
     var pausedConnections: Set<Connection> = []
     package var preferAll = false
+    package var priorityNewestFirst: Bool?
     // Older builds require this key to decode preferences.
     private var welcomeDismissed = true
     package var voice = ""

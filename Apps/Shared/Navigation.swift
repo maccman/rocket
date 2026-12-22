@@ -91,11 +91,16 @@ struct ListRequest: Equatable {
 }
 
 extension Model {
+    var preferredInboxScope: InboxScope {
+        get { db.preferences.preferAll ? .all : .priority }
+        set {
+            if newValue != preferredInboxScope { db.preferences.preferAll = newValue == .all }
+        }
+    }
+
     var inboxScope: InboxScope {
         guard route.page == .inbox else { return .all }
-        if let scope = route.scope { return scope }
-        guard !db.mailboxes.isEmpty else { return .all }
-        return db.preferences.preferAll ? .all : .priority
+        return route.scope ?? preferredInboxScope
     }
 
     func closeSearch() {

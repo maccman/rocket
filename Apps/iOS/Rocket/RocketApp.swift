@@ -76,7 +76,6 @@ struct RocketApp: App {
             if m.db.preferences.onboarding?.step == .welcome && m.db.mailboxes.isEmpty {
                 m.resetSamples()
             }
-            if m.db.mailboxes.isEmpty { m.route.scope = m.db.preferences.preferAll ? .all : .priority }
             model = m
         } catch {
             problem = error.localizedDescription
@@ -100,7 +99,7 @@ extension Model {
     func finishWelcome(samples: Bool) {
         db.preferences.showSample = samples
         db.preferences.onboarding = nil
-        route = Route(scope: .priority)
+        route = Route()
         save()
     }
 }

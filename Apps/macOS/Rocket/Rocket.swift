@@ -289,9 +289,6 @@ struct RootView: View {
                 Text(model.error ?? "")
             }
             .onAppear {
-                if model.setupStep == nil, model.route == Route() && model.db.mailboxes.isEmpty {
-                    model.route.scope = .priority
-                }
                 if model.setupStep == nil,
                     model.route.page == .inbox && model.route.thread == nil && model.newMessage == nil,
                     let row = model.rows.first(where: { !$0.unread || $0.sample })
