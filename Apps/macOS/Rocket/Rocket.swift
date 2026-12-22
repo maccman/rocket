@@ -9,7 +9,7 @@ struct RocketApp: App {
 
     init() {
         let model = Model()
-        MailNotifications.install(in: model)
+        MailNotifications.install()?.attach(to: model)
         _model = State(initialValue: model)
     }
 
@@ -311,17 +311,7 @@ struct RootView: View {
 
     var body: some View {
         windowContent
-            .onChange(of: model.dockUnread, initial: true) { _, count in
-                NSApp.dockTile.badgeLabel = count == 0 ? nil : String(count)
-            }
-            .onChange(of: model.dbGeneration) {
-                // Reading one thread and receiving another can leave the badge unchanged.
-                model.mailNotifications?.removeStale()
-            }
-            .onChange(of: model.clock) { model.mailNotifications?.removeStale() }
-            .onChange(of: model.canNotifyAboutMail, initial: true) { _, ready in
-                if ready { model.mailNotifications?.requestAccess() }
-            }
+            .mailNotifications(model)
             .onReceive(
                 DistributedNotificationCenter.default().publisher(for: AgentNotice.wake).receive(on: RunLoop.main)
             ) {

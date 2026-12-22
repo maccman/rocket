@@ -60,9 +60,9 @@ extension Model {
 
     // A foreground check can bypass the ordinary delay, never a retry or an
     // import checkpoint. The same deadlines drive the timer and event handlers.
-    func nextSync(_ connection: Connection, immediateGmail: Bool = false) -> Date? {
+    func nextSync(_ connection: Connection, immediateGmail: Bool = false, background: Bool = false) -> Date? {
         guard db.preferences.refreshMinutes > 0, !paused(connection), !syncing.contains(connection),
-            !keychainRequired.contains(connection), !restoringGmail
+            !keychainRequired.contains(connection), background || !restoringGmail
         else { return nil }
         let box = db.mailbox(for: connection)
         if let retry = retries[connection] {

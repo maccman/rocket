@@ -44,7 +44,7 @@ extension Model {
     }
 
     enum SyncMode {
-        case automatic, manual, earlier, archive
+        case automatic, manual, earlier, archive, background
 
         var userInitiated: Bool { self == .manual || self == .earlier }
     }
@@ -72,48 +72,67 @@ extension Model {
         guard active(connection), !syncing.contains(connection) else { return }
         if let wait = retries[connection]?.blockedUntil, wait > .now { return }
         syncing.insert(connection)
-        Task {
-            defer { syncing.remove(connection) }
-            if mode == .archive, !db.hasGmailArchives(for: connection) { return }
-            var archiving = mode == .archive
-            do {
-                guard let (service, canModify) = try await syncService(for: connection, mode: mode) else { return }
-                if mode != .archive {
-                    let update = try await collect(connection, using: service, mode: mode)
-                    guard active(connection) else { return }
-                    try apply(update, to: connection, mode: mode)
-                }
-                // Also picks up moves made while collecting mail or reconciling a send.
-                if db.hasGmailArchives(for: connection) {
-                    archiving = true
-                    guard canModify else {
-                        // An older read/send grant can still receive incoming mail.
-                        let message = "Reconnect Gmail to sync pending archive changes."
-                        issues[connection] = message
-                        if mode.userInitiated { self.error = "\(accountName(connection)) · \(message)" }
-                        retries[connection] = nil
-                        return
-                    }
-                    if mode == .archive {
-                        // Regular collection already verifies the credential against the mailbox.
-                        guard let box = db.mailbox(for: connection) else { return }
-                        _ = try await service.verifiedMailbox(previous: box)
-                    }
-                    try await pushGmailArchives(connection, using: service)
-                }
-                guard active(connection) else { return }
-                issues[connection] = nil
-                retries[connection] = nil
-            } catch {
-                guard active(connection) else { return }
-                syncTokens[connection] = nil
-                retries[connection, default: SyncRetry()].failed(error, now: .now)
-                let message =
-                    archiving
-                    ? "Gmail archive changes pending. \(error.localizedDescription)" : error.localizedDescription
-                issues[connection] = message
-                if mode.userInitiated { self.error = "\(accountName(connection)) · \(message)" }
+        Task { await sync(connection, mode: mode) }
+    }
+
+    // A system refresh gets one incoming batch per due account. Run in the
+    // caller's task so expiration cancels the underlying network requests.
+    func refreshBackgroundMail() async -> Bool {
+        var success = true
+        for connection in db.connections {
+            guard !Task.isCancelled, !appActive, canNotifyAboutMail else { break }
+            guard let due = nextSync(connection, background: true), due <= .now else { continue }
+            syncing.insert(connection)
+            if await !sync(connection, mode: .background) { success = false }
+        }
+        return success && !Task.isCancelled
+    }
+
+    private func sync(_ connection: Connection, mode: SyncMode) async -> Bool {
+        defer { syncing.remove(connection) }
+        if mode == .archive, !db.hasGmailArchives(for: connection) { return true }
+        var archiving = mode == .archive
+        do {
+            guard let (service, canModify) = try await syncService(for: connection, mode: mode) else { return false }
+            if mode != .archive {
+                let update = try await collect(connection, using: service, mode: mode)
+                guard !Task.isCancelled, active(connection) else { return false }
+                try apply(update, to: connection, mode: mode)
             }
+            // Also picks up moves made while collecting mail or reconciling a send.
+            if db.hasGmailArchives(for: connection) {
+                // A read-only background pass can't resolve an outstanding archive error.
+                if mode == .background { return true }
+                archiving = true
+                guard canModify else {
+                    // An older read/send grant can still receive incoming mail.
+                    let message = "Reconnect Gmail to sync pending archive changes."
+                    issues[connection] = message
+                    if mode.userInitiated { self.error = "\(accountName(connection)) · \(message)" }
+                    retries[connection] = nil
+                    return false
+                }
+                if mode == .archive {
+                    // Regular collection already verifies the credential against the mailbox.
+                    guard let box = db.mailbox(for: connection) else { return false }
+                    _ = try await service.verifiedMailbox(previous: box)
+                }
+                try await pushGmailArchives(connection, using: service)
+            }
+            guard active(connection) else { return false }
+            issues[connection] = nil
+            retries[connection] = nil
+            return true
+        } catch {
+            guard !Task.isCancelled, active(connection) else { return false }
+            syncTokens[connection] = nil
+            retries[connection, default: SyncRetry()].failed(error, now: .now)
+            let message =
+                archiving
+                ? "Gmail archive changes pending. \(error.localizedDescription)" : error.localizedDescription
+            issues[connection] = message
+            if mode.userInitiated { self.error = "\(accountName(connection)) · \(message)" }
+            return false
         }
     }
 
@@ -122,22 +141,24 @@ extension Model {
         do {
             credential = try await access.read(connection, mode.userInitiated)
         } catch is Vault.InteractionRequired {
-            if active(connection) { requireKeychain(connection) }
+            if mode != .background, active(connection) { requireKeychain(connection) }
             return nil
         } catch {
             guard active(connection) else { return nil }
             keychainRequired.remove(connection)
             throw SyncFailure.signIn
         }
-        guard active(connection) else { return nil }
+        guard !Task.isCancelled, active(connection) else { return nil }
         gmailClientIDs[connection] = credential.clientID
         let unlocked = keychainRequired.remove(connection) != nil
-        if mode != .archive, let email = db.mailbox(for: connection)?.email, unlocked || photos.google[email] == nil {
+        if mode != .archive, mode != .background, let email = db.mailbox(for: connection)?.email,
+            unlocked || photos.google[email] == nil
+        {
             photos.refresh(account: email, credential: credential, transport: access.transport)
             if unlocked { updateBrandAccess() }
         }
         let token = try await syncToken(for: connection, credential: credential)
-        guard active(connection) else { return nil }
+        guard !Task.isCancelled, active(connection) else { return nil }
         return (
             Service(token: token, transport: access.transport), credential.scopes?.contains(GoogleAccess.mail) != false
         )
@@ -147,7 +168,10 @@ extension Model {
         guard let box = db.mailbox(for: connection) else { throw Problem("Account disconnected.") }
         // Keep a durable history checkpoint at least every ten minutes, even
         // when every intervening profile check is idle.
-        if mode == .automatic, db.preferences.refreshSchedule == .automatic, historyDeadline(connection) > .now {
+        if mode == .background
+            || (mode == .automatic && db.preferences.refreshSchedule == .automatic
+                && historyDeadline(connection) > .now)
+        {
             return try await service.pollMail(box, in: db)
         }
         return try await collectMail(box, using: service, older: mode == .earlier)

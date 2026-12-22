@@ -3,29 +3,54 @@ import SwiftUI
 
 @main
 struct RocketApp: App {
-    @State private var model: Model?
-    @State private var problem: String?
+    @UIApplicationDelegateAdaptor(RocketDelegate.self) private var inbox
 
     var body: some Scene {
-        WindowGroup {
-            Group {
-                if let model {
-                    RocketWindow(m: model)
-                        .environment(model.photos)
-                } else if let problem {
-                    ContentUnavailableView {
-                        Label("Couldn’t open Rocket", systemImage: "lock")
-                    } description: {
-                        Text(problem)
-                    } actions: {
-                        Button("Try again", action: load)
-                    }
-                } else {
-                    ProgressView("Opening Rocket…")
-                        .onAppear(perform: load)
-                }
+        WindowGroup { InboxLoader(inbox: inbox) }
+    }
+}
+
+private struct InboxLoader: View {
+    @ObservedObject var inbox: RocketDelegate
+
+    var body: some View {
+        if let model = inbox.model {
+            RocketWindow(m: model)
+                .environment(model.photos)
+        } else if let problem = inbox.problem {
+            ContentUnavailableView {
+                Label("Couldn’t open Rocket", systemImage: "lock")
+            } description: {
+                Text(problem)
+            } actions: {
+                Button("Try again", action: inbox.load)
             }
+        } else {
+            ProgressView("Opening Rocket…")
+                .onAppear(perform: inbox.load)
         }
+    }
+}
+
+@MainActor final class RocketDelegate: NSObject, UIApplicationDelegate, ObservableObject {
+    @Published private(set) var model: Model?
+    @Published private(set) var problem: String?
+    private var notifications: MailNotifications?
+
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
+    ) -> Bool {
+        #if DEBUG
+            if LocalPaths.testID != nil || NSClassFromString("XCTestCase") != nil { return true }
+        #endif
+        notifications = MailNotifications.install()
+        registerMailRefresh()
+        return true
+    }
+
+    func applicationProtectedDataDidBecomeAvailable(_ application: UIApplication) {
+        if model == nil { load() }
     }
 
     private func makeInbox(folder: URL) throws -> Model {
@@ -64,7 +89,8 @@ struct RocketApp: App {
         return Model(folder: folder, contactPermission: ContactPhotoPermission())
     }
 
-    private func load() {
+    func load() {
+        guard model == nil, UIApplication.shared.isProtectedDataAvailable else { return }
         do {
             let folder = LocalPaths.support
             try LocalPaths.prepare(folder)
@@ -73,6 +99,7 @@ struct RocketApp: App {
                 problem = m.error
                 return
             }
+            notifications?.attach(to: m)
             if m.db.preferences.onboarding?.step == .welcome && m.db.mailboxes.isEmpty {
                 m.resetSamples()
             }
@@ -132,6 +159,7 @@ private struct RocketWindow: View {
                 .preferredColorScheme(scheme)
         }
         .onChange(of: m.settingsRequest) { settings = true }
+        .mailNotifications(m)
         .onChange(of: phase, initial: true) {
             if phase == .active {
                 m.tick()
@@ -141,12 +169,15 @@ private struct RocketWindow: View {
                 if phase == .background {
                     if let draft = m.composing { m.db.keep(draft) }
                     m.save()
+                    m.scheduleMailRefresh()
                 }
             }
         }
-        .task {
+        .task(id: phase == .background) {
+            // A permission sheet briefly makes the scene inactive during launch.
+            guard phase != .background, m.restoringGmail else { return }
             await m.restoreGmail()
-            if phase == .active { m.becameActive() }
+            if m.appActive { m.becameActive() }
         }
         .task(id: phase == .active ? m.nextRefresh : nil) {
             if phase == .active { await m.waitForRefresh() }

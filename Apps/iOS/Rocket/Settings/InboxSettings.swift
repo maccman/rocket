@@ -113,9 +113,37 @@ struct InboxSettings: View {
             } header: {
                 Text("Refresh")
             } footer: {
-                Text(
-                    "Rocket can check for new messages when you open the app and while you use it. Pull down in a mailbox to refresh."
-                )
+                if m.db.preferences.refreshMinutes == 0 {
+                    Text("Pull down in a mailbox to check for new messages.")
+                } else if UIApplication.shared.backgroundRefreshStatus == .available {
+                    Text(
+                        "Rocket checks while you use the app. iOS decides when to check in the background while the device is unlocked."
+                    )
+                } else {
+                    Text(
+                        "Rocket checks while you use the app. Background App Refresh is unavailable. Check Settings → General → Background App Refresh."
+                    )
+                }
+            }
+            if m.canNotifyAboutMail, let access = m.notificationAccess,
+                let url = URL(string: UIApplication.openNotificationSettingsURLString)
+            {
+                Section {
+                    Link(destination: url) {
+                        LabeledContent("Priority notifications") {
+                            HStack(spacing: 5) {
+                                Text(access.summary)
+                                Image(systemName: "arrow.up.forward").font(.footnote).accessibilityHidden(true)
+                            }
+                        }
+                    }
+                    .accessibilityLabel("Priority notifications")
+                    .accessibilityValue(access.summary)
+                } footer: {
+                    Text(
+                        "The app badge counts unread Priority conversations across accounts. Alerts can show the sender and subject. Change alerts, badges and previews in Settings."
+                    )
+                }
             }
         }
         .navigationTitle("Inbox & Appearance").navigationBarTitleDisplayMode(.inline)

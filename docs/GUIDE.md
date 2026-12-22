@@ -42,11 +42,11 @@ Team discussions and shared requests travel by email. Each teammate sees the mes
 
 ### Dock badge and Priority alerts
 
-The Dock badge counts unread **Priority** conversations across all accounts, including those beyond the first 12. Switching views or filtering by account doesn’t change the count. A linked team discussion counts once with its conversation. Sample messages don’t count.
+The Dock badge counts unread **Priority** conversations across all accounts, including those beyond the first 12. Switching views or filtering by account doesn’t change the count. A linked team discussion counts once with its conversation. The **Priority** and **All** tabs show unread totals in the unfiltered inbox. Sample messages count only inside the app.
 
 Choose **Allow** when macOS asks about notifications. Keep the inbox window open, including in the background. Rocket waits for sorting to finish before alerting you to new unread Gmail messages in **Priority**. Click a banner to open the conversation. Importing older mail or moving a conversation into Priority can change the count without sending an alert.
 
-To change banners, sounds, previews or the badge, open **System Settings → Notifications → Rocket**. If alerts are quiet, check Focus and make sure **Settings → General → Check for messages** in Rocket is set to **Automatically**.
+Check **Settings → General → Priority notifications** in Rocket to see whether alerts and the badge are enabled. To change banners, sounds, previews or the badge, open **System Settings → Notifications → Rocket**. If alerts are quiet, check Focus and make sure **Check for messages** in Rocket is set to **Automatically**. [Set up notifications on iPhone and iPad](../Apps/iOS/README.md#badges-and-priority-alerts).
 
 ## Find a conversation
 

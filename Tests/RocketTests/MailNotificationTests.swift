@@ -9,21 +9,24 @@ import UserNotifications
 @MainActor final class MailNotificationRecorder {
     var allowed = true
     var authorizations = 0
+    var prompts = 0
     var onNextAuthorization: (() -> Void)?
     var posted = [UNNotificationRequest]()
     var removed = [String]()
 
-    init(_ model: Model) {
-        model.mailNotifications = MailNotifications(
-            model: model,
-            authorize: {
+    init(_ model: Model, setBadge: @escaping (Int?) async throws -> Void = { _ in }) {
+        MailNotifications(
+            authorize: { prompt in
+                if prompt { self.prompts += 1 }
                 self.authorizations += 1
                 self.onNextAuthorization?()
                 self.onNextAuthorization = nil
-                return self.allowed
+                return .init(alerts: self.allowed, badges: self.allowed)
             },
             post: { self.posted.append($0) },
-            remove: { self.removed += $0 })
+            remove: { self.removed += $0 }, setBadge: setBadge
+        )
+        .attach(to: model)
     }
 
     func finish(_ model: Model) async {
@@ -79,7 +82,9 @@ private func mail(
 
 @Test @MainActor func dockCountsRealUnreadRootsAndOnlyEnabledAgentReports() async throws {
     try await withInbox { model in
-        #expect(model.overview.unread > 0 && model.dockUnread == 0)
+        #expect(model.overview.unread > 0 && model.badgeUnread == 0)
+        #expect(model.inboxUnread(.priority) == model.overview.priorityUnread)
+        #expect(model.inboxUnread(.all) == model.overview.unread)
         #expect(!model.canNotifyAboutMail)
         model.db = linkedInbox()
         let root = model.db.items[0]
@@ -88,21 +93,21 @@ private func mail(
         model.db.receive([report, fyi])
         model.route = Route(page: .search, query: "unrelated")
         #expect(model.overview.unread == 3)
-        #expect(model.dockUnread == 2)
+        #expect(model.badgeUnread == 2)
         model.showsAgentNotifications = false
-        #expect(model.dockUnread == 1)
+        #expect(model.badgeUnread == 1)
         model.open(root.id)
-        #expect(model.dockUnread == 0)
+        #expect(model.badgeUnread == 0)
         model.toggleRead(try #require(model.item))
-        #expect(model.dockUnread == 1)
+        #expect(model.badgeUnread == 1)
         model.move(try #require(model.item), to: .closed)
-        #expect(model.dockUnread == 0)
+        #expect(model.badgeUnread == 0)
         model.undo()
-        #expect(model.dockUnread == 1)
+        #expect(model.badgeUnread == 1)
         model.showsAgentNotifications = true
-        #expect(model.dockUnread == 2)
+        #expect(model.badgeUnread == 2)
         model.db.removeConnection(model.db.mailboxes[0].id)
-        #expect(model.dockUnread == 1)
+        #expect(model.badgeUnread == 1)
     }
 }
 
@@ -117,13 +122,17 @@ private func mail(
         let personal = try mail(box, thread: "personal")
         model.mergeMail([routine, personal], arrivals: [routine.id, personal.id])
         await center.finish(model)
-        #expect(model.overview.unread == 2 && model.dockUnread == 1)
+        #expect(model.overview.unread == 2 && model.badgeUnread == 1)
+        #expect(model.inboxUnread(.priority) == 1 && model.inboxUnread(.all) == 2)
+        model.route.filters.unreadOnly = true
+        #expect(model.inboxUnread(.priority) == 1 && model.inboxUnread(.all) == 2)
+        model.route.filters = InboxFilters()
         #expect(center.posted.map(\.identifier) == [personal.id])
         model.correctPriority(try #require(model.lookup(personal.id)), to: false)
         model.mailNotifications?.removeStale()
-        #expect(model.dockUnread == 0 && center.removed == [personal.id])
+        #expect(model.badgeUnread == 0 && center.removed == [personal.id])
         model.correctPriority(try #require(model.lookup(routine.id)), to: true)
-        #expect(model.dockUnread == 1)
+        #expect(model.badgeUnread == 1)
 
         let older = try (1...12).map { i in
             try mail(box, thread: "old-\(i)", labels: ["INBOX", "UNREAD", "STARRED"])
@@ -131,7 +140,7 @@ private func mail(
         model.mergeMail(older, arrivals: [], initial: true)
         model.chooseScope(.priority)
         #expect(model.rows.count == 12 && model.priorityRemainder == 1)
-        #expect(model.overview.priorityUnread == 13 && model.dockUnread == 13)
+        #expect(model.overview.priorityUnread == 13 && model.badgeUnread == 13)
         await center.finish(model)
         #expect(center.posted.count == 1)
     }
@@ -170,21 +179,22 @@ private func mail(
     #expect(queue.existingMail?.processing == 1)
     model.mergeMail([personal, update], arrivals: [personal.id, update.id])
     #expect(queue.liveGmailIDs == [personal.id, update.id] && queue.count == 2)
-    #expect(model.overview.priorityUnread == 1 && model.dockUnread == 0)
+    #expect(model.overview.priorityUnread == 1 && model.badgeUnread == 0)
+    #expect(model.inboxUnread(.priority) == 0)
     await center.finish(model)
     #expect(queue.count == 0 && queue.existingMail?.sorted == 1)
-    #expect(model.dockUnread == 1 && model.overview.unread == 2)
+    #expect(model.badgeUnread == 1 && model.overview.unread == 2)
     #expect(center.posted.map(\.identifier) == [update.id])
     model.clock = .now.addingTimeInterval(8 * 86400)
     model.mailNotifications?.removeStale()
-    #expect(model.dockUnread == 0 && center.removed == [update.id])
+    #expect(model.badgeUnread == 0 && center.removed == [update.id])
 
     // A failed review falls back to the same local rules as the Priority list.
     model.clock = .now
     let fallback = try mail(box, thread: "fallback", subject: "Unavailable")
     model.mergeMail([fallback], arrivals: [fallback.id])
     await center.finish(model)
-    #expect(queue.issue == "Offline" && model.dockUnread == 2)
+    #expect(queue.issue == "Offline" && model.badgeUnread == 2)
     #expect(center.posted.map(\.identifier) == [update.id, fallback.id])
 
     // Retrying a skipped review while the notification prompt is up can
@@ -195,7 +205,7 @@ private func mail(
     }
     model.mergeMail([retry], arrivals: [retry.id])
     await center.finish(model)
-    #expect(queue.count == 0 && model.dockUnread == 2)
+    #expect(queue.count == 0 && model.badgeUnread == 2)
     #expect(center.posted.count == 2)
 }
 
@@ -208,7 +218,7 @@ private func mail(
         model.showsAgentNotifications = false
         let item = try mail(box)
         model.integrate(MailBatch(mailbox: box, items: [item], initial: true))
-        #expect(model.dockUnread == 0 && center.authorizations == 0)
+        #expect(model.badgeUnread == 0 && center.authorizations == 0)
         let batch = MailBatch(mailbox: box, items: [item], initial: false, arrivals: [item.id])
         model.integrate(batch)
         await center.finish(model)
@@ -221,7 +231,7 @@ private func mail(
         model.integrate(batch)
         model.openMailNotification(request.identifier)
         model.mailNotifications?.removeStale()
-        #expect(model.item?.id == item.id && model.dockUnread == 0)
+        #expect(model.item?.id == item.id && model.badgeUnread == 0)
         #expect(center.removed == [item.id])
         model.toggleRead(try #require(model.item))
         model.mergeMail([item], arrivals: [])
@@ -253,7 +263,7 @@ private func mail(
         await center.finish(model)
         #expect(center.posted.isEmpty && center.authorizations == 0)
         #expect(model.lookup(reply.id)?.bucket == .later && model.lookup(hidden.id)?.bucket == .hidden)
-        #expect(model.dockUnread == 2)
+        #expect(model.badgeUnread == 2)
     }
 }
 
@@ -267,7 +277,7 @@ private func mail(
         center.allowed = false
         model.mergeMail([first], arrivals: [first.id])
         await center.finish(model)
-        #expect(center.posted.isEmpty && model.dockUnread == 1 && model.error == nil)
+        #expect(center.posted.isEmpty && model.badgeUnread == 1 && model.error == nil)
         center.allowed = true
         let next = try mail(box, revision: "next")
         model.mergeMail([next], arrivals: [next.id])
@@ -320,12 +330,12 @@ private func mail(
         }
         model.mergeMail(batch, arrivals: Set(batch.map(\.id)))
         await center.finish(model)
-        #expect(model.dockUnread == 1)
+        #expect(model.badgeUnread == 1)
         #expect(center.posted.map(\.identifier) == [root.id])
         model.route = Route(page: .archive, filters: InboxFilters(source: .local))
         model.openMailNotification(root.id)
         #expect(model.item?.id == root.id && model.route.page == .inbox)
-        #expect(model.dockUnread == 0)
+        #expect(model.badgeUnread == 0)
     }
 }
 
@@ -358,7 +368,7 @@ private func mail(
 
         try #require(model.conversations.parent[team.id] == parent.id)
         await center.finish(model)
-        #expect(model.dockUnread == 1)
+        #expect(model.badgeUnread == 1)
         #expect(center.posted.map(\.identifier) == [parent.id])
         #expect(center.posted.map(\.content.body) == [parent.title])
     }
@@ -367,7 +377,7 @@ private func mail(
 @Test @MainActor func liveDockBadgeFollowsTheInboxAcrossAccounts() async throws {
     _ = NSApplication.shared
     try await withInbox { model in
-        let notifications = MailNotificationRecorder(model)
+        let notifications = MailNotificationRecorder(model, setBadge: MailNotifications.setSystemBadge)
         model.db = Inbox()
         model.db.preferences.refreshSchedule = .minutes(0)
         model.db.preferences.useMacPhotos = false
@@ -388,23 +398,36 @@ private func mail(
             try #require(ready())
         }
         try await waitForBadge(nil)
-        #expect(notifications.authorizations == 0)
+        #expect(notifications.prompts == 0)
+        model.appActive = true
         let first = Mailbox(email: "home@example.org", cursor: "1")
         let second = Mailbox(email: "work@example.org", cursor: "2")
         model.db.mailboxes = [first, second]
         let a = try mail(first, labels: ["INBOX", "UNREAD", "STARRED"])
         let b = try mail(second)
         model.mergeMail([a], initial: true)
-        // Authorization runs in its own task and may finish after the badge updates.
-        try await waitForBadge("1") { notifications.authorizations > 0 }
-        #expect(notifications.authorizations == 1)
+        try await waitForBadge("1")
+        #expect(notifications.prompts == 1)
         #expect(notifications.posted.isEmpty)
         let routine = try mail(second, thread: "routine", labels: ["INBOX", "UNREAD", "CATEGORY_UPDATES"])
         model.mergeMail([b, routine], arrivals: [b.id, routine.id])
         await notifications.finish(model)
         try await waitForBadge("2")
         #expect(notifications.posted.map(\.identifier) == [b.id])
+        // Changing the system permission while Rocket is inactive should
+        // update the Dock even when the number of unread threads is unchanged.
+        model.appActive = false
+        notifications.allowed = false
+        await model.mailNotifications?.updateBadge().value
+        try await waitForBadge(nil)
+        notifications.allowed = true
+        model.appActive = true
+        try await waitForBadge("2")
+        #expect(model.notificationAccess == .init(alerts: true, badges: true))
+        #expect(notifications.posted.count == 1)
         model.filterMailbox(first.email)
+        #expect(model.inboxUnread(.priority) == 0 && model.inboxUnread(.all) == 0)
+        #expect(model.badgeUnread == 2)
         model.openMailNotification(b.id)
         let older = try mail(first, thread: "older", revision: "old", labels: ["INBOX", "UNREAD", "STARRED"])
         model.mergeMail([older], initial: true)

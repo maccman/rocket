@@ -54,10 +54,20 @@ The app derives both the client ID and the callback scheme from the same build s
 
 - In **Priority**, tap the filter button and turn on **Newest first** to sort by date. Turn it off to sort by importance. Rocket remembers your sort order and whether you chose **Priority** or **All** on this device.
 - Each installation has its own local mailbox, drafts, notes, people, rules and priority choices. Rocket stores the mailbox in Application Support and excludes it from backup. Keychain holds account credentials and optional provider keys. When you archive a Gmail conversation, Rocket also removes it from the Gmail inbox. Undo or Move to Inbox restores it. Snoozes, sorting rules and read shortcuts stay on this device.
-- Automatic checks run while the app is active. Pull down to check manually. **Settings → Accounts** lets you pause sync, load older mail or remove a local account. Disconnecting deletes that account’s downloaded mail and unsent drafts on this device.
+- Pull down to check for mail manually. **Settings → Accounts** lets you pause sync, load older mail or remove a local account. Disconnecting deletes that account’s downloaded mail and unsent drafts on this device.
 - **Send** gives you five seconds to undo. Rocket requests [time to finish an explicit delivery](https://developer.apple.com/documentation/uikit/extending-your-app-s-background-execution-time) if you leave the app. If delivery is uncertain, open **Drafts → Check Sent** before trying again. Relaunching never submits an unsent draft automatically.
 - **Writing** uses Apple Intelligence when available. Suggested subjects and draft replies use the on-device model. Writing Tools are available through the system text selection menu. When unavailable, you can still write, edit and send. **Search by meaning** uses the device’s English sentence embedding when available. Keyword search works independently.
-- The iOS app has no shell command runner, agent hooks, MCP server, updater or Mac dependency. There is no push mail service or scheduled background polling.
+- The iOS app has no shell command runner, agent hooks, MCP server, updater or Mac dependency.
+
+## Badges and Priority alerts
+
+After you connect Gmail, choose **Allow** when Rocket asks about notifications. The Home Screen badge counts unread **Priority** conversations across accounts. Linked team replies count once with their conversation. Changing the inbox view or filtering by account leaves the badge alone. Sample conversations appear in the app’s unread totals but never affect the icon or send alerts.
+
+Rocket waits for sorting, then alerts you to new unread Priority mail. Tap the alert to open the conversation. Reading, archiving or snoozing it clears the alert. Older mail can change the count without sending a banner.
+
+Tap the mailbox title and open **Settings → Inbox & Appearance**. Tap **Priority notifications** to change badges, sounds and previews in iOS Settings. If alerts are quiet, check Focus and make sure **Check automatically** is on.
+
+Rocket checks when you open it and while you use it. With **Background App Refresh** enabled in **iOS Settings → General**, iOS can also give Rocket time to check while another app is open. iOS chooses when to run these checks. Rocket skips them while the mailbox and Keychain are locked. There’s no push relay, so mail may wait until you reopen Rocket.
 
 ## Triage and AI summaries
 

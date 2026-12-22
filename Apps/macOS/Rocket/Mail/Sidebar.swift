@@ -298,7 +298,9 @@ struct Sidebar: View {
                 mailboxPicker
                 Spacer(minLength: 4)
                 if m.route.page == .inbox {
-                    InboxScopePicker(selection: Binding(get: { m.inboxScope }, set: { m.chooseScope($0) }))
+                    InboxScopePicker(
+                        selection: Binding(get: { m.inboxScope }, set: { m.chooseScope($0) }),
+                        priority: m.inboxUnread(.priority), all: m.inboxUnread(.all))
                 } else {
                     Button {
                         m.showMailboxPage(.inbox)
@@ -448,6 +450,8 @@ struct SelectedTab: View {
 
 private struct InboxScopePicker: View {
     @Binding var selection: InboxScope
+    let priority: Int
+    let all: Int
     @Namespace private var positions
     @GestureState private var dragging: InboxScope?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -485,13 +489,16 @@ private struct InboxScopePicker: View {
         }
         .accessibilityRepresentation {
             Picker("Inbox view", selection: $selection) {
-                ForEach(InboxScope.allCases, id: \.self) { scope in Text(scope.rawValue).tag(scope) }
+                ForEach(InboxScope.allCases, id: \.self) { scope in
+                    let count = scope == .priority ? priority : all
+                    Text(scope.rawValue).accessibilityValue(count > 0 ? "\(count) unread" : "").tag(scope)
+                }
             }.pickerStyle(.segmented)
         }
     }
 
-    private let priorityWidth: CGFloat = 71
-    private let allWidth: CGFloat = 53
+    private var priorityWidth: CGFloat { priority > 0 ? 99 : 71 }
+    private var allWidth: CGFloat { all > 0 ? 81 : 53 }
 
     private func scope(at x: CGFloat) -> InboxScope {
         let leading = direction == .leftToRight ? x < priorityWidth : x >= allWidth
@@ -500,19 +507,25 @@ private struct InboxScopePicker: View {
 
     private func tab(_ scope: InboxScope) -> some View {
         let selected = (dragging ?? selection) == scope
+        let count = scope == .priority ? priority : all
         return Button {
             if selection != scope { selection = scope }
         } label: {
-            Text(scope.rawValue)
-                .font(.system(size: 13, weight: .medium))
-                .frame(width: scope == .priority ? priorityWidth : allWidth, height: 25).contentShape(.rect)
+            HStack(spacing: 5) {
+                Text(scope.rawValue).font(.system(size: 13, weight: .medium))
+                if count > 0 {
+                    Text(count > 999 ? "999+" : String(count))
+                        .font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(.secondary)
+                }
+            }
+            .frame(width: scope == .priority ? priorityWidth : allWidth, height: 25).contentShape(.rect)
         }
         .buttonStyle(.plain)
         .focused($focused, equals: scope)
         .background(.primary.opacity(hovered == scope && !selected ? 0.05 : 0), in: .capsule)
         .onHover { hovered = $0 ? scope : nil }
         .matchedGeometryEffect(id: scope, in: positions)
-        .help(scope == .priority ? "Priority  ⌘1" : "All  ⌘2")
+        .help(scope.rawValue + (count > 0 ? " · \(count) unread" : "") + (scope == .priority ? "  ⌘1" : "  ⌘2"))
     }
 }
 
