@@ -93,7 +93,7 @@ import Testing
     #expect(model.db.items.first?.unread == true)
     await notifications.finish(model)
     #expect(notifications.posted.map(\.identifier) == [box.threadID("delivery")])
-    #expect(model.dockUnread == 1)
+    #expect(model.badgeUnread == 1)
     model.save()
     let saved = try model.store.load()
     #expect(saved.mailboxes.first?.cursor == "104" && saved.items.first?.revision == "new")

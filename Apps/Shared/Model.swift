@@ -293,9 +293,10 @@ struct ActionNotice: Identifiable {
         @ObservationIgnored var mcpBridge: MCPBridge?
         @ObservationIgnored var mcpFeed = MCPFeed()
         let messageHooks = MessageHooks()
-        @ObservationIgnored var mailNotifications: MailNotifications?
-        var notificationThread: String?
     #endif
+    @ObservationIgnored var mailNotifications: MailNotifications?
+    var notificationThread: String?
+    var notificationAccess: MailNotifications.Access?
     var writable = true
     @ObservationIgnored private var saveJob: Task<Void, Never>?
     @ObservationIgnored private var noticeJob: Task<Void, Never>?
@@ -427,19 +428,25 @@ struct ActionNotice: Identifiable {
         return result
     }
 
-    func save() {
-        guard writable else { return }
+    @discardableResult func save() -> Bool {
+        guard writable else { return false }
         saveJob?.cancel()
-        do { try writer.save(db) } catch { self.error = "Couldn’t save changes. \(error.localizedDescription)" }
+        do {
+            try writer.save(db)
+            return true
+        } catch {
+            self.error = "Couldn’t save changes. \(error.localizedDescription)"
+            return false
+        }
     }
     func stop() {
         dismissNotice()
         syncTokens.removeAll()
         gmailClientIDs.removeAll()
         gmailSearch = nil
+        mailNotifications?.stop()
         #if os(macOS)
             messageHooks.stop()
-            mailNotifications?.stop()
             mcpBridge = nil
             mcpFeed = MCPFeed()
         #endif

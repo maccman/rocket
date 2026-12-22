@@ -52,7 +52,7 @@ Show the provider, scope across accounts, data shared and possible charges befor
 
 | Mac control | iOS design |
 | --- | --- |
-| General, sidebar background and scheduled refresh | System appearance, a small inbox tint, previews and row density. Pull to refresh and optional checks while the app is active. |
+| General, sidebar background and scheduled refresh | System appearance, a small inbox tint, previews and row density. Pull to refresh, automatic checks and iOS Background App Refresh. Manage [Priority alerts and the app badge](../../Apps/iOS/README.md#badges-and-priority-alerts) in system settings. |
 | Search model download | Use the device’s English language model when available. Keep keyword search available independently. |
 | Sparkle updates | Leave installation and updates to iOS. |
 | Connections and desktop credentials file | Configure the iOS client once at build time. Use Google sign-in and manage each mailbox in its own view. |

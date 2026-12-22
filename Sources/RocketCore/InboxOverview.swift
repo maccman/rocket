@@ -2,7 +2,7 @@ import Foundation
 
 package struct InboxOverview: Equatable {
     package private(set) var unread = 0
-    package private(set) var dockUnread = 0
+    package private(set) var badgeUnread = 0
     package private(set) var priorityUnread = 0
     package private(set) var newslettersUnread = 0
     package private(set) var updatesUnread = 0
@@ -27,7 +27,7 @@ package struct InboxOverview: Equatable {
             unread += delta
             if focus.includes(item, at: now) {
                 priorityUnread += delta
-                if !item.sample { dockUnread += delta }
+                if !item.sample { badgeUnread += delta }
             }
         }
         switch item.mailKind {

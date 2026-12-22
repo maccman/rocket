@@ -49,12 +49,21 @@ private struct GeneralSettings: View {
                 AppearancePicker(selection: $m.db.preferences.appearance)
                 SidebarBackgroundPicker()
             }
-            Section("Inbox") {
+            Section {
                 Picker("Check for messages", selection: $m.db.preferences.refreshSchedule) {
                     Text("Automatically").tag(RefreshSchedule.automatic)
                     Text("Manually").tag(RefreshSchedule.minutes(0))
                 }
+                if m.canNotifyAboutMail, let access = m.notificationAccess {
+                    LabeledContent("Priority notifications", value: access.summary)
+                }
                 SemanticRow(model: m)
+            } header: {
+                Text("Inbox")
+            } footer: {
+                if m.canNotifyAboutMail {
+                    Text("Change alerts, previews and the Dock badge in System Settings → Notifications → Rocket.")
+                }
             }
             Section {
                 Picker("AI Summaries", selection: $m.summaryMode) {

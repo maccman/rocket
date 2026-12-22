@@ -58,6 +58,16 @@ struct MailHome: View {
         .sheet(item: $m.composing) { draft in
             MessageEditor(m: m, id: draft.id)
         }
+        .onChange(of: m.notificationToOpen, initial: true) { _, thread in
+            guard let thread else { return }
+            m.notificationThread = nil
+            guard m.openMailNotification(thread) else { return }
+            settings = false
+            mailboxes = false
+            people = false
+            rule = nil
+            m.customSnooze = nil
+        }
     }
 
     private var inbox: some View {

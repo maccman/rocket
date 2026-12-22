@@ -66,7 +66,13 @@ struct InboxView: View {
                         get: { m.inboxScope }, set: { m.chooseScope($0) }
                     )
                 ) {
-                    ForEach(InboxScope.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    ForEach(InboxScope.allCases, id: \.self) { scope in
+                        let count = m.inboxUnread(scope)
+                        Text(count > 0 ? "\(scope.rawValue)  \(count.formatted())" : scope.rawValue)
+                            .accessibilityLabel(scope.rawValue)
+                            .accessibilityValue(count > 0 ? "\(count) unread" : "")
+                            .tag(scope)
+                    }
                 }.pickerStyle(.segmented)
             }
             if filters {

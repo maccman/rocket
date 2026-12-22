@@ -91,6 +91,9 @@ def check(work):
         raise SystemExit("Keep the app target and Expo version in sync")
     if info["GeminiProjectID"] != "example-cloud":
         raise SystemExit("Missing Google Cloud project in the preview")
+    refresh = info["CFBundleIdentifier"] + ".mail-refresh"
+    if "fetch" not in info.get("UIBackgroundModes", []) or refresh not in info.get("BGTaskSchedulerPermittedIdentifiers", []):
+        raise SystemExit("The preview must allow mail refresh for its own bundle identifier")
     profiles = [{"name": c["name"], "clientID": c["prefix"] + ".apps.googleusercontent.com",
                  "match": c["match"]} for c in clients]
     schemes = ["com.googleusercontent.apps." + c["prefix"] for c in clients]
