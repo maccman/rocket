@@ -99,11 +99,11 @@ private struct InboxLoader: View {
                 problem = m.error
                 return
             }
+            notifications?.attach(to: m)
             if m.db.preferences.onboarding?.step == .welcome && m.db.mailboxes.isEmpty {
                 m.resetSamples()
             }
             if m.db.mailboxes.isEmpty { m.route.scope = m.db.preferences.preferAll ? .all : .priority }
-            notifications?.attach(to: m)
             model = m
         } catch {
             problem = error.localizedDescription
