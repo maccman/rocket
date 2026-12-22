@@ -73,6 +73,25 @@ import XCTest
         return app
     }
 
+    func testInboxPreferencesSurviveRelaunch() {
+        let app = sampleInbox()
+        let filter = app.buttons["Filter messages"]
+        filter.tap()
+        let newest = app.buttons["Newest first"]
+        XCTAssertTrue(newest.waitForExistence(timeout: 5))
+        newest.tap()
+        app.buttons["All"].tap()
+        XCUIDevice.shared.press(.home)
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(filter.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["All"].isSelected)
+        app.buttons["Priority"].tap()
+        filter.tap()
+        XCTAssertTrue(newest.waitForExistence(timeout: 5))
+        XCTAssertTrue(newest.isSelected)
+    }
+
     func testTeamConversation() {
         let app = sampleInbox()
         app.buttons["thread-sample-trail"].tap()

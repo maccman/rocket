@@ -89,17 +89,16 @@ struct InboxSettings: View {
                 Picker(
                     "Open to",
                     selection: Binding(
-                        get: { m.db.preferences.preferAll },
-                        set: { all in
-                            m.db.preferences.preferAll = all
+                        get: { m.preferredInboxScope },
+                        set: { scope in
+                            m.preferredInboxScope = scope
                             if m.route.page == .inbox && m.route.thread == nil {
-                                m.route.scope = all ? .all : .priority
+                                m.route.scope = scope
                                 m.route.expandedPriority = false
                             }
                         })
                 ) {
-                    Text("Priority").tag(false)
-                    Text("All").tag(true)
+                    ForEach(InboxScope.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }
                 Toggle("Message previews", isOn: $previews)
                 Toggle("Compact rows", isOn: $compact)

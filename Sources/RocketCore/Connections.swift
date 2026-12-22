@@ -96,6 +96,5 @@ extension Inbox {
         priorityCorrections?.removeAll { $0.account == previous.email }
         outbox?.removeAll { $0.from == previous.email }
         pendingGmailArchives?.removeAll { $0.connection == connection }
-        if mailboxes.isEmpty { preferences.preferAll = false }
     }
 }

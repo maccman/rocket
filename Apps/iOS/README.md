@@ -52,6 +52,7 @@ The app derives both the client ID and the callback scheme from the same build s
 
 ## On this device
 
+- In **Priority**, tap the filter button and turn on **Newest first** to sort by date. Turn it off to sort by importance. Rocket remembers your sort order and whether you chose **Priority** or **All** on this device.
 - Each installation has its own local mailbox, drafts, notes, people, rules and priority choices. Rocket stores the mailbox in Application Support and excludes it from backup. Keychain holds account credentials and optional provider keys. When you archive a Gmail conversation, Rocket also removes it from the Gmail inbox. Undo or Move to Inbox restores it. Snoozes, sorting rules and read shortcuts stay on this device.
 - Automatic checks run while the app is active. Pull down to check manually. **Settings → Accounts** lets you pause sync, load older mail or remove a local account. Disconnecting deletes that account’s downloaded mail and unsent drafts on this device.
 - **Send** gives you five seconds to undo. Rocket requests [time to finish an explicit delivery](https://developer.apple.com/documentation/uikit/extending-your-app-s-background-execution-time) if you leave the app. If delivery is uncertain, open **Drafts → Check Sent** before trying again. Relaunching never submits an unsent draft automatically.

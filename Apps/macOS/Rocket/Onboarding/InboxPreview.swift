@@ -135,7 +135,7 @@ struct InboxPreview: View {
                 }.buttonStyle(SetupPrimary()).keyboardShortcut(.defaultAction)
             }
         }
-        .onAppear { scope = m.db.preferences.preferAll == true ? .all : .priority }
+        .onAppear { scope = m.preferredInboxScope }
         .background {
             InboxKeyMonitor { event in
                 guard m.setupStep == .inbox, event.rocketShortcut == .changePriority,

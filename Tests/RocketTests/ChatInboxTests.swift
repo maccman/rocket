@@ -4,6 +4,43 @@ import Testing
 @testable import Rocket
 @testable import RocketCore
 
+@Test(arguments: [false, true]) @MainActor
+func prioritySortAndInboxScopeSurviveRelaunch(connected: Bool) {
+    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let model = Model(folder: folder, contactPermission: nil)
+    if connected { model.db.mailboxes = [Mailbox(email: "me@example.org", cursor: "1")] }
+    let important = Samples.support(now: model.clock.addingTimeInterval(-3600))
+    let recent = Item(
+        id: "recent", source: .gmail, sender: "Jamie", title: "Lunch",
+        posts: [Post("Jamie", "Lunch at noon?", at: model.clock)], destination: .sample)
+    model.db.items = [recent, important]
+    model.chooseScope(.priority)
+    #expect(!model.newest)
+    #expect(model.rows.map(\.id) == [important.id, recent.id])
+    model.newest = true
+    #expect(model.rows.map(\.id) == [recent.id, important.id])
+    model.chooseScope(.all)
+    model.route.filters.unreadOnly = true
+    model.stop()
+
+    let restored = Model(folder: folder, contactPermission: nil)
+    #expect(restored.inboxScope == .all && restored.db.preferences.preferAll)
+    #expect(restored.route.filters == InboxFilters())
+    restored.chooseScope(.priority)
+    #expect(restored.newest)
+    #expect(restored.rows.map(\.id) == [recent.id, important.id])
+    restored.newest = false
+    restored.stop()
+
+    let ranked = Model(folder: folder, contactPermission: nil)
+    defer { ranked.stop() }
+    #expect(ranked.inboxScope == .priority && !ranked.newest)
+    #expect(ranked.rows.map(\.id) == [important.id, recent.id])
+    ranked.chooseScope(.all)
+    #expect(ranked.rows.map(\.id) == [recent.id, important.id])
+}
+
 @Test @MainActor func allIsChronologicalAndPinningDoesNotMoveMail() async throws {
     try await withInbox { model in
         model.db.items += priorityFixtures()

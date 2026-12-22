@@ -114,25 +114,28 @@ package final class Persistence {
         }
         if !fresh && !hasBaseline { _ = try load() }
         var changes = try Changes(items: state.items, previous: fresh ? [:] : previous, rewrite: rewriteIDs)
-        let db = try Database(target)
-        try db.write("PRAGMA secure_delete=ON")
-        try db.transaction {
-            if fresh { try db.createSchema() }
-            if discardLegacyEmbeddings { try db.write("DROP TABLE IF EXISTS embeddings") }
-            if !fresh && !retiredIDs.isEmpty {
-                // Keep local drafts and notes recoverable, outside the active inbox and both indexes.
-                try db.write("CREATE TABLE IF NOT EXISTS retired_threads(id TEXT NOT NULL, data BLOB NOT NULL)")
-                for id in retiredIDs {
-                    try db.write("INSERT INTO retired_threads SELECT id, data FROM threads WHERE id=?", [id])
+        // Close SQLite before moving the first save into place.
+        do {
+            let db = try Database(target)
+            try db.write("PRAGMA secure_delete=ON")
+            try db.transaction {
+                if fresh { try db.createSchema() }
+                if discardLegacyEmbeddings { try db.write("DROP TABLE IF EXISTS embeddings") }
+                if !fresh && !retiredIDs.isEmpty {
+                    // Keep local drafts and notes recoverable, outside the active inbox and both indexes.
+                    try db.write("CREATE TABLE IF NOT EXISTS retired_threads(id TEXT NOT NULL, data BLOB NOT NULL)")
+                    for id in retiredIDs {
+                        try db.write("INSERT INTO retired_threads SELECT id, data FROM threads WHERE id=?", [id])
+                    }
+                    changes.removed += retiredIDs
+                    changes.obsoleteIDs += retiredIDs
                 }
-                changes.removed += retiredIDs
-                changes.obsoleteIDs += retiredIDs
+                var meta = state
+                meta.items = []
+                let encoder = JSONEncoder()
+                try db.write("INSERT OR REPLACE INTO state VALUES(1,?)", blob: encoder.encode(meta))
+                try db.apply(changes, to: state.items, encoder: encoder)
             }
-            var meta = state
-            meta.items = []
-            let encoder = JSONEncoder()
-            try db.write("INSERT OR REPLACE INTO state VALUES(1,?)", blob: encoder.encode(meta))
-            try db.apply(changes, to: state.items, encoder: encoder)
         }
         if fresh {
             try fm.moveItem(at: target, to: url)

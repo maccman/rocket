@@ -169,7 +169,10 @@ struct ActionNotice: Identifiable {
     var backStack: [Route] = []
     var forwardStack: [Route] = []
     var selection: String?
-    var newest = false
+    var newest: Bool {
+        get { db.preferences.priorityNewestFirst == true }
+        set { db.preferences.priorityNewestFirst = newValue }
+    }
     #if os(macOS)
         let updates = Updates()
         let deviceModel: DeviceModel

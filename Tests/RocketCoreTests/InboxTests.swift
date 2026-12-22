@@ -96,10 +96,25 @@ private func mail(_ text: String, _ revision: String = "a") -> Item {
     item.mailAccount = box.email
     inbox.items = Samples.make() + [box.localItem(item)]
     inbox.rules = [Rule(.gmail, phrase: "year", bucket: .inbox, mailAccount: box.email)]
+    inbox.preferences.preferAll = true
+    inbox.preferences.priorityNewestFirst = true
     inbox.removeConnection(box.id)
     #expect(inbox.connections.isEmpty)
     #expect(inbox.items.allSatisfy { $0.sample })
     #expect(inbox.rules.isEmpty)
+    #expect(inbox.preferences.preferAll && inbox.preferences.priorityNewestFirst == true)
+}
+
+@Test func inboxPreferencesLoadWithoutAPrioritySortKey() throws {
+    var preferences = Preferences()
+    preferences.preferAll = true
+    preferences.appearance = "Dark"
+    let data = try JSONEncoder().encode(preferences)
+    var old = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    old.removeValue(forKey: "priorityNewestFirst")
+    let restored = try JSONDecoder().decode(Preferences.self, from: JSONSerialization.data(withJSONObject: old))
+    #expect(restored.priorityNewestFirst == nil)
+    #expect(restored.preferAll && restored.appearance == "Dark")
 }
 
 @Test func localRoundTrip() throws {
