@@ -232,17 +232,26 @@ extension Service {
         }
     }
 
-    /// Only touch messages present when the user acted. A thread-wide modify on
-    /// retry could also archive a reply that arrived while Rocket was offline.
-    @discardableResult
-    package func setMailArchived(_ archived: Bool, messages: [String]) async throws -> Set<String> {
+    func validateGmailIDs(_ messages: [String]) throws {
         guard !messages.isEmpty, messages.count <= 1000,
             messages.allSatisfy({ $0.wholeMatch(of: /[a-zA-Z0-9_-]+/) != nil })
         else { throw Problem("Invalid Gmail message IDs.") }
-        let action = archived ? "removeLabelIds" : "addLabelIds"
+    }
+
+    /// Only touch messages present when the user acted. A thread-wide modify on
+    /// retry could also archive a reply that arrived while Rocket was offline.
+    @discardableResult
+    func modifyLabels(messages: [String], add: [String], remove: [String]) async throws -> Set<String> {
+        try validateGmailIDs(messages)
+        var body = [String: [String]]()
+        if !add.isEmpty { body["addLabelIds"] = add }
+        if !remove.isEmpty { body["removeLabelIds"] = remove }
+        guard !body.isEmpty else { return [] }
         if messages.count > 1 {
             do {
-                _ = try await fetch(Self.google + "/messages/batchModify", body: ["ids": messages, action: ["INBOX"]])
+                var batch = body
+                batch["ids"] = messages
+                _ = try await fetch(Self.google + "/messages/batchModify", body: batch)
                 return []
             } catch MailError.missing {
                 // A deletion while offline must not strand the rest of the batch.
@@ -255,19 +264,11 @@ extension Service {
             do {
                 _ = try await fetch(
                     Self.google + "/messages/" + id + "/modify", parameters: ["fields": "id"],
-                    body: [action: ["INBOX"]])
+                    body: body)
             } catch MailError.missing {
                 missing.insert(id)
             }
         }
         return missing
-    }
-
-    /// An explicit Gmail action, independent of Rocket's local read status.
-    package func setMailRead(_ read: Bool, thread: String) async throws {
-        guard thread.matches(#"^[a-zA-Z0-9_-]+$"#) else { throw Problem("Invalid Gmail thread.") }
-        _ = try await request(
-            Self.google + "/threads/" + thread + "/modify",
-            body: [read ? "removeLabelIds" : "addLabelIds": ["UNREAD"]])
     }
 }

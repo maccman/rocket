@@ -27,6 +27,7 @@ private func payload(_ request: URLRequest) throws -> JSON {
     let service = mock { request in
         switch request.url?.lastPathComponent {
         case "profile": return #"{"emailAddress":"me@example.org","historyId":"1"}"#
+        case "labels": return "{}"
         case "threads": return #"{"threads":[{"id":"thread1"}]}"#
         case "thread1":
             return #"""

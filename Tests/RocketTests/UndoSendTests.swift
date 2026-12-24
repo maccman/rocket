@@ -669,7 +669,7 @@ func delayedTeamSendArchivesOnlyTheReviewedConversation(newerReply: Bool) async 
             switch request.url?.lastPathComponent {
             case "profile": return Data(#"{"emailAddress":"support@studio.example","historyId":"1"}"#.utf8)
             case "history": return Data(#"{"historyId":"1"}"#.utf8)
-            case "threads", "messages": return Data("{}".utf8)
+            case "threads", "messages", "labels": return Data("{}".utf8)
             default: throw Problem("Unexpected request")
             }
         })

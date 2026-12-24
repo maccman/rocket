@@ -498,30 +498,30 @@ struct ActionNotice: Identifiable {
         db.items[i] = item
     }
 
-    // Keep the single-row update path for the queue and the INBOX label.
+    // Keep the single-row update path for the queue and Gmail labels.
     // Neither affects search text, authorship or links between conversations.
-    func queueGmailArchive(_ change: GmailArchiveChange) {
+    func queueGmailChange(_ change: GmailChange) {
         if let i = position(change.itemID) { localEdit = (db.items[i], i) }
-        db.queueGmailArchive(change)
-        startGmailArchives(change.connection)
+        db.queueGmailChange(change)
+        startGmailChanges(change.connection)
     }
 
-    func beginGmailArchive(for connection: Connection) -> GmailArchiveChange? {
-        guard let index = db.pendingGmailArchives?.firstIndex(where: { $0.connection == connection }),
-            var change = db.pendingGmailArchives?[index]
+    func beginGmailChange(for connection: Connection) -> GmailChange? {
+        guard let index = db.pendingGmailChanges?.firstIndex(where: { $0.connection == connection }),
+            var change = db.pendingGmailChanges?[index]
         else { return nil }
         if change.attempted { return change }
         change.attempted = true
         if let i = position(change.itemID) { localEdit = (db.items[i], i) }
-        db.pendingGmailArchives?[index] = change
+        db.pendingGmailChanges?[index] = change
         return change
     }
 
-    func finishGmailArchive(_ change: GmailArchiveChange, missing: Set<String>) {
+    func finishGmailChange(_ change: GmailChange, result: GmailChangeResult) {
         let i = position(change.itemID)
         // A linked discussion can also have a cached copy of the latest post on its parent.
         if let i, cachedIndex?.value.parent[change.itemID] == nil { localEdit = (db.items[i], i) }
-        db.finishGmailArchive(change, at: i, missing: missing)
+        db.finishGmailChange(change, at: i, result: result)
     }
 
     private func refresh(_ old: Item, at position: Int, previous: Int) {

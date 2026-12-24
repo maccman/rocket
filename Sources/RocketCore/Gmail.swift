@@ -101,7 +101,11 @@ extension Service {
         let data = try await request(
             Self.google + "/threads/" + id, parameters: headersOnly ? ["format": "metadata"] : [:],
             additionalQuery: headers.map { URLQueryItem(name: "metadataHeaders", value: $0) })
-        guard data["id"].text.isEmpty || data["id"].text == id else { throw MailError.missing }
+        // A malformed or mismatched response must not withdraw an existing
+        // conversation as if Gmail had explicitly returned 404.
+        guard data["id"].text.isEmpty || data["id"].text == id,
+            data["messages"].value is [Any], data["messages"].items.allSatisfy({ !$0["id"].text.isEmpty })
+        else { throw Problem("Invalid Gmail conversation.") }
         return Self.parseThread(data, id: id, account: account)
     }
 

@@ -137,6 +137,7 @@ private func service(_ handler: @Sendable @escaping (String, [String: String]) t
         token: "fixture",
         transport: Transport { request in
             let url = try #require(request.url)
+            if url.lastPathComponent == "labels" { return Data("{}".utf8) }
             let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
             return try Data(
                 handler(
@@ -231,10 +232,14 @@ private func service(_ handler: @Sendable @escaping (String, [String: String]) t
     #expect(reply.parent == "<first@example.org>")
 }
 
-@Test func expiredGmailHistoryRechecksStarsWithoutImportingOtherHistory() async throws {
+@Test func expiredGmailHistoryRechecksRecentInboxAndStarsWithoutDeliveries() async throws {
     let api = service { path, query in
         switch path {
         case "threads" where query["labelIds"] == "INBOX,STARRED": return #"{"threads":[{"id":"missed-star"}]}"#
+        case "threads" where query["labelIds"] == "INBOX":
+            #expect(query["q"]?.hasPrefix("after:") == true)
+            return #"{"threads":[{"id":"recent"}]}"#
+        case "recent": return fixture(path)
         case "missed-star": return starredThread(path)
         case "profile": return #"{"emailAddress":"alex@example.org","historyId":"550"}"#
         case "history":
@@ -251,10 +256,57 @@ private func service(_ handler: @Sendable @escaping (String, [String: String]) t
     stale.starredInboxListed = true
     let reset = try await api.syncMail(previous: stale, known: ["old"])
     #expect(reset.historyExpired && reset.arrivals.isEmpty && reset.mailbox.cursor == "550")
-    #expect(reset.items.map(\.id) == [stale.threadID("missed-star")])
+    #expect(Set(reset.items.map(\.id)) == [stale.threadID("missed-star"), stale.threadID("recent")])
+    #expect(reset.items.allSatisfy { $0.initialGmailImport == true })
     #expect(reset.mailbox.loadingRecent && reset.mailbox.earlierWindow.end == reset.mailbox.syncedAt)
     let next = try await api.syncMail(previous: reset.mailbox, known: ["old"])
     #expect(!next.historyExpired && next.arrivals == [stale.threadID("new")] && next.recentError == nil)
+}
+
+@Test(arguments: [true, false])
+func gmailRecoveryVerifiesMissingRowsAndSkipsUnchangedThreads(expired: Bool) async throws {
+    let api = service { path, query in
+        switch path {
+        case "profile": return #"{"emailAddress":"alex@example.org","historyId":"250"}"#
+        case "history":
+            if expired { throw MailError.missing }
+            return #"{"historyId":"250"}"#
+        case "threads" where query["labelIds"] == "INBOX,STARRED": return "{}"
+        case "threads" where query["labelIds"] == "INBOX":
+            #expect(query["q"]?.hasPrefix("after:") == true)
+            if query["pageToken"] == "second" {
+                return #"{"threads":[{"id":"uncached","historyId":"1"},{"id":"read","historyId":"205"}]}"#
+            }
+            return #"{"threads":[{"id":"unchanged","historyId":"9"}],"nextPageToken":"second"}"#
+        case "archived": return fixture(path).replacingOccurrences(of: #""INBOX""#, with: #""UNREAD""#)
+        case "deleted": throw MailError.missing
+        case "read", "stillHere", "uncached": return fixture(path)
+        default: throw Problem("Unexpected download: \(path)")
+        }
+    }
+    var box = Mailbox(email: mailboxUser, cursor: "100")
+    box.starredInboxListed = true
+    box.rocketLabels = expired ? GmailLabels() : nil
+    box.recentHistory = .init(window: box.earlierWindow, ids: [], nextBatch: .now)
+    var db = Inbox()
+    db.mailboxes = [box]
+    let now = String(Int(Date.now.timeIntervalSince1970 - 120) * 1000)
+    for id in ["archived", "read", "stillHere", "deleted", "unchanged", "old"] {
+        let message: [String: Any] = [
+            "id": "m" + id, "labelIds": ["INBOX", "UNREAD"], "internalDate": id == "old" ? "1" : now,
+        ]
+        db.merge([try #require(Service.parseThread(JSON(["messages": [message]]), id: id, account: mailboxUser))])
+    }
+    let recovered = try await api.syncMail(previous: box, in: db)
+    #expect(recovered.historyExpired == expired && recovered.arrivals.isEmpty)
+    #expect(recovered.unavailable == [box.threadID("deleted")])
+    #expect(Set(recovered.items.map(\.revision)) == ["marchived", "mread", "mstillHere", "muncached"])
+    db.updateMailbox(recovered.mailbox)
+    db.merge(recovered.items)
+    #expect(db.items[0].bucket == .closed && !db.items[1].unread)
+    #expect(db.items[2].inInbox && db.items[4].unread)
+    #expect(db.items.last?.initialGmailImport == true)
+    #expect(try await api.pollMail(recovered.mailbox, in: db) == nil)
 }
 
 @Test func legacyConnectionWithoutCursorCanRequestMailUpToItsFirstSuccessfulPage() async throws {
@@ -301,7 +353,7 @@ private func service(_ handler: @Sendable @escaping (String, [String: String]) t
     #expect(past.items.isEmpty && past.mailbox.cursor == "43")
 }
 
-@Test func splitGmailEventsOnlyFetchLabelsOnNewMessagesOrKnownThreads() async throws {
+@Test func splitGmailEventsFetchRestoredMailWithoutConfirmingADelivery() async throws {
     let api = service { path, query in
         switch path {
         case "threads" where query["labelIds"] == "INBOX,STARRED": return "{}"
@@ -321,13 +373,14 @@ private func service(_ handler: @Sendable @escaping (String, [String: String]) t
                     {"message":{"threadId":"out","id":"mout","labelIds":["IMPORTANT"]}},
                     {"message":{"threadId":"other","id":"different","labelIds":["UNREAD"]}}]}]}
                 """
-        case "new", "out": return fixture(path, sent: path == "out")
+        case "new", "out", "other": return fixture(path, sent: path == "out")
         default: throw Problem("Unexpected historical fetch")
         }
     }
     let box = Mailbox(email: mailboxUser, cursor: "6")
     let batch = try await api.syncMail(previous: box, known: [])
-    #expect(Set(batch.items.map(\.id)) == [box.threadID("new"), box.threadID("out")])
+    #expect(Set(batch.items.map(\.id)) == [box.threadID("new"), box.threadID("out"), box.threadID("other")])
+    #expect(batch.items.first { $0.id == box.threadID("other") }?.initialGmailImport == true)
     #expect(batch.arrivals.isEmpty && batch.mailbox.cursor == "8")
 }
 
@@ -585,7 +638,8 @@ private actor DelayedSent {
         }
     }
     let batch = try await api.syncMail(previous: stored, known: [])
-    #expect(!batch.initial && Set(batch.items.map(\.id)) == [mailbox.threadID("older"), mailbox.threadID("new")])
+    #expect(!batch.initial && Set(batch.items.map(\.id)) == Set(["older", "labeled", "new"].map(mailbox.threadID)))
+    #expect(batch.items.first { $0.id == mailbox.threadID("labeled") }?.initialGmailImport == true)
     #expect(batch.arrivals == [batch.mailbox.threadID("new")])
 }
 
@@ -895,6 +949,7 @@ private func starredThread(_ id: String) -> String {
         case "profile": return #"{"emailAddress":"alex@example.org","historyId":"101"}"#
         case "history" where query["startHistoryId"] == "old": throw MailError.missing
         case "threads" where query["labelIds"] == "INBOX,STARRED": return "{}"
+        case "threads" where query["labelIds"] == "INBOX": return "{}"
         case "older": throw SyncFailure.throttle(60)
         default: throw Problem("Unexpected request during recovery")
         }

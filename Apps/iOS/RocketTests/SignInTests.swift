@@ -140,6 +140,7 @@ struct SignInTests {
             case "profile":
                 let email = auth == "Bearer first" ? "one@example.org" : "two@example.org"
                 return Data(#"{"emailAddress":"\#(email)","historyId":"101"}"#.utf8)
+            case "labels": return Data("{}".utf8)
             case "threads":
                 #expect(auth == "Bearer first")
                 return Data("{}".utf8)
@@ -285,7 +286,7 @@ extension SignInTests {
             case "profile":
                 let email = token == "Bearer work" ? "one@example.net" : "one@example.org"
                 return Data(#"{"emailAddress":"\#(email)","historyId":"101"}"#.utf8)
-            case "threads": return Data("{}".utf8)
+            case "threads", "labels": return Data("{}".utf8)
             case "history": return Data(#"{"historyId":"101"}"#.utf8)
             default: throw Problem("Unexpected Gmail request")
             }

@@ -57,6 +57,11 @@ extension Model {
         let mailbox = batch.mailbox
         guard db.mailbox(for: mailbox.id)?.email == mailbox.email else { return }
         db.updateMailbox(mailbox)
+        for id in batch.unavailable {
+            guard let item = lookup(id), item.mailAccount == mailbox.email else { continue }
+            decisions.cancel(id: id)
+            edit(id) { $0.withdrawGmail() }
+        }
         mergeMail(batch.items, arrivals: batch.arrivals, initial: batch.initial)
     }
 
@@ -101,6 +106,15 @@ extension Model {
         // A reply can be scored before the teammate is added. Confirming its
         // delivery should surface the parent without queuing a second review.
         let listedArrivals = (arrivals ?? []).filter { lookup($0)?.initialGmailImport == true }
+        let changedReadStatus =
+            db.team.isEmpty
+            ? []
+            : items.compactMap { incoming -> String? in
+                guard incoming.source == .gmail, let old = lookup(incoming.id), old.revision == incoming.revision,
+                    db.gmailUnreadIDs(for: old) != db.gmailUnreadIDs(for: incoming)
+                else { return nil }
+                return old.id
+            }
         var confirmed = [String]()
         let changed = Set(
             db.merge(items, contacts: contacts, arrivals: arrivals ?? [], initial: initial) {
@@ -113,11 +127,20 @@ extension Model {
         // Resolve links and queue triage first, even when confirmation is the only change.
         defer { if !confirmed.isEmpty { mailNotifications?.enqueue(confirmed) } }
         let activity = changed.union(listedArrivals.filter { lookup($0)?.initialGmailImport != true })
-        guard !activity.isEmpty else { return }
+        guard !activity.isEmpty || !changedReadStatus.isEmpty else { return }
         let index = conversations
+        // A customer conversation and its team discussions share a single
+        // dot. Reading just one of the Gmail threads may leave others unread.
+        for id in Set(changedReadStatus.map { index.parent[$0] ?? $0 }) {
+            guard let discussions = index.discussions[id], let root = lookup(id), root.inInbox else { continue }
+            let unread = ([root] + discussions).contains { !db.gmailUnreadIDs(for: $0).isEmpty }
+            if root.unread != unread { edit(id) { $0.unread = unread } }
+        }
+        guard !activity.isEmpty else { return }
         var parents = [String: Bool]()
         for id in activity {
             guard let parent = index.parent[id], let child = lookup(id), child.historyOnly != true,
+                child.archivedGmailIDs == nil,
                 initial || child.initialGmailImport != true, child.posts.last?.mine == false
             else { continue }
             // An imported discussion is part of the initial page. A later team

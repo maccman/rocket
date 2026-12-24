@@ -34,6 +34,10 @@ private final class ArchiveMailbox: Sendable {
                     await callback?("history")
                     return Data(#"{"historyId":"1"}"#.utf8)
                 case "threads": return Data("{}".utf8)
+                case "labels":
+                    #expect(request.httpMethod == "GET")
+                    await callback?("labels")
+                    return Data(#"{"labels":[{"name":"Rocket/Pinned","id":"Label_P","type":"user"}]}"#.utf8)
                 case "batchModify":
                     let body = try JSONDecoder().decode([String: [String]].self, from: #require(request.httpBody))
                     writes.withLock { $0.append(body) }
@@ -104,7 +108,7 @@ private let reopen = ["ids": ["first", "last"], "addLabelIds": ["INBOX"]]
         #expect(closed.posts.last?.mail?.hints?.unread == true)
         #expect(closed.posts[1].mail?.hints?.starred == true)
         let saved = try model.store.load()
-        #expect(saved.pendingGmailArchives?.isEmpty == true)
+        #expect(saved.pendingGmailChanges?.isEmpty == true)
         #expect(saved.items.last == closed)
         // A subsequent Gmail refresh reports no INBOX labels. Reopen must
         // still know which messages this client removed from the inbox.
@@ -139,7 +143,7 @@ private let reopen = ["ids": ["first", "last"], "addLabelIds": ["INBOX"]]
         #expect(gmail.writes.withLock { $0 } == [archive, reopen])
         #expect(model.lookup(work.id)?.draft == "Keep this edit")
         #expect(model.lookup(work.id)?.bucket == work.bucket)
-        #expect(model.db.pendingGmailArchives?.isEmpty == true)
+        #expect(model.db.pendingGmailChanges?.isEmpty == true)
     }
 }
 
@@ -169,7 +173,7 @@ private let reopen = ["ids": ["first", "last"], "addLabelIds": ["INBOX"]]
         #expect(model.retries[gmail.box.id]?.blockedUntil != nil)
         model.refresh(manual: true, only: gmail.box.id)
         #expect(model.syncing.isEmpty)
-        #expect(try model.store.load().pendingGmailArchives?.count == 1)
+        #expect(try model.store.load().pendingGmailChanges?.count == 1)
         model.stop()
         gmail.failure.withLock { $0 = nil }
         let restored = Model(
@@ -182,7 +186,7 @@ private let reopen = ["ids": ["first", "last"], "addLabelIds": ["INBOX"]]
         let latest = try #require(restored.lookup(work.id))
         #expect(latest.revision == "reply" && latest.inInbox && latest.unread)
         #expect(latest.posts.last?.mail?.hints?.inbox == true)
-        #expect(try restored.store.load().pendingGmailArchives?.isEmpty == true)
+        #expect(try restored.store.load().pendingGmailChanges?.isEmpty == true)
     }
 }
 
@@ -200,12 +204,32 @@ private let reopen = ["ids": ["first", "last"], "addLabelIds": ["INBOX"]]
         #expect(model.issues[gmail.box.id]?.contains("Reconnect") == true)
         #expect(model.retries[gmail.box.id] == nil && model.nextSync(gmail.box.id) != nil)
         #expect(gmail.writes.withLock { $0.isEmpty })
-        #expect(model.db.pendingGmailArchives?.count == 1)
+        #expect(model.db.pendingGmailChanges?.count == 1)
         gmail.scope.withLock { $0 = true }
         model.refresh(manual: true, only: gmail.box.id)
         try await waitForSync(model)
         #expect(gmail.writes.withLock { $0 } == [archive])
         #expect(model.issues.isEmpty)
+    }
+}
+
+@Test @MainActor func pausingDuringGmailLabelLookupKeepsThePinQueuedForResume() async throws {
+    let gmail = ArchiveMailbox()
+    try await gmail.withInbox { model, work in
+        gmail.onRequest.withLock {
+            $0 = { path in
+                if path == "labels" { model.toggleSync(gmail.box.id) }
+            }
+        }
+        model.togglePin(work)
+        try await waitForSync(model)
+        #expect(model.paused(gmail.box.id) && gmail.writes.withLock { $0.isEmpty })
+        #expect(try model.store.load().pendingGmailChanges?.count == 1)
+        gmail.onRequest.withLock { $0 = nil }
+        model.toggleSync(gmail.box.id)
+        try await waitForSync(model)
+        #expect(model.db.pendingGmailChanges?.isEmpty == true && model.lookup(work.id)?.pinned == true)
+        #expect(gmail.writes.withLock { $0 } == [["ids": ["old"], "addLabelIds": ["Label_P"]]])
     }
 }
 
@@ -215,7 +239,7 @@ private let reopen = ["ids": ["first", "last"], "addLabelIds": ["INBOX"]]
         model.toggleSync(gmail.box.id)
         model.move(work, to: .closed)
         model.undo()
-        #expect(model.db.pendingGmailArchives?.isEmpty == true)
+        #expect(model.db.pendingGmailChanges?.isEmpty == true)
         model.toggleSync(gmail.box.id)
         try await waitForSync(model)
         #expect(model.lookup(work.id) == work && gmail.writes.withLock { $0.isEmpty })
@@ -227,7 +251,7 @@ private let reopen = ["ids": ["first", "last"], "addLabelIds": ["INBOX"]]
         }
         model.move(work, to: .closed)
         try await waitForSync(model)
-        #expect(model.db.pendingGmailArchives?.isEmpty == true)
+        #expect(model.db.pendingGmailChanges?.isEmpty == true)
         #expect(model.lookup(work.id) == work && gmail.writes.withLock { $0.isEmpty })
     }
 }
@@ -256,7 +280,7 @@ private let reopen = ["ids": ["first", "last"], "addLabelIds": ["INBOX"]]
         model.mergeMail([try gmail.item(reply: true)])
         let latest = try #require(model.lookup(work.id))
         model.move(latest, to: .closed)
-        #expect(model.db.pendingGmailArchives?.map(\.messages) == [["first", "last"], ["reply"]])
+        #expect(model.db.pendingGmailChanges?.map(\.messages) == [["first", "last"], ["reply"]])
         model.undo()
         model.toggleSync(gmail.box.id)
         try await waitForSync(model)
@@ -278,7 +302,7 @@ private let reopen = ["ids": ["first", "last"], "addLabelIds": ["INBOX"]]
         try await waitForSync(model)
         let singles = ["first", "last", "reply"].map { ["ids": [$0], "removeLabelIds": ["INBOX"]] }
         #expect(gmail.writes.withLock { $0 } == [archive] + singles)
-        #expect(model.db.pendingGmailArchives?.isEmpty == true && model.issues.isEmpty)
+        #expect(model.db.pendingGmailChanges?.isEmpty == true && model.issues.isEmpty)
         #expect(model.message?.contains("no longer available") == true)
     }
 }
@@ -288,15 +312,15 @@ private let reopen = ["ids": ["first", "last"], "addLabelIds": ["INBOX"]]
     try await gmail.withInbox { model, work in
         model.toggleSync(gmail.box.id)
         model.move(work, to: .closed)
-        #expect(model.syncing.isEmpty && model.db.pendingGmailArchives?.count == 1)
+        #expect(model.syncing.isEmpty && model.db.pendingGmailChanges?.count == 1)
         model.toggleSync(gmail.box.id)
         try await waitForSync(model)
         #expect(gmail.writes.withLock { $0 } == [archive])
         model.toggleSync(gmail.box.id)
         model.undo()
-        #expect(model.db.pendingGmailArchives?.count == 1)
+        #expect(model.db.pendingGmailChanges?.count == 1)
         model.disconnect(gmail.box.id)
-        #expect(try model.store.load().pendingGmailArchives?.isEmpty == true)
+        #expect(try model.store.load().pendingGmailChanges?.isEmpty == true)
         #expect(gmail.writes.withLock { $0 } == [archive])
     }
 }
@@ -309,7 +333,7 @@ private let reopen = ["ids": ["first", "last"], "addLabelIds": ["INBOX"]]
         model.move(work, to: .hidden)
         model.move(work, to: .inbox)
         model.toggleRead(work)
-        #expect(model.syncing.isEmpty && model.db.pendingGmailArchives == nil)
+        #expect(model.syncing.isEmpty && model.db.pendingGmailChanges == nil)
         model.move(work, to: .closed)
         try await waitForSync(model)
         model.mergeMail([try gmail.item(reply: true)])

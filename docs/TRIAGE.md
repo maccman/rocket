@@ -30,7 +30,7 @@ Gemini Decision 2, OpenAI Decisions and Jev each assess attention, category, kin
 
 ### Priority learning
 
-For an unpinned Gmail conversation in Inbox, choose **Not Priority** or **Mark as Priority** from the row, reader toolbar or Quick Lookup. Press ⇧P to do the same from the keyboard. The change applies to the current message. It leaves the conversation in **All** and keeps its read status and Gmail labels intact. A new reply gets a fresh review. Use **Pin to Priority** (P) to keep a conversation at the top across replies.
+For an unpinned Gmail conversation in Inbox, choose **Not Priority** or **Mark as Priority** from the row, reader toolbar or Quick Lookup. Press ⇧P to do the same from the keyboard. The change applies to the current message. It leaves the conversation in **All** and preserves its read status and stars. A new reply gets a fresh review. Use **Pin to Priority** (P) to keep a conversation at the top across replies. Rocket [syncs these choices with Gmail labels](CONNECTIONS.md#what-syncs-through-gmail). Each device learns only from feedback you give on that device.
 
 **Undo** (Z) reverses the change and removes its influence on future mail. **Show fewer like this** or **Show more like this** gives that example twice the weight. Reading, pinning, archiving and snoozing never count as feedback.
 

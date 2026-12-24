@@ -20,6 +20,7 @@ import Testing
         switch id {
         case "profile": return Data(#"{"emailAddress":"work@example.org","historyId":"51"}"#.utf8)
         case "history": return Data(#"{"historyId":"52"}"#.utf8)
+        case "labels": return Data("{}".utf8)
         case "threads":
             if let search = query.first(where: { $0.name == "q" })?.value {
                 #expect(search.hasPrefix("{in:inbox in:sent} after:"))

@@ -263,7 +263,8 @@ private func mail(
         await center.finish(model)
         #expect(center.posted.isEmpty && center.authorizations == 0)
         #expect(model.lookup(reply.id)?.bucket == .later && model.lookup(hidden.id)?.bucket == .hidden)
-        #expect(model.badgeUnread == 2)
+        #expect(model.lookup(archived.id)?.bucket == .closed)
+        #expect(model.badgeUnread == 1)
     }
 }
 

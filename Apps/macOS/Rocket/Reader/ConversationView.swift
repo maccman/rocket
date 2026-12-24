@@ -51,12 +51,6 @@ struct ConversationView: View {
                                     m.compose(reply: item)
                                 }
                             }
-                            if case .gmail(let thread, _, _, _) = item.destination {
-                                Menu("Gmail Read Status") {
-                                    Button("Mark Read in Gmail") { m.markMail(item, thread: thread, read: true) }
-                                    Button("Mark Unread in Gmail") { m.markMail(item, thread: thread, read: false) }
-                                }
-                            }
                             if let link = item.link { Link("Open in Gmail", destination: link) }
                         }
                         Divider()

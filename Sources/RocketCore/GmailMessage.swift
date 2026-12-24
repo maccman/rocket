@@ -107,7 +107,8 @@ private struct GmailHeaders {
     }
 
     private func hints(labels: Set<String>, unsubscribe: Bool) -> MailHints {
-        MailHints(
+        let custom = labels.filter(GmailLabels.isCustom)
+        return MailHints(
             promoted: labels.contains("CATEGORY_PROMOTIONS"),
             list: !self["list-unsubscribe"].isEmpty || !self["list-id"].isEmpty
                 || ["bulk", "list"].contains(self["precedence"].lowercased()),
@@ -115,7 +116,7 @@ private struct GmailHeaders {
                 || labels.contains("CATEGORY_UPDATES") || labels.contains("CATEGORY_SOCIAL"),
             important: labels.contains("STARRED") || labels.contains("IMPORTANT"),
             starred: labels.contains("STARRED"), inbox: labels.contains("INBOX"), unread: labels.contains("UNREAD"),
-            unsubscribe: unsubscribe)
+            unsubscribe: unsubscribe, labelIDs: custom.isEmpty ? nil : custom)
     }
 
     private func authenticated(_ email: String) -> Bool {

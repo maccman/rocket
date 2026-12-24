@@ -67,6 +67,7 @@ private final class FakeGmail: Sendable {
         switch path {
         case "profile":
             return Data(#"{"emailAddress":"\#(email)","historyId":"\#(cursor)"}"#.utf8)
+        case "labels": return Data("{}".utf8)
         case "threads":
             if url.query?.contains("before:") == true || url.query?.contains("labelIds=STARRED") == true {
                 return Data("{}".utf8)
@@ -92,7 +93,7 @@ private final class FakeGmail: Sendable {
         case "part":
             return Data(#"{"data":"\#(Data(email.utf8).base64URL)"}"#.utf8)
         case "modify":
-            #expect(url.path.hasSuffix("/threads/same/modify"))
+            #expect(url.path.hasSuffix("/messages/in/modify"))
             return Data("{}".utf8)
         case "sendAs":
             return Data(#"{"sendAs":[{"sendAsEmail":"\#(email)","isPrimary":true,"displayName":"Office"}]}"#.utf8)
@@ -360,7 +361,7 @@ private final class FakeGmail: Sendable {
             let url = try await model.attachments.url(for: file)
             #expect(try Data(contentsOf: url) == Data(box.email.utf8))
         }
-        model.markMail(item, thread: "same", read: true)
+        model.toggleRead(item)
         try await waitForSync(model)
         #expect(model.lookup(item.id)?.unread == false && model.lookup(personal.id)?.unread == true)
         #expect(server.requests.withLock { $0.last } == work + "/modify")
@@ -495,6 +496,7 @@ private final class FakeGmail: Sendable {
         model.filterMailbox(work)
         let row = try #require(model.rows.first)
         model.open(row.id)
+        try await waitForSync(model)
         #expect(model.recentRecipients(from: home).isEmpty)
         #expect(model.recentRecipients(from: work).contains("customer@example.org"))
         model.compose()

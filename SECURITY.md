@@ -2,7 +2,9 @@
 
 Rocket connects directly to the services you choose. There is no Rocket cloud service or telemetry. Connected services have their own data policies.
 
-On Mac, iPhone and iPad, **Archive** and **Send & Archive** remove the Gmail `INBOX` label from the messages you archive. Undo and reopening restore it. Rocket saves pending label changes with the mailbox and retries them on sync. These actions leave Gmail’s read status unchanged. Snoozes, automated sorting and agent archives stay local.
+On Mac, iPhone and iPad, **Archive** and **Send & Archive** remove the Gmail `INBOX` label from the messages you archive. Undo and reopening restore it. Archiving leaves read status unchanged. Opening unread mail in Inbox, reading a visible reply and using read shortcuts update Gmail’s `UNREAD` label. Rocket saves pending changes with the local mailbox and retries them on sync.
+
+Pins and manual Priority choices [sync directly through Gmail](docs/CONNECTIONS.md#what-syncs-through-gmail). Rocket uses three user labels named `Rocket/Pinned`, `Rocket/Priority` and `Rocket/Not Priority`. It reuses matching labels and creates missing ones as needed. These labels are hidden in Gmail’s lists by default and are accessible to anyone with mailbox access. Snoozes, automatic sorting, feedback examples, private notes, agent tags and agent archives stay local.
 
 With notification permission, Rocket gives the operating system an unread Priority count and, for new Priority mail, the sender, subject and a local conversation identifier. Message bodies and attachments stay out of the alert. Rocket hides subjects for recognized passcodes, but detection can miss sensitive text. Control previews in **Settings → Notifications → Rocket** on iPhone and iPad or **System Settings → Notifications → Rocket** on Mac.
 

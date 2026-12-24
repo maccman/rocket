@@ -37,10 +37,17 @@ import UserNotifications
     private var transport: Transport {
         Transport { request in
             let url = try #require(request.url)
+            if url.path.hasSuffix("/messages/reply/modify") {
+                #expect(request.httpMethod == "POST")
+                let body = try JSONDecoder().decode([String: [String]].self, from: #require(request.httpBody))
+                #expect(body == ["removeLabelIds": ["UNREAD"]])
+                return Data(#"{"id":"reply"}"#.utf8)
+            }
             #expect(request.httpMethod == "GET")
             switch url.lastPathComponent {
             case "profile":
                 return Data(#"{"emailAddress":"home@example.org","historyId":"101"}"#.utf8)
+            case "labels": return Data("{}".utf8)
             case "threads":
                 return Data("{}".utf8)
             case "history":
@@ -106,6 +113,7 @@ import UserNotifications
         #expect(saved.items.contains { $0.id == thread })
         #expect(saved.mailbox(for: box.id)?.cursor == "101" && saved.mailbox(for: paused.id)?.cursor == "200")
         #expect(m.photos.google.isEmpty && m.syncing.isEmpty)
+        #expect(m.db.pendingGmailChanges == nil)
 
         m.openMailNotification(thread)
         m.mailNotifications?.removeStale()
@@ -136,6 +144,7 @@ import UserNotifications
         #expect(m.notificationToOpen == nil)
         m.delivery = nil
         m.openMailNotification(try #require(m.notificationToOpen))
+        try await waitForMailSync(m)
         #expect(m.composing == nil && m.route.thread == mail.id && m.route.filters.mailAccount == nil)
         #expect(try m.writer.load().drafts.contains { $0.id == draft.id && $0.text == draft.text })
     }
@@ -168,6 +177,7 @@ import UserNotifications
         await notifications.updateBadge().value
         #expect(center.badges == [0, nil, 1, 0])
         #expect(m.notificationAccess == center.access && center.posted.isEmpty)
+        try await waitForMailSync(m)
     }
 
     @Test func aLockedKeychainDoesNotDisableTheNextAutomaticCheck() async throws {

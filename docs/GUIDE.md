@@ -36,7 +36,7 @@ Repeat for each additional address. Rocket starts with the 20 newest Inbox conve
 
 By default, Rocket checks Gmail every 10 seconds while active, every minute in the background and as soon as you return or wake your Mac. Use **⌘R** to refresh immediately. Temporary failures retry with increasing delays. Open **Settings → Connections → Manage** to reconnect or pause a mailbox without losing local work. New messages can reopen a closed thread. Local edits and snoozes survive refreshes.
 
-Rocket keeps a local history even if a message disappears from Gmail. Archive and Reopen sync with Gmail. Snoozes stay on this Mac. [What syncs with Gmail](CONNECTIONS.md#gmail)
+Rocket keeps a local history even if a message disappears from Gmail. Archive, Reopen, read status, pins and manual Priority choices [sync through Gmail](CONNECTIONS.md#what-syncs-through-gmail) across Mac, iPhone and iPad. Snoozes stay on this Mac.
 
 Team discussions and shared requests travel by email. Each teammate sees the messages their own account received or sent. [How Rocket combines the threads](CONVERSATIONS.md#how-the-timeline-is-assembled)
 
@@ -201,7 +201,7 @@ Press **?** or **⌘/** for the shortcut guide. Use **J** or **K** to select a c
 | --- | --- |
 | E | Archive and advance to the next conversation, or reopen an archived one |
 | ⌘Z or Z | Cancel a pending send or undo the last local action |
-| U / ⇧I / ⇧U | Toggle read status / mark read / mark unread in Rocket |
+| U / ⇧I / ⇧U | Toggle read status / mark read / mark unread |
 | L / ⇧L | Snooze until tomorrow at 9 AM and advance to the next conversation / pick a date and time |
 | H / I | Hide / move back to Inbox |
 | P | Pin or unpin in Priority |
@@ -235,7 +235,7 @@ Press **⌘Z** repeatedly to undo up to 30 recent actions in this session. This 
 
 For five seconds after Send, **⌘Z** cancels the send from the empty message field. Once you start typing the next message, **⌘Z** undoes text edits. You can still click **Undo** in the toolbar notification during those five seconds.
 
-Read shortcuts only affect Rocket. To change read status in Gmail, use **More actions → Gmail Read Status**.
+Read shortcuts update Gmail. Opening an unread conversation in Inbox marks it read. Opening a Search result leaves Gmail unchanged.
 
 ## Update Rocket
 

@@ -372,7 +372,9 @@ struct GmailCredentials: View {
         VStack(spacing: 0) {
             HStack(spacing: 13) {
                 Mark(source: .gmail, size: 26).frame(width: 36)
-                SetupLabel("Gmail", "Read, archive and send email, and mark messages as read or unread.")
+                SetupLabel(
+                    "Gmail",
+                    "Read, archive and send email. Sync read status, pins and Priority choices with Gmail labels.")
             }.padding(14)
             Divider()
             HStack(spacing: 13) {

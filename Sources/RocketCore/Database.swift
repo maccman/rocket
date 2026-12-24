@@ -61,7 +61,12 @@ package final class Persistence {
             for box in state.mailboxes where box.hasAutomaticHistory {
                 state.updateMailbox(box.withoutAutomaticHistory(known: state.gmailThreadIDs(for: box)))
             }
+            if let archives = state.pendingGmailArchives {
+                for archive in archives { state.queueGmailChange(archive.change) }
+                state.pendingGmailArchives = nil
+            }
             previous = try index(state.items)
+            state.reconcileStoredGmail()
             retiredIDs = retired
             rewriteIDs = upgrades
             for i in state.items.indices where state.items[i].bucket == .hidden {

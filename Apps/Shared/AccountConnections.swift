@@ -13,7 +13,7 @@ extension Model {
             if let start {
                 startSync(start, mode: .automatic)
             } else if let reconnecting {
-                startGmailArchives(reconnecting)
+                startGmailChanges(reconnecting)
             }
         }
         let prior = reconnecting.flatMap { db.mailbox(for: $0) }

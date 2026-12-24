@@ -30,6 +30,7 @@ func recentGmailResumesNewestFirstAndLetsLiveMailJumpTheQueue(triage: Bool) asyn
             }
             #expect(parameter("startHistoryId") == "53")
             return Data(#"{"historyId":"53"}"#.utf8)
+        case "labels": return Data("{}".utf8)
         case "threads":
             if query.contains(where: { $0.value == "STARRED" }) {
                 return Data(#"{"threads":[{"id":"t5"},{"id":"t45"},{"id":"old"}]}"#.utf8)
@@ -173,6 +174,7 @@ func recentGmailResumesNewestFirstAndLetsLiveMailJumpTheQueue(triage: Bool) asyn
                         {"message":{"threadId":"live","id":"new","labelIds":["INBOX"]}}]}]}
                     """.utf8)
             case "live": return Data(#"{"messages":[{"id":"new","labelIds":["INBOX"],"snippet":"Hello"}]}"#.utf8)
+            case "labels": return Data("{}".utf8)
             case "background": throw SyncFailure.throttle(60)
             default: throw Problem("Unexpected request")
             }
