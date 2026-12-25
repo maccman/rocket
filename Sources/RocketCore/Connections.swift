@@ -25,6 +25,15 @@ extension Mailbox: Identifiable {
         guard case .gmail(let thread, _, _, _) = item.destination, item.mailAccount == email else { return item }
         var result = item
         result.id = threadID(thread)
+        // Only Rocket markers need to be cached. Other user labels belong to Gmail.
+        for i in result.posts.indices {
+            guard let labels = result.posts[i].mail?.hints?.labelIDs else { continue }
+            if let wake = labels.compactMap({ rocketLabels?.snoozes?[$0] }).max() {
+                result.posts[i].mail?.hints?.snoozedUntil = wake
+            }
+            let markers = labels.intersection(rocketLabels?.all ?? [])
+            result.posts[i].mail?.hints?.labelIDs = markers.isEmpty ? nil : markers
+        }
         return result
     }
 }
@@ -95,6 +104,6 @@ extension Inbox {
         rules.removeAll { $0.source == .gmail && $0.mailAccount == previous.email }
         priorityCorrections?.removeAll { $0.account == previous.email }
         outbox?.removeAll { $0.from == previous.email }
-        pendingGmailArchives?.removeAll { $0.connection == connection }
+        pendingGmailChanges?.removeAll { $0.connection == connection }
     }
 }

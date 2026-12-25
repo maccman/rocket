@@ -261,7 +261,7 @@ func customer(_ mailbox: Mailbox, thread: String = "same", title: String = "Invo
             ])
         let item = try #require(m.lookup(id))
         #expect(item.bucket == .closed && !item.unread && item.reason == Triage.moved && item.tags == ["resolved"])
-        #expect(m.db.pendingGmailArchives == nil && item.archivedGmailIDs == nil)
+        #expect(m.db.pendingGmailChanges == nil && item.archivedGmailIDs == nil)
         m.showMailboxPage(.archive)
         #expect(m.rows.map(\.id) == [id])
         let cursor = try #require(first["cursor"] as? String)

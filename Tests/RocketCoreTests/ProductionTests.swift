@@ -64,15 +64,17 @@ private func fixture() -> URL {
             transport: Transport { request in
                 #expect(
                     request.url?.absoluteString
-                        == "https://gmail.googleapis.com/gmail/v1/users/me/threads/abc123/modify")
+                        == "https://gmail.googleapis.com/gmail/v1/users/me/messages/abc123/modify?fields=id")
                 #expect(request.httpMethod == "POST")
                 let data = try #require(request.httpBody)
                 let json = try JSONDecoder().decode([String: [String]].self, from: data)
                 #expect(json == [read ? "removeLabelIds" : "addLabelIds": ["UNREAD"]])
                 return Data("{}".utf8)
             })
-        try await api.setMailRead(read, thread: "abc123")
-        await #expect(throws: Problem.self) { try await api.setMailRead(read, thread: "../other") }
+        try await api.modifyLabels(messages: ["abc123"], add: read ? [] : ["UNREAD"], remove: read ? ["UNREAD"] : [])
+        await #expect(throws: Problem.self) {
+            try await api.modifyLabels(messages: ["../other"], add: ["UNREAD"], remove: [])
+        }
     }
 }
 
@@ -90,9 +92,12 @@ private func fixture() -> URL {
                 #expect(body == ["ids": ["abc", "123"], archived ? "removeLabelIds" : "addLabelIds": ["INBOX"]])
                 return Data()
             })
-        try await service.setMailArchived(archived, messages: ["abc", "123"])
+        try await service.modifyLabels(
+            messages: ["abc", "123"], add: archived ? [] : ["INBOX"], remove: archived ? ["INBOX"] : [])
         for invalid in [[], ["../other"], ["abc", ""], ["abc\n"], Array(repeating: "a", count: 1001)] {
-            await #expect(throws: Problem.self) { try await service.setMailArchived(archived, messages: invalid) }
+            await #expect(throws: Problem.self) {
+                try await service.modifyLabels(messages: invalid, add: [], remove: ["INBOX"])
+            }
         }
     }
 }

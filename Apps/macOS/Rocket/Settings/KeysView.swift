@@ -115,8 +115,9 @@ struct KeysView: View {
                 }
             }.fixedSize(horizontal: false, vertical: true).padding(.vertical, 6)
             HStack {
-                Text("Archive syncs with Gmail. Snooze and read shortcuts stay local.").font(.callout).foregroundStyle(
-                    .secondary)
+                Text("Archive, read status, pins, snoozes and Priority choices sync through Gmail.")
+                    .font(.callout).foregroundStyle(
+                        .secondary)
                 Spacer()
                 Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
             }

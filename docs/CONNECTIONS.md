@@ -28,13 +28,25 @@ The **Gmail** choice in **Settings → Triage** applies to all syncing accounts.
 
 Rocket opens the local inbox before reading credentials. If macOS requires Keychain approval, choose **Allow Access** in the inbox or press ⌘R for **Sync Now**. You can continue reading local conversations while sync waits.
 
-When you choose **Archive** or **Send & Archive**, Rocket removes the conversation from your Gmail inbox. You can still find it in Gmail’s **All Mail**. **Undo** or **Reopen** restores the messages Rocket archived. If a new reply arrives while the change is pending, it stays in the inbox.
+### What syncs through Gmail
+
+Connect the same Gmail account on your Mac, iPhone or iPad. Each device checks Gmail directly and picks up changes on its next sync. There’s no separate Rocket account or sync server.
+
+- **Archive** and **Send & Archive** remove the messages from Gmail’s Inbox and leave them in **All Mail**. Archiving leaves their read status alone. **Undo** or **Reopen** restores the messages Rocket archived. Rocket also follows moves in Gmail. A conversation stays in Inbox while any message still has the `INBOX` label.
+- **Read status** follows Gmail’s `UNREAD` label. Opening an unread conversation or reading a new reply in the active window marks those messages read. **Mark as Unread** marks the latest incoming message. Changes apply to the messages you saw, so a reply that arrives while you’re offline keeps its own status. Opening a Search result leaves Gmail unchanged.
+- **Pin to Priority** uses `Rocket/Pinned` across replies. **Mark as Priority** and **Not Priority** use `Rocket/Priority` and `Rocket/Not Priority` on the current message. The next reply gets a fresh review. Rocket creates each [Gmail label](https://developers.google.com/workspace/gmail/api/guides/labels) the first time you need it and hides it from Gmail’s lists by default. Existing local choices stay on that device until you change them.
+- **Snooze** moves an Inbox conversation and its replies to **Later** in Rocket. Gmail keeps its Inbox, read and star labels. Changing the time, choosing **Unsnooze** or using **Undo** syncs the same way. An archive in Gmail takes precedence over a snooze.
+- **Stars** in Gmail bring an Inbox conversation into Priority unless you’ve marked it **Not Priority**. A pin takes precedence. Gmail’s Important label alone doesn’t qualify.
 
 Rocket saves pending changes on this device and retries them on sync. Resume a paused account or use **Sync Now** if you check mail manually. Reconnect older read/send-only accounts to allow changes. Disconnecting removes any unsynced changes for that account. Earlier archives and moves made by sorting rules or agents stay on this device.
 
-**Snooze** moves a conversation to **Later** on this device. Gmail’s [public API](https://developers.google.com/workspace/gmail/api/reference/rest) has no snooze action, so the message stays in your Gmail inbox. The first import uses Gmail’s unread labels. Opening or archiving a conversation leaves its Gmail read status alone. To change it, open **More actions → Gmail Read Status**.
+Rocket stores the return time in a hidden Gmail label such as `Rocket/Snoozed/2026-12-26T170000Z` (17:00 UTC). Conversations due at the same instant reuse a label. Each device shows the local time. Once it has synced the snooze, it can return the conversation to Rocket’s Inbox unread even offline, or when you next open the app. This reminder leaves Gmail’s read status alone. Later snoozes let Rocket clean up hidden timestamp labels it created on that device once they are at least a day past due. Snoozes made before this update stay local until rescheduled.
 
-When you connect a Gmail account, Rocket downloads the 20 newest Inbox conversations across all categories and every starred Inbox conversation, regardless of age. Each conversation includes the full thread. A star on any message puts the conversation in **Priority**. Gmail’s Important label alone doesn’t qualify. Choose **All** to see every active conversation.
+Drafts, private notes, agent tags, rules, Priority learning and automatic sorting stay on each device. These can still make the two views differ. Choose **All** to compare active conversations.
+
+### Initial download
+
+When you connect a Gmail account, Rocket downloads the 20 newest Inbox conversations across all categories and Inbox conversations with stars, pins, manual Priority choices or active snoozes, regardless of age. Each conversation includes the full thread.
 
 Rocket then downloads missing conversations from the last 30 days of Inbox and Sent, newest first. Existing accounts start this one-time import on their next sync. Inbox mail appears in **All** and Sent-only conversations appear in Search. With Gmail triage enabled for Apple Intelligence or d3, each batch joins the local review queue. Outstanding requests from the last seven days can appear in Priority. You can also pin a conversation in **All** to put it in Priority. Importing older mail won’t trigger cloud triage or automatic drafting.
 
@@ -52,7 +64,7 @@ The sidebar shows up to eight Gmail matches per account at a time, followed by a
 
 To go further back, press ⌘F, select the account at the bottom of Search and choose **Load Earlier Mail**. Review the dates and confirm. Each confirmation goes back another 30 days from the earliest window already covered. Rocket searches Inbox and Sent and normally skips conversations already on this Mac. This import keeps your search terms on this Mac. These additional imports stay in Search and out of unread counts and AI triage until you move a conversation to Inbox, star it in the Gmail Inbox or receive a reply.
 
-If [Gmail’s sync history](https://developers.google.com/workspace/gmail/api/guides/sync) expires, Rocket warns you that it may have missed mail and resumes from the current point. Use **Load Earlier Mail** to search backwards from that point. While covering the gap, Rocket also refreshes matching conversations on this Mac to recover missed replies. Upgrading keeps downloaded mail and any earlier mail import you requested.
+If [Gmail’s sync history](https://developers.google.com/workspace/gmail/api/guides/sync) expires, Rocket rechecks the last 30 days of Inbox, stars and Rocket labels. It verifies missing conversations before removing them from Inbox. For older gaps or missed sent mail, use **Load Earlier Mail** to search backwards from the recovery point. Rocket also refreshes matching conversations on this Mac to recover missed replies.
 
 ### Sending mail
 

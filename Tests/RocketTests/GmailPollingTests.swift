@@ -75,6 +75,7 @@ import Testing
     model.db = Inbox()
     var box = Mailbox(email: "me@example.org", cursor: "100")
     box.starredInboxListed = true
+    box.rocketLabels = GmailLabels()
     box.recentHistory = .init(window: DateInterval(start: .now, duration: 1), ids: [], nextBatch: .now)
     model.db.mailboxes = [box]
     model.db.synced[box.id] = .now.addingTimeInterval(-10)

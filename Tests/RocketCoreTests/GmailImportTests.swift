@@ -8,11 +8,12 @@ import Testing
     let pending = Mailbox.Pending(
         ids: ["queued", "overlap", "oldStar"], initial: false, arrivals: ["queued": ["original"]],
         sent: ["overlap": ["sent"]], starredOnly: ["oldStar"], processed: 12, nextBatch: start)
-    let changes = GmailChanges(
-        cursor: "20", ids: ["a", "b", "queued"], starred: ["newStar", "queued"],
+    let changes = GmailDelta(
+        cursor: "20", ids: ["a", "b", "queued"], marked: ["newStar", "queued"],
         arrivals: ["a": ["latest"], "queued": ["next"]])
     let plan = GmailImport(
-        changes: changes, listedStars: ["overlap", "oldStar", "listed", "listed"], pending: pending, known: [], limit: 2
+        changes: changes, listedMarkers: ["overlap", "oldStar", "listed", "listed"], pending: pending, known: [],
+        limit: 2
     )
     #expect(plan.ids == ["a", "b"])
     let next = try #require(plan.checkpoint(started: start))
@@ -24,7 +25,7 @@ import Testing
     #expect(next.nextBatch == start.addingTimeInterval(Service.continuationInterval))
 
     let resumed = GmailImport(
-        changes: GmailChanges(cursor: "21", ids: ["oldStar"]), listedStars: [], pending: next, known: [], limit: 1)
+        changes: GmailDelta(cursor: "21", ids: ["oldStar"]), listedMarkers: [], pending: next, known: [], limit: 1)
     #expect(resumed.ids == ["oldStar"])
     #expect(resumed.checkpoint(started: start)?.starredOnly == ["newStar", "listed"])
 }
@@ -43,11 +44,29 @@ import Testing
     #expect(history.ids == [] && history.processed == 4)
 }
 
+@Test func moveToInboxSurvivesAQueuedDownloadWithoutBecomingADelivery() throws {
+    let plan = GmailImport(
+        changes: GmailDelta(cursor: "12", ids: ["live"], restored: ["restored", "stale"]),
+        listedMarkers: ["restored"], pending: nil, known: [], limit: 1)
+    let checkpoint = try #require(plan.checkpoint(started: .now))
+    let saved = try JSONDecoder().decode(Mailbox.Pending.self, from: JSONEncoder().encode(checkpoint))
+    #expect(saved.restoredOnly == ["restored", "stale"] && saved.starredOnly == nil)
+    let resumed = GmailImport(
+        changes: GmailDelta(cursor: "13"), listedMarkers: [], pending: saved, known: [], limit: 2)
+    let snapshots = try ["restored", "stale"].map { id in
+        let message: [String: Any] = ["id": "m" + id, "labelIds": id == "stale" ? ["UNREAD"] : ["INBOX"]]
+        return try #require(Service.parseThread(JSON(["messages": [message]]), id: id))
+    }
+    let resolved = resumed.resolve(snapshots, recent: [])
+    #expect(resolved.items.map(\.revision) == ["mrestored"])
+    #expect(resolved.arrivals.isEmpty && resolved.items.first?.initialGmailImport == true)
+}
+
 @Test func exactDeliveryWinsOverBothRecentAndEarlierListings() throws {
     let mailbox = Mailbox(email: "alex@example.org", cursor: "10")
     let pending = Mailbox.Pending(
         ids: ["thread"], initial: true, arrivals: ["thread": ["arrived"]], older: true, processed: 16, nextBatch: .now)
-    let plan = GmailImport(changes: GmailChanges(cursor: "11"), listedStars: [], pending: pending, known: [], limit: 8)
+    let plan = GmailImport(changes: GmailDelta(cursor: "11"), listedMarkers: [], pending: pending, known: [], limit: 8)
     let message: [String: Any] = ["id": "arrived", "labelIds": ["INBOX"]]
     let thread = try #require(Service.parseThread(JSON(["messages": [message]]), id: "thread", account: mailbox.email))
     var item = mailbox.localItem(thread)

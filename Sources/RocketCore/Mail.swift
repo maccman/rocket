@@ -161,6 +161,7 @@ package struct Mailbox: Codable, Equatable, Sendable {
     // Absent on existing connections. Commit the first star listing together
     // with its downloaded threads and any remaining work.
     var starredInboxListed: Bool?
+    var rocketLabels: GmailLabels?
     package var syncedAt: Date
     // The lower bound is independent of the incremental history cursor.
     package var historyStart: Date?
@@ -176,9 +177,10 @@ package struct Mailbox: Codable, Equatable, Sendable {
         let initial: Bool
         var arrivals: [String: Set<String>] = [:]
         var sent: [String: Set<String>]?
-        // These IDs were discovered solely by a star. Recheck both labels
-        // before importing them, even after a restart.
+        // Keep the original key for checkpoints from older versions. IDs
+        // found solely by a star or Rocket marker need their labels rechecked.
         var starredOnly: Set<String>?
+        var restoredOnly: Set<String>?
         var needsListing = false
         var older = false
         let processed: Int

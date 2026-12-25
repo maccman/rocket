@@ -138,7 +138,7 @@ package struct Service: Sendable {
     // Some Gmail writes return 204 No Content. Keep JSON decoding strict for requests that expect a response.
     func fetch(
         _ endpoint: String, parameters: [String: String] = [:], additionalQuery: [URLQueryItem] = [],
-        body: [String: Any]? = nil
+        body: [String: Any]? = nil, method: String = "GET"
     ) async throws -> Data {
         guard var url = URLComponents(string: endpoint), url.scheme == "https", let host = url.host,
             ["gmail.googleapis.com", "people.googleapis.com"].contains(host),
@@ -153,6 +153,7 @@ package struct Service: Sendable {
         }
         guard let address = url.url else { throw Problem("Invalid service address.") }
         var req = URLRequest(url: address, timeoutInterval: 30)
+        req.httpMethod = method
         req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         #if os(iOS)
             req.setValue("Rocket-iOS", forHTTPHeaderField: "User-Agent")

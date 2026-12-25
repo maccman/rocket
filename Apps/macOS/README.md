@@ -49,7 +49,7 @@ Rocket loads the 20 newest conversations in your Gmail inbox plus every starred 
 
 ## What stays on your Mac
 
-Rocket connects directly to Gmail without a separate Rocket account. Your Mac stores synced mail and drafts in plain text. Keychain holds your credentials. Archive and Reopen sync with Gmail. Snoozes stay on this Mac.
+Rocket connects directly to Gmail without a separate Rocket account. Your Mac stores synced mail and drafts in plain text. Keychain holds your credentials. Archive, Reopen, read status, pins, snoozes and manual Priority choices [sync through Gmail](../../docs/CONNECTIONS.md#what-syncs-through-gmail). Snoozing hides a conversation in Rocket and leaves it in Gmail’s Inbox.
 
 AI is optional. Apple Intelligence can summarize conversations on your Mac. [Cloud sorting](../../docs/TRIAGE.md#choose-how-to-sort) sends message excerpts to the provider you choose. [Claude Code and Codex](../../docs/CONNECTIONS.md#claude-code-and-codex) can suggest replies and may share mail with their providers. Only you can send.
 

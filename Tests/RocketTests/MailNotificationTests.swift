@@ -257,13 +257,15 @@ private func mail(
         model.db.rules = [Rule(.gmail, phrase: "Filtered", bucket: .hidden, mailAccount: box.email)]
         let batch = [read, sent, archived, hidden]
         model.mergeMail(batch + [history], arrivals: Set(batch.map(\.id)), initial: true)
+        model.toggleSync(box.id)
         model.snooze(history, until: .distantFuture)
         let reply = try mail(box, thread: "history", revision: "reply")
         model.mergeMail([reply], arrivals: [reply.id])
         await center.finish(model)
         #expect(center.posted.isEmpty && center.authorizations == 0)
         #expect(model.lookup(reply.id)?.bucket == .later && model.lookup(hidden.id)?.bucket == .hidden)
-        #expect(model.badgeUnread == 2)
+        #expect(model.lookup(archived.id)?.bucket == .closed)
+        #expect(model.badgeUnread == 1)
     }
 }
 

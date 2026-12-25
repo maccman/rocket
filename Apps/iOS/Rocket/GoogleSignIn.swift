@@ -177,7 +177,8 @@ struct ConnectGmail: View {
                     VStack(alignment: .leading, spacing: compact ? 14 : 20) {
                         Explanation(
                             "Read, archive and send email", icon: "envelope",
-                            "Rocket sends when you tap Send. You have five seconds to undo.")
+                            "Rocket sends when you tap Send. You have five seconds to undo. Gmail labels sync read status, pins, snoozes and manual Priority choices."
+                        )
                         Explanation(
                             "Contacts are optional", icon: "person.crop.circle",
                             "Allow read-only access for names, photos and address suggestions.")

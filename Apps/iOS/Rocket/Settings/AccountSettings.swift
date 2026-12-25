@@ -145,6 +145,9 @@ struct AccountSettings: View {
                 if let retry = m.retries[connection]?.retryAt, retry > m.clock {
                     Text("Next retry \(retry.formatted(date: .omitted, time: .shortened)).")
                 }
+                Text(
+                    "Gmail syncs archives and read status. Rocket labels sync pins, snoozes and manual Priority choices."
+                )
                 Text("Pausing keeps downloaded mail and drafts on this device.")
             }
         }

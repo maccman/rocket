@@ -5,6 +5,12 @@ import Testing
 
 @testable import Rocket
 
+@MainActor func waitForMailSync(_ model: Model) async throws {
+    let deadline = ContinuousClock.now.advanced(by: .seconds(5))
+    while !model.syncing.isEmpty && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
+    try #require(model.syncing.isEmpty && model.issues.isEmpty)
+}
+
 @MainActor struct MailTests {
     let folder = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
     let owner = "support@studio.example"
@@ -28,13 +34,17 @@ import Testing
         }
     }
 
-    @Test func archiveAndUndoUpdateGmailWhileSnoozeStaysOnDevice() async throws {
+    @Test func snoozeAndUndoTouchOnlyTheTimestampWhileArchiveChangesInbox() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         let writes = Mutex<[[String: [String]]]>([])
         let transport = Transport { request in
             switch request.url?.lastPathComponent {
             case "profile": return Data(#"{"emailAddress":"support@studio.example","historyId":"1"}"#.utf8)
             case "invoice": return Data(#"{"messages":[{"id":"in","labelIds":["INBOX","UNREAD"]}]}"#.utf8)
+            case "labels":
+                return Data(
+                    #"{"labels":[{"name":"Rocket/Snoozed/2099-01-02T030405Z","id":"Label_Time","type":"user"}]}"#.utf8)
+            case "in": return Data(#"{"labelIds":["INBOX","UNREAD","Label_Time"]}"#.utf8)
             case "modify":
                 #expect(request.url?.path.hasSuffix("/messages/in/modify") == true)
                 let body = try JSONDecoder().decode([String: [String]].self, from: #require(request.httpBody))
@@ -50,20 +60,67 @@ import Testing
         let remote = try await service.thread("invoice", account: owner)
         let item = try box.localItem(#require(remote))
         m.db.items = [item]
-        m.snooze(item, until: Date.now.addingTimeInterval(3600))
+        let wake = try Date("2099-01-02T03:04:05Z", strategy: .iso8601)
+        m.snooze(item, until: wake)
+        try await waitForMailSync(m)
+        #expect(m.lookup(item.id)?.wake == wake && m.lookup(item.id)?.bucket == .later)
         m.undo()
-        #expect(m.db.pendingGmailArchives == nil && m.syncing.isEmpty)
+        try await waitForMailSync(m)
+        #expect(m.lookup(item.id)?.inInbox == true && m.lookup(item.id)?.wake == nil)
         for archived in [true, false] {
             if archived { m.move(item, to: .closed) } else { m.undo() }
-            let deadline = ContinuousClock.now.advanced(by: .seconds(5))
-            while !m.syncing.isEmpty && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
-            try #require(m.syncing.isEmpty && m.issues.isEmpty)
+            try await waitForMailSync(m)
             #expect((m.lookup(item.id)?.bucket == .closed) == archived)
         }
         #expect(
             writes.withLock { $0 } == [
+                ["addLabelIds": ["Label_Time"]], ["removeLabelIds": ["Label_Time"]],
                 ["removeLabelIds": ["INBOX"]], ["addLabelIds": ["INBOX"]],
             ])
+    }
+
+    @Test func openingAndPinningMailThenReceivingAnArchiveFromAnotherDevice() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let writes = Mutex<[[String: [String]]]>([])
+        let transport = Transport { request in
+            switch request.url?.lastPathComponent {
+            case "profile": return Data(#"{"emailAddress":"support@studio.example","historyId":"2"}"#.utf8)
+            case "labels":
+                #expect(request.httpMethod == "GET")
+                return Data(#"{"labels":[{"name":"Rocket/Pinned","id":"Label_3","type":"user"}]}"#.utf8)
+            case "threads": return Data(#"{"threads":[]}"#.utf8)
+            case "history":
+                return Data(
+                    #"{"historyId":"2","history":[{"labelsRemoved":[{"message":{"id":"m","threadId":"t"},"labelIds":["INBOX"]}]}]}"#
+                        .utf8)
+            case "t":
+                let labels = writes.withLock { $0.isEmpty ? ["INBOX", "UNREAD"] : ["Label_3"] }
+                return try JSONSerialization.data(withJSONObject: ["messages": [["id": "m", "labelIds": labels]]])
+            case "modify":
+                #expect(request.url?.path.hasSuffix("/messages/m/modify") == true)
+                let body = try JSONDecoder().decode([String: [String]].self, from: #require(request.httpBody))
+                writes.withLock { $0.append(body) }
+                return Data(#"{"id":"m"}"#.utf8)
+            default: throw Problem("Unexpected Gmail request")
+            }
+        }
+        let m = try makeModel(transport: transport)
+        defer { m.stop() }
+        m.db = Inbox()
+        let box = try m.db.addMailbox(Mailbox(email: owner, cursor: "1"))
+        let service = Service(token: "test", transport: transport)
+        let remote = try await service.thread("t", account: owner)
+        let item = try box.localItem(#require(remote))
+        m.db.items = [item]
+        m.open(item.id)
+        m.togglePin(item)
+        try await waitForMailSync(m)
+        #expect(m.lookup(item.id)?.unread == false && m.lookup(item.id)?.pinned == true)
+        let batch = try await m.collectMail(#require(m.db.mailboxes.first), using: service)
+        m.integrate(batch)
+        #expect(batch.arrivals.isEmpty && m.lookup(item.id)?.bucket == .closed)
+        #expect(m.lookup(item.id)?.pinned == nil && m.overview.unread == 0)
+        #expect(writes.withLock { $0 } == [["removeLabelIds": ["UNREAD"]], ["addLabelIds": ["Label_3"]]])
     }
 
     @Test func forwardedMailKeepsRepliesInternalAndRevealsHiddenMatches() throws {

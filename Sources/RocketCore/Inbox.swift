@@ -377,7 +377,8 @@ package struct Inbox: Codable, Sendable {
     package var teammates: Set<String>?
     package var directory: [Identity]?
     package var outbox: [MailDraft]?
-    package var pendingGmailArchives: [GmailArchiveChange]?
+    var pendingGmailArchives: [GmailArchiveChange]?
+    package var pendingGmailChanges: [GmailChange]?
     package var people: [Identity] { directory ?? [] }
     package init() {}
 
@@ -387,7 +388,7 @@ package struct Inbox: Codable, Sendable {
         return positions
     }
 
-    /// Local triage survives polling. Only a new provider revision can reopen an item.
+    /// Keep local work while reconciling Gmail labels independently of deliveries.
     @discardableResult
     package mutating func merge(
         _ incoming: [Item], contacts: Set<String> = [], arrivals: Set<String> = [], initial: Bool = false,
@@ -400,9 +401,12 @@ package struct Inbox: Codable, Sendable {
             incoming.contains(where: { $0.source == .gmail })
             ? MailProtection(self, incoming: incoming, contacts: contacts) : nil
         for var item in incoming {
+            var gmail: GmailState?
             if item.source == .gmail, !item.sample, let owner = mailbox(for: item.mailAccount) {
                 item = owner.localItem(item)
-                item.confirmedArrival = arrivals.contains(item.id) ? true : nil
+                gmail = GmailState(item, in: self, mailbox: owner)
+                let delivered = item.posts.last?.mine == true || item.posts.last?.mail?.hints?.inbox != false
+                item.confirmedArrival = delivered && arrivals.contains(item.id) ? true : nil
             }
             let protected = protection?.contains(item) == true
             if let i = positions[item.id] {
@@ -416,8 +420,8 @@ package struct Inbox: Codable, Sendable {
                     } else {
                         items[i].refreshMailMetadata(from: item)
                     }
-                    // A label change can surface an older search result without
-                    // a new message. Keep local routing and read state intact.
+                    gmail?.reconcile(&items[i], previous: old)
+                    // A star can also surface an older search result.
                     if old.historyOnly == true, item.hasStarInInbox {
                         items[i].historyOnly = nil
                         items[i].initialGmailImport = true
@@ -437,6 +441,7 @@ package struct Inbox: Codable, Sendable {
                 guard item.date >= old.date || (old.posts.last?.mine == true && old.posts.last?.mail == nil)
                 else { continue }
                 item.mergeLocalState(from: old, rules: rules, protectedMail: protected)
+                gmail?.reconcile(&item, previous: old)
                 items[i] = item
             } else {
                 // Earlier-mail batches can also contain live deliveries and search-only history.
@@ -444,6 +449,7 @@ package struct Inbox: Codable, Sendable {
                     item.initialGmailImport = true
                 }
                 Triage.sort(&item, rules: rules, protectedMail: protected)
+                gmail?.reconcile(&item, previous: nil)
                 positions[item.id] = items.count
                 items.append(item)
             }
@@ -455,10 +461,7 @@ package struct Inbox: Codable, Sendable {
 
     package mutating func wakeDue(_ now: Date) {
         for i in items.indices where items[i].bucket == .later && (items[i].wake ?? .distantFuture) <= now {
-            items[i].wake = nil
-            items[i].bucket = .needs
-            items[i].reason = "Snooze ended"
-            items[i].unread = true
+            items[i].endSnooze()
         }
     }
 
@@ -550,9 +553,16 @@ extension Item {
 }
 
 extension Item {
+    mutating func endSnooze() {
+        wake = nil
+        bucket = .needs
+        reason = "Snooze ended"
+        unread = true
+    }
+
     package mutating func move(to bucket: Bucket, until: Date? = nil) {
         self.historyOnly = nil
-        priorityOverride = nil
+        if bucket != .later && !(self.bucket == .later && bucket == .needs) { priorityOverride = nil }
         self.bucket = bucket
         if bucket == .closed || bucket.isFiltered { self.pinned = nil }
         self.wake = until

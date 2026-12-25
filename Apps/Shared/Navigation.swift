@@ -200,10 +200,26 @@ extension Model {
     }
 
     private func markRead(_ id: String, through postID: String?) {
+        guard let current = lookup(id) else { return }
+        // Search previews and historical results never cause an implicit write.
+        if current.unread, current.historyOnly != true, route.page != .search {
+            for change in readChanges(current, read: true) { queueGmailChange(change) }
+        }
         edit(id) {
             $0.unread = false
             $0.lastReadPostID = postID
         }
+    }
+
+    private func readChanges(_ item: Item, read: Bool) -> [GmailChange] {
+        guard !item.sample, item.source == .gmail else { return [] }
+        let threads = [item] + (conversations.discussions[item.id] ?? [])
+        if !read {
+            let latest = threads.max { $0.date < $1.date } ?? item
+            return [db.gmailReadChange(for: latest, read: false) ?? db.gmailReadChange(for: item, read: false)]
+                .compactMap { $0 }
+        }
+        return threads.compactMap { db.gmailReadChange(for: $0, read: true) }
     }
 
     var canReadReply: Bool { appActive && quickLookup == nil && composing == nil && firstMessage == nil }
@@ -238,7 +254,9 @@ extension Model {
     }
     func toggleRead(_ item: Item) {
         guard let current = visibleItem(item.id), current.revision == item.revision else { return }
-        let undo = undoableEdit(current, fields: \.unread) { setReadStatus(&$0, read: current.unread) }
+        let changes = readChanges(current, read: current.unread)
+        var undo = undoableEdit(current, fields: \.unread) { setReadStatus(&$0, read: current.unread) }
+        syncChanges(changes, undo: &undo)
         notify(current.unread ? "Marked as read" : "Marked as unread", undo: undo)
         if selection == current.id && route.filters.unreadOnly && current.unread { selection = nil }
     }
@@ -249,7 +267,7 @@ extension Model {
         let id = current.id
         let revision = current.revision
         let previous = current.priorityOverride
-        let undo = Reversal(route: route, selection: selection, priorityID: id) { model in
+        var undo = Reversal(route: route, selection: selection, priorityID: id) { model in
             model.db.priorityCorrections = history
             // A linked team reply clears the override without changing the parent Gmail ID.
             guard let latest = model.visibleItem(id), latest.revision == revision, latest.priorityOverride == priority
@@ -263,6 +281,7 @@ extension Model {
         let advance = !priority && inboxScope == .priority && (route.thread ?? selection) == current.id
         let position = advance ? rows.firstIndex { $0.id == current.id } : nil
         guard db.correctPriority(current, to: priority, at: clock) else { return }
+        if let change = db.gmailPriorityChange(for: current, to: priority) { syncChanges([change], undo: &undo) }
         if advance {
             if route.thread == current.id { back() }
             if let position, route.thread == nil {
@@ -274,10 +293,11 @@ extension Model {
     }
 
     func togglePin(_ item: Item) {
-        guard let current = visibleItem(item.id), current.inInbox else { return }
-        change(
-            current, \.pinned, to: current.pinned == true ? nil : true,
-            notice: current.pinned == true ? "Unpinned" : "Pinned to Priority")
+        guard let current = visibleItem(item.id), current.revision == item.revision, current.inInbox else { return }
+        let pinned = current.pinned != true
+        var undo = undoableEdit(current, fields: \.pinned) { $0.pinned = pinned ? true : nil }
+        if let change = db.gmailPinChange(for: current, pinned: pinned) { syncChanges([change], undo: &undo) }
+        notify(pinned ? "Pinned to Priority" : "Unpinned", undo: undo)
     }
 
     func snooze(_ item: Item, until date: Date?, advance: Bool = false) {
@@ -300,17 +320,30 @@ extension Model {
         decisions.cancel(id: current.id)
         if let rule { db.rules.append(rule) }
         let change = db.gmailArchiveChange(for: current, to: bucket)
+        let snooze =
+            bucket == .later || current.bucket == .later
+            ? db.gmailSnoozeChange(for: current, until: until) : nil
+        let reopenUnread =
+            (change?.archiving == false || (snooze != nil && bucket == .needs))
+            && !db.gmailUnreadIDs(for: current).isEmpty
         var undo = undoableEdit(
             current, removingRule: rule?.id, fields: \.bucket, \.wake, \.priority, \.reason,
             \.historyOnly, \.priorityOverride, \.pinned, \.unread, \.archivedGmailIDs
         ) {
-            $0.move(to: bucket, until: until)
-            if let change { $0.archivedGmailIDs = change.archived ? change.messages : nil }
+            $0.move(to: bucket, until: snooze?.wake ?? until)
+            if let change { $0.archivedGmailIDs = change.archiving ? change.messages : nil }
+            if reopenUnread { $0.unread = true }
         }
-        if let change {
-            undo.gmailArchive = change.reversed
-            queueGmailArchive(change)
+        var changes = [change, snooze].compactMap { $0 }
+        if change?.archiving == true {
+            if current.pinned == true, let unpin = db.gmailPinChange(for: current, pinned: false) {
+                changes.append(unpin)
+            }
+            if current.priorityOverride != nil, let clear = db.gmailPriorityChange(for: current, to: nil) {
+                changes.append(clear)
+            }
         }
+        syncChanges(changes, undo: &undo)
         return undo
     }
 

@@ -44,26 +44,31 @@ extension Model {
     }
 
     enum SyncMode {
-        case automatic, manual, earlier, archive, background
+        case automatic, manual, earlier, labels, background
 
         var userInitiated: Bool { self == .manual || self == .earlier }
     }
 
-    func startGmailArchives(_ connection: Connection) {
+    func startGmailChanges(_ connection: Connection) {
         guard writable, !restoringGmail, !keychainRequired.contains(connection), retries[connection] == nil,
-            db.hasGmailArchives(for: connection)
+            db.hasGmailChanges(for: connection)
         else { return }
-        startSync(connection, mode: .archive)
+        startSync(connection, mode: .labels)
     }
 
-    private func pushGmailArchives(_ connection: Connection, using service: Service) async throws {
-        while active(connection), writable, let change = beginGmailArchive(for: connection) {
+    private func pushGmailChanges(_ connection: Connection, using service: Service) async throws {
+        while active(connection), writable, let change = beginGmailChange(for: connection) {
             // Persist before submission. A pause or an Undo may overtake the disk write.
             try await writer.checkpoint(db)
-            guard active(connection), db.pendingGmailArchives?.contains(change) == true else { continue }
-            let missing = try await service.setMailArchived(change.archived, messages: change.messages)
-            finishGmailArchive(change, missing: missing)
-            if !missing.isEmpty { notify("Some messages are no longer available in Gmail.") }
+            guard active(connection), db.pendingGmailChanges?.contains(change) == true,
+                let box = db.mailbox(for: connection)
+            else { continue }
+            let response = try await service.applyGmailChange(change, mailbox: box) { @MainActor in
+                self.active(connection) && self.writable && self.db.pendingGmailChanges?.contains(change) == true
+            }
+            guard let result = response else { continue }
+            finishGmailChange(change, result: result)
+            if !result.missing.isEmpty { notify("Some messages are no longer available in Gmail.") }
             try await writer.checkpoint(db)
         }
     }
@@ -90,34 +95,34 @@ extension Model {
 
     private func sync(_ connection: Connection, mode: SyncMode) async -> Bool {
         defer { syncing.remove(connection) }
-        if mode == .archive, !db.hasGmailArchives(for: connection) { return true }
-        var archiving = mode == .archive
+        if mode == .labels, !db.hasGmailChanges(for: connection) { return true }
+        var writingLabels = mode == .labels
         do {
             guard let (service, canModify) = try await syncService(for: connection, mode: mode) else { return false }
-            if mode != .archive {
+            if mode != .labels {
                 let update = try await collect(connection, using: service, mode: mode)
                 guard !Task.isCancelled, active(connection) else { return false }
                 try apply(update, to: connection, mode: mode)
             }
             // Also picks up moves made while collecting mail or reconciling a send.
-            if db.hasGmailArchives(for: connection) {
-                // A read-only background pass can't resolve an outstanding archive error.
+            if db.hasGmailChanges(for: connection) {
+                // A read-only background pass can't resolve an outstanding label error.
                 if mode == .background { return true }
-                archiving = true
+                writingLabels = true
                 guard canModify else {
                     // An older read/send grant can still receive incoming mail.
-                    let message = "Reconnect Gmail to sync pending archive changes."
+                    let message = "Reconnect Gmail to sync pending label changes."
                     issues[connection] = message
                     if mode.userInitiated { self.error = "\(accountName(connection)) · \(message)" }
                     retries[connection] = nil
                     return false
                 }
-                if mode == .archive {
+                if mode == .labels {
                     // Regular collection already verifies the credential against the mailbox.
                     guard let box = db.mailbox(for: connection) else { return false }
                     _ = try await service.verifiedMailbox(previous: box)
                 }
-                try await pushGmailArchives(connection, using: service)
+                try await pushGmailChanges(connection, using: service)
             }
             guard active(connection) else { return false }
             issues[connection] = nil
@@ -128,8 +133,8 @@ extension Model {
             syncTokens[connection] = nil
             retries[connection, default: SyncRetry()].failed(error, now: .now)
             let message =
-                archiving
-                ? "Gmail archive changes pending. \(error.localizedDescription)" : error.localizedDescription
+                writingLabels
+                ? "Gmail label changes pending. \(error.localizedDescription)" : error.localizedDescription
             issues[connection] = message
             if mode.userInitiated { self.error = "\(accountName(connection)) · \(message)" }
             return false
@@ -151,7 +156,7 @@ extension Model {
         guard !Task.isCancelled, active(connection) else { return nil }
         gmailClientIDs[connection] = credential.clientID
         let unlocked = keychainRequired.remove(connection) != nil
-        if mode != .archive, mode != .background, let email = db.mailbox(for: connection)?.email,
+        if mode != .labels, mode != .background, let email = db.mailbox(for: connection)?.email,
             unlocked || photos.google[email] == nil
         {
             photos.refresh(account: email, credential: credential, transport: access.transport)
@@ -178,7 +183,7 @@ extension Model {
     }
 
     func collectMail(_ box: Mailbox, using service: Service, older: Bool = false) async throws -> MailBatch {
-        try await service.syncMail(previous: box, known: db.gmailThreadIDs(for: box), older: older)
+        try await service.syncMail(previous: box, in: db, older: older)
     }
 
     private func apply(_ batch: MailBatch?, to connection: Connection, mode: SyncMode) throws {
@@ -209,35 +214,9 @@ extension Model {
                 notify("Importing Gmail · \(mailbox.remaining) threads remaining")
             } else if mailbox.loadingRecent {
                 notify(mailbox.importDescription)
-            } else if !db.hasGmailArchives(for: mailbox.id) {
+            } else if !db.hasGmailChanges(for: mailbox.id) {
                 notify("\(accountName(mailbox.id)) is up to date")
             }
-        }
-    }
-
-    func markMail(_ item: Item, thread: String, read: Bool) {
-        guard !item.sample, let connection = db.mailbox(for: item.mailAccount)?.id, !syncing.contains(connection),
-            case .gmail(let current, _, _, _) = item.destination, current == thread
-        else {
-            error = "Wait for Gmail to finish syncing and try again."
-            return
-        }
-        syncing.insert(connection)
-        Task {
-            defer {
-                syncing.remove(connection)
-                startGmailArchives(connection)
-            }
-            do {
-                let credential = try await access.read(connection, true)
-                if let scopes = credential.scopes, !scopes.contains(GoogleAccess.mail) {
-                    throw Problem("Reconnect Gmail to allow read status changes.")
-                }
-                let service = Service(token: try await credential.access(), transport: access.transport)
-                try await service.setMailRead(read, thread: thread)
-                edit(item.id) { setReadStatus(&$0, read: read) }
-                notify(read ? "Marked read in Gmail" : "Marked unread in Gmail")
-            } catch { self.error = error.localizedDescription }
         }
     }
 

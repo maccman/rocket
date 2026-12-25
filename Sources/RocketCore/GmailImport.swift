@@ -10,15 +10,17 @@ struct GmailImport {
     private let processed: Int
     private let older: Bool
     private let historical: Set<String>
-    private let starredOnly: Set<String>
+    private let markedOnly: Set<String>
+    private let restoredOnly: Set<String>
     private let arrivals: [String: Set<String>]
     private let sent: [String: Set<String>]
 
-    init(changes: GmailChanges, listedStars: [String], pending: Mailbox.Pending?, known: Set<String>, limit: Int) {
-        // Live changes jump the queue. An overlapping star listing must not
-        // turn a previously queued delivery into a conditional star import.
+    init(changes: GmailDelta, listedMarkers: [String], pending: Mailbox.Pending?, known: Set<String>, limit: Int) {
+        // A star or Rocket label listing must not turn a previously queued
+        // delivery into a conditional import.
         let queued = pending?.ids ?? []
-        let ordered = changes.ids.sorted() + changes.starred.sorted() + queued + listedStars
+        let ordered =
+            changes.ids.sorted() + changes.restored.sorted() + changes.marked.sorted() + queued + listedMarkers
         var seen = Set<String>()
         let queue = ordered.filter { seen.insert($0).inserted }
         self.limit = limit
@@ -28,8 +30,9 @@ struct GmailImport {
         processed = (pending?.processed ?? 0) + ids.count
         older = pending?.older == true
         historical = older ? Set(queued).subtracting(known) : []
-        let newStars = changes.starred.union(listedStars).subtracting(queued)
-        starredOnly = (pending?.starredOnly ?? []).union(newStars).subtracting(changes.ids)
+        let newMarkers = changes.marked.union(listedMarkers).subtracting(queued)
+        restoredOnly = (pending?.restoredOnly ?? []).union(changes.restored).subtracting(changes.ids)
+        markedOnly = (pending?.starredOnly ?? []).union(newMarkers).subtracting(changes.ids).subtracting(restoredOnly)
         arrivals = (pending?.arrivals ?? [:]).merging(changes.arrivals) { $0.union($1) }
         sent = (pending?.sent ?? [:]).merging(changes.sent) { $0.union($1) }
     }
@@ -39,10 +42,12 @@ struct GmailImport {
         // Message IDs must travel with queued threads across a restart.
         let incoming = arrivals.filter { !ids.contains($0.key) }
         let outgoing = sent.filter { !ids.contains($0.key) }
-        let stars = starredOnly.subtracting(ids)
+        let markers = markedOnly.subtracting(ids)
+        let restored = restoredOnly.subtracting(ids)
         return .init(
             ids: remaining, initial: older, arrivals: incoming, sent: outgoing.isEmpty ? nil : outgoing,
-            starredOnly: stars.isEmpty ? nil : stars, older: older, processed: processed,
+            starredOnly: markers.isEmpty ? nil : markers, restoredOnly: restored.isEmpty ? nil : restored,
+            older: older, processed: processed,
             nextBatch: Self.nextDownload(after: limit, started: started))
     }
 
@@ -53,12 +58,17 @@ struct GmailImport {
 
     /// A label change or different revision is not a delivery. Confirm the
     /// exact message first, even if it also appeared in a background listing.
-    func resolve(_ items: [Item], recent: Set<String>) -> (items: [Item], arrivals: Set<String>) {
+    func resolve(_ items: [Item], recent: Set<String>, labels: GmailLabels = .init()) -> (
+        items: [Item], arrivals: Set<String>
+    ) {
         var delivered = Set<String>()
         let resolved = items.compactMap { item -> Item? in
             guard case .gmail(let id, _, _, _) = item.destination else { return item }
             let messages = item.posts.last?.mine == true ? sent[id] : arrivals[id]
-            if messages?.contains(item.revision) == true {
+            let latest = item.posts.last
+            if messages?.contains(item.revision) == true,
+                latest?.mine == true || latest?.mail?.hints?.inbox == true
+            {
                 delivered.insert(item.id)
                 return item
             }
@@ -71,10 +81,13 @@ struct GmailImport {
                     guard item.posts.contains(where: { $0.mine }) else { return nil }
                     item.historyOnly = true
                 }
-            } else if starredOnly.contains(id), !known.contains(id) {
-                guard item.hasStarInInbox else { return nil }
+            } else if restoredOnly.contains(id), !known.contains(id), !historical.contains(id) {
+                guard item.posts.contains(where: { $0.mail?.hints?.inbox == true }) else { return nil }
                 item.initialGmailImport = true
-            } else if historical.contains(id), !item.hasStarInInbox {
+            } else if markedOnly.contains(id), !known.contains(id) {
+                guard item.hasInboxMarker(labels) else { return nil }
+                item.initialGmailImport = true
+            } else if historical.contains(id), !item.hasInboxMarker(labels) {
                 item.historyOnly = true
             }
             return item

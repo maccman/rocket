@@ -5,6 +5,7 @@ package struct MailBatch: Sendable {
     package var items: [Item]
     package var initial: Bool
     package var arrivals: Set<String> = []
+    package var unavailable: Set<String> = []
     package var historyExpired = false
     // A failed background request must not discard already fetched live mail.
     package var recentError: (any Error)?
@@ -23,38 +24,66 @@ extension Service {
     package func pollMail(_ previous: Mailbox, in inbox: Inbox) async throws -> MailBatch? {
         let profile = try await mailProfile(checking: previous)
         if profile.cursor == previous.cursor, !previous.importing, previous.starredInboxListed == true,
-            previous.recentHistory != nil
+            previous.recentHistory != nil, previous.rocketLabels?.snoozes != nil
         {
             return nil
         }
         return try await syncMail(
-            profile: profile, previous: previous, known: inbox.gmailThreadIDs(for: previous), older: false)
+            profile: profile, previous: previous, known: inbox.gmailThreadIDs(for: previous), older: false, inbox: inbox
+        )
     }
 
-    package func syncMail(previous: Mailbox?, known: Set<String>, older: Bool = false) async throws -> MailBatch {
+    package func syncMail(previous: Mailbox, in inbox: Inbox, older: Bool = false) async throws -> MailBatch {
+        try await syncMail(previous: previous, known: inbox.gmailThreadIDs(for: previous), older: older, inbox: inbox)
+    }
+
+    func syncMail(previous: Mailbox?, known: Set<String>, older: Bool = false, inbox: Inbox = .init()) async throws
+        -> MailBatch
+    {
         let profile = try await mailProfile(checking: previous)
-        return try await syncMail(profile: profile, previous: previous, known: known, older: older)
+        return try await syncMail(profile: profile, previous: previous, known: known, older: older, inbox: inbox)
     }
 
-    private func syncMail(profile: Mailbox, previous: Mailbox?, known: Set<String>, older: Bool) async throws
+    private func syncMail(profile: Mailbox, previous: Mailbox?, known: Set<String>, older: Bool, inbox: Inbox)
+        async throws
         -> MailBatch
     {
         let previous = previous?.withoutAutomaticHistory(known: known)
         var mailbox = profile
         mailbox.starredInboxListed = previous?.starredInboxListed
+        mailbox.rocketLabels = previous?.rocketLabels
         mailbox.recentHistory = previous?.recentHistory
         mailbox.recoveryStart = previous?.recoveryStart
         mailbox.historyStart = previous?.earliest ?? mailbox.syncedAt
         if older { return try await earlierMail(mailbox, previous: previous, known: known) }
 
         let connecting = previous?.preparing ?? true
-        let (delta, expired) = try await liveChanges(previous: previous, mailbox: &mailbox, known: known)
-        var stars: [String] = []
+        let live = try await liveChanges(previous: previous, mailbox: &mailbox, known: known)
+        var delta = live.changes
+        let expired = live.expired
+        // Older builds ignored Move to Inbox for uncached threads. Repair
+        // that gap once for accounts that already finished their recent pass.
+        let upgrading = !connecting && mailbox.rocketLabels == nil && mailbox.recentHistory?.ids?.isEmpty == true
+        if let previous, expired || upgrading {
+            delta.restored.formUnion(try await recoverInbox(previous, in: inbox, until: mailbox.syncedAt))
+        }
+        var markers: [String] = []
         if connecting || mailbox.starredInboxListed != true || expired {
-            stars = try await listThreads(labels: ["INBOX", "STARRED"])
+            markers = try await listThreads(labels: ["INBOX", "STARRED"])
             mailbox.starredInboxListed = true
         }
-        // Keep the newest 20 intact and include a small first batch of older stars.
+        // Look up the account's IDs once and again when another device
+        // introduces a new label. An idle poll still needs only the profile.
+        let listMarkers = connecting || mailbox.rocketLabels?.snoozes == nil || expired
+        if listMarkers || !delta.addedLabels.isEmpty {
+            let labels = try await gmailLabels(previous: mailbox.rocketLabels)
+            mailbox.rocketLabels = labels
+            for id in labels.inboxMarkers(at: .now) {
+                if listMarkers { markers += try await listThreads(labels: ["INBOX", id]) }
+                if let added = delta.addedLabels[id] { delta.marked.formUnion(added) }
+            }
+        }
+        // Keep the newest 20 intact and include a small first batch of marked mail.
         let limit: Int
         if connecting {
             limit = Self.initialInboxSize + Self.continuationSize
@@ -62,14 +91,16 @@ extension Service {
             limit = previous?.pending == nil && !mailbox.loadingRecent ? Self.mailBatchSize : Self.continuationSize
         }
         let plan = GmailImport(
-            changes: delta, listedStars: stars, pending: previous?.pending, known: known, limit: limit)
+            changes: delta, listedMarkers: markers, pending: previous?.pending, known: known, limit: limit)
         let started = Date.now
         let items = try await fetchThreads(ids: plan.ids, mailbox: mailbox)
         let loadingOlder = previous?.loadingOlder == true
         var batch = MailBatch(
             mailbox: mailbox, items: items, initial: connecting || loadingOlder, historyExpired: expired)
+        batch.unavailable = Set(plan.ids.intersection(known).map(mailbox.threadID)).subtracting(items.map(\.id))
         let recent = try await includeRecentMail(in: &batch, plan: plan, started: started)
-        (batch.items, batch.arrivals) = plan.resolve(batch.items, recent: recent)
+        (batch.items, batch.arrivals) = plan.resolve(
+            batch.items, recent: recent, labels: mailbox.rocketLabels ?? GmailLabels())
         batch.mailbox.pending = plan.checkpoint(started: started)
         // Make the first page usable before scheduling the one-time recent pass.
         if mailbox.recentHistory == nil, !loadingOlder {
@@ -115,7 +146,7 @@ extension Service {
     }
 
     private func liveChanges(previous: Mailbox?, mailbox: inout Mailbox, known: Set<String>) async throws
-        -> (changes: GmailChanges, expired: Bool)
+        -> (changes: GmailDelta, expired: Bool)
     {
         guard let previous, !previous.preparing else {
             // Replay deliveries during sign-in from the original profile cursor.
@@ -125,17 +156,18 @@ extension Service {
             } else {
                 mailbox.historyStart = mailbox.syncedAt
             }
-            return (try await GmailChanges(cursor: mailbox.cursor, ids: recentInbox()), false)
+            return (try await GmailDelta(cursor: mailbox.cursor, ids: recentInbox()), false)
         }
         do {
             let delta = try await changes(previous.cursor, known: known)
             mailbox.cursor = delta.cursor
             return (delta, false)
         } catch MailError.missing {
-            // Refresh stars after a gap. Recover other mail only on explicit request.
+            // Preserve the gap for explicit older mail recovery, even when
+            // the recent Inbox can be reconciled automatically.
             mailbox.recoveryStart = previous.recoveryStart ?? previous.syncedAt
             mailbox.historyStart = mailbox.syncedAt
-            return (GmailChanges(cursor: mailbox.cursor), true)
+            return (GmailDelta(cursor: mailbox.cursor), true)
         }
     }
 
@@ -162,7 +194,9 @@ extension Service {
         }
         var items = try await fetchThreads(ids: Set(ids.prefix(Self.mailBatchSize)), mailbox: mailbox)
         for i in items.indices {
-            if case .gmail(let id, _, _, _) = items[i].destination, !known.contains(id), !items[i].hasStarInInbox {
+            if case .gmail(let id, _, _, _) = items[i].destination, !known.contains(id),
+                !items[i].hasInboxMarker(mailbox.rocketLabels ?? GmailLabels())
+            {
                 items[i].historyOnly = true
             }
         }

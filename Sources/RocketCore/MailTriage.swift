@@ -10,6 +10,8 @@ struct MailHints: Codable, Equatable, Sendable {
     var inbox: Bool?
     var unread: Bool?
     var unsubscribe: Bool?
+    var labelIDs: Set<String>?
+    var snoozedUntil: Date?
 }
 
 /// Retain the old keyword routes so existing inboxes still decode. New mail
@@ -73,7 +75,12 @@ extension Item {
     mutating func refreshMailMetadata(from incoming: Item) {
         let latest = Dictionary(incoming.posts.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
         for i in posts.indices {
-            guard let post = latest[posts[i].id], let mail = post.mail else { continue }
+            guard let post = latest[posts[i].id], let mail = post.mail else {
+                // Keep the local transcript, but ignore labels of messages
+                // no longer present in the fetched thread.
+                posts[i].clearGmailLabels()
+                continue
+            }
             // A parser upgrade can separate an attachment from cached body text
             // or uncover a passcode. Never clear a previously detected header.
             if i == posts.indices.last, !post.mine, post.id == incoming.posts.last?.id {

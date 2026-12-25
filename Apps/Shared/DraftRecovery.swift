@@ -60,7 +60,7 @@ extension Model {
             defer {
                 delivery = nil
                 syncing.remove(connection)
-                startGmailArchives(connection)
+                startGmailChanges(connection)
             }
             do {
                 let service = try await access.service(for: connection)

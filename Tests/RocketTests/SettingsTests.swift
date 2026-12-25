@@ -357,7 +357,7 @@ private final class AccountFixture: Sendable {
                     let email = header == "Bearer wrong" ? "other@example.org" : mailbox.email
                     return Data(#"{"emailAddress":"\#(email)","historyId":"101"}"#.utf8)
                 case "history": return Data(#"{"historyId":"101"}"#.utf8)
-                case "threads": return Data("{}".utf8)
+                case "threads", "labels": return Data("{}".utf8)
                 default: throw Problem("Unexpected request")
                 }
             })
