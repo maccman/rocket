@@ -320,27 +320,30 @@ extension Model {
         decisions.cancel(id: current.id)
         if let rule { db.rules.append(rule) }
         let change = db.gmailArchiveChange(for: current, to: bucket)
-        let reopenUnread = change?.archiving == false && !db.gmailUnreadIDs(for: current).isEmpty
+        let snooze =
+            bucket == .later || current.bucket == .later
+            ? db.gmailSnoozeChange(for: current, until: until) : nil
+        let reopenUnread =
+            (change?.archiving == false || (snooze != nil && bucket == .needs))
+            && !db.gmailUnreadIDs(for: current).isEmpty
         var undo = undoableEdit(
             current, removingRule: rule?.id, fields: \.bucket, \.wake, \.priority, \.reason,
             \.historyOnly, \.priorityOverride, \.pinned, \.unread, \.archivedGmailIDs
         ) {
-            $0.move(to: bucket, until: until)
+            $0.move(to: bucket, until: snooze?.wake ?? until)
             if let change { $0.archivedGmailIDs = change.archiving ? change.messages : nil }
             if reopenUnread { $0.unread = true }
         }
-        if let change {
-            var changes = [change]
-            if change.archiving {
-                if current.pinned == true, let unpin = db.gmailPinChange(for: current, pinned: false) {
-                    changes.append(unpin)
-                }
-                if current.priorityOverride != nil, let clear = db.gmailPriorityChange(for: current, to: nil) {
-                    changes.append(clear)
-                }
+        var changes = [change, snooze].compactMap { $0 }
+        if change?.archiving == true {
+            if current.pinned == true, let unpin = db.gmailPinChange(for: current, pinned: false) {
+                changes.append(unpin)
             }
-            syncChanges(changes, undo: &undo)
+            if current.priorityOverride != nil, let clear = db.gmailPriorityChange(for: current, to: nil) {
+                changes.append(clear)
+            }
         }
+        syncChanges(changes, undo: &undo)
         return undo
     }
 

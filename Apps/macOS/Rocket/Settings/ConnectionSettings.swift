@@ -224,7 +224,7 @@ private struct AccountSheet: View {
             }
             if setup.oauth {
                 Text(
-                    "Rocket can read, archive and send email. Opening unread mail marks it read in Gmail. Rocket uses Gmail labels to sync pins and manual Priority choices. You have five seconds to undo a send. Google Contacts provides names, photos and address suggestions. Other contacts adds photos of unsaved senders. Both contact permissions are optional and read-only."
+                    "Rocket can read, archive and send email. Opening unread mail marks it read in Gmail. Rocket uses Gmail labels to sync pins, snoozes and manual Priority choices. You have five seconds to undo a send. Google Contacts provides names, photos and address suggestions. Other contacts adds photos of unsaved senders. Both contact permissions are optional and read-only."
                 )
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }

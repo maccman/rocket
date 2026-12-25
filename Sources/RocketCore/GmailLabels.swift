@@ -1,7 +1,6 @@
 import Foundation
 
-/// Names are shared across installations. Gmail assigns different IDs in each
-/// mailbox. Only these three user labels belong to Rocket.
+/// Names are shared across installations. Gmail assigns IDs per mailbox.
 enum RocketLabel: String, Codable, CaseIterable, Sendable {
     case pinned = "Rocket/Pinned"
     case priority = "Rocket/Priority"
@@ -10,6 +9,10 @@ enum RocketLabel: String, Codable, CaseIterable, Sendable {
 
 struct GmailLabels: Codable, Sendable, Equatable {
     private var ids = [RocketLabel: String]()
+    // nil on installations that have never listed timestamp labels.
+    private(set) var snoozes: [String: Date]? = [:]
+    // Only the installation that created a timestamp label may retire it.
+    private var createdSnoozes: Set<String>?
 
     static func isCustom(_ id: String) -> Bool {
         !id.isEmpty && !id.hasPrefix("CATEGORY_")
@@ -18,12 +21,42 @@ struct GmailLabels: Codable, Sendable, Equatable {
 
     init() {}
 
-    init(_ response: JSON) {
+    init(_ response: JSON, previous: Self? = nil) {
         for label in response["labels"].items where label["type"].text == "user" {
-            guard let marker = RocketLabel(rawValue: label["name"].text) else { continue }
             let id = label["id"].text
-            if Self.isCustom(id) { ids[marker] = id }
+            guard Self.isCustom(id) else { continue }
+            let name = label["name"].text
+            let owned =
+                previous?.createdSnoozes?.contains(id) == true
+                && previous?.snoozes?[id].map(Self.snoozeName) == name
+            record(id, name: name, createdHere: owned)
         }
+    }
+
+    private static let prefix = "Rocket/Snoozed/"
+    private static let utc = Date.ISO8601FormatStyle(timeSeparator: .omitted)
+
+    static func snoozeName(_ date: Date) -> String { prefix + utc.format(date) }
+
+    mutating func record(_ id: String, name: String, createdHere: Bool) {
+        if let marker = RocketLabel(rawValue: name) {
+            ids[marker] = id
+        } else if name.hasPrefix(Self.prefix),
+            let date = try? Self.utc.parse(String(name.dropFirst(Self.prefix.count))),
+            Self.snoozeName(date) == name
+        {
+            // Exact round trip excludes malformed dates, offsets and other user labels.
+            snoozes?[id] = date
+            if createdHere {
+                if createdSnoozes == nil { createdSnoozes = [] }
+                createdSnoozes?.insert(id)
+            }
+        }
+    }
+
+    func id(named name: String) -> String? {
+        if let marker = RocketLabel(rawValue: name) { return ids[marker] }
+        return snoozes?.first { Self.snoozeName($0.value) == name }?.key
     }
 
     subscript(_ marker: RocketLabel) -> String? {
@@ -32,6 +65,43 @@ struct GmailLabels: Codable, Sendable, Equatable {
     }
 
     var all: [String] { RocketLabel.allCases.compactMap { ids[$0] } }
+
+    func inboxMarkers(at now: Date) -> [String] {
+        all + (snoozes?.compactMap { $0.value > now ? $0.key : nil }.sorted() ?? [])
+    }
+
+    /// Gmail has a finite label quota. After a successful snooze, reclaim at
+    /// most two of our own labels that have been expired for at least a day.
+    /// Wake never depends on cleanup. Deleting a label also detaches it from
+    /// every message, so recheck the exact name, ID and visibility first.
+    mutating func retireExpired(
+        using service: Service, now: Date, stillPending: @Sendable () async -> Bool
+    ) async {
+        guard let createdSnoozes, let dates = snoozes else { return }
+        let expired = dates.filter { createdSnoozes.contains($0.key) && $0.value <= now.addingTimeInterval(-86400) }
+        for (id, date) in expired.sorted(by: { $0.value < $1.value }).prefix(2) {
+            guard !Task.isCancelled, await stillPending() else { return }
+            guard id.wholeMatch(of: /Label_[0-9]+/) != nil else { continue }
+            let endpoint = Service.google + "/labels/" + id
+            do {
+                let label = try await service.request(endpoint)
+                guard label["id"].text == id, label["type"].text == "user",
+                    label["name"].text == Self.snoozeName(date),
+                    label["labelListVisibility"].text == "labelHide", label["messageListVisibility"].text == "hide"
+                else {
+                    self.createdSnoozes?.remove(id)
+                    continue
+                }
+                guard !Task.isCancelled, await stillPending() else { return }
+                _ = try await service.fetch(endpoint, method: "DELETE")
+                self.createdSnoozes?.remove(id)
+                snoozes?[id] = nil
+            } catch {
+                // Do not retry a successful snooze because optional cleanup failed.
+                return
+            }
+        }
+    }
 
     func pinned(in item: Item) -> [String] {
         guard let id = ids[.pinned] else { return [] }
@@ -47,55 +117,79 @@ struct GmailLabels: Codable, Sendable, Equatable {
 }
 
 extension Item {
+    // A reply does not inherit its parent's Gmail labels. Keep snoozing the
+    // whole conversation, even when only an earlier message has the marker.
+    var gmailWake: Date? { posts.compactMap { $0.mail?.hints?.snoozedUntil }.max() }
+
     func hasInboxMarker(_ labels: GmailLabels) -> Bool {
         posts.contains { $0.mail?.hints?.inbox == true }
-            && (hasGmailStar || !labels.pinned(in: self).isEmpty || labels.priority(in: self) != nil)
+            && (hasGmailStar || !labels.pinned(in: self).isEmpty || labels.priority(in: self) != nil
+                || (gmailWake ?? .distantPast) > .now)
     }
 }
 
 extension Service {
-    func gmailLabels() async throws -> GmailLabels {
-        try await GmailLabels(request(Self.google + "/labels", parameters: ["fields": "labels(id,name,type)"]))
+    func gmailLabels(previous: GmailLabels?) async throws -> GmailLabels {
+        try await GmailLabels(
+            request(Self.google + "/labels", parameters: ["fields": "labels(id,name,type)"]), previous: previous)
     }
 
     /// Only an explicit action creates a missing label. Resolve by name again
     /// if another installation created the same label between list and create.
-    private func ensure(_ marker: RocketLabel, in existing: GmailLabels) async throws -> GmailLabels {
-        guard existing[marker] == nil else { return existing }
+    private func ensure(_ name: String, in existing: GmailLabels) async throws -> GmailLabels {
+        guard existing.id(named: name) == nil else { return existing }
         do {
             let response = try await request(
                 Self.google + "/labels",
-                body: ["name": marker.rawValue, "labelListVisibility": "labelHide", "messageListVisibility": "hide"])
+                body: ["name": name, "labelListVisibility": "labelHide", "messageListVisibility": "hide"])
             var labels = existing
             let id = try response.required("id")
             guard GmailLabels.isCustom(id) else { throw Problem("Invalid Gmail label.") }
-            labels[marker] = id
+            labels.record(id, name: name, createdHere: true)
             return labels
         } catch let error as Problem {
-            let refreshed = try await gmailLabels()
-            guard refreshed[marker] != nil else { throw error }
+            let refreshed = try await gmailLabels(previous: existing)
+            guard refreshed.id(named: name) != nil else { throw error }
             return refreshed
         }
     }
 
     package func applyGmailChange(
-        _ change: GmailChange, stillPending: @Sendable () async -> Bool
+        _ change: GmailChange, mailbox: Mailbox, stillPending: @Sendable () async -> Bool
     ) async throws -> GmailChangeResult? {
+        guard mailbox.id == change.connection else { throw Problem("Gmail account changed.") }
         // Verify the current names before writing. Never modify a renamed label.
         var labels: GmailLabels?
-        if change.field == .pin || change.field == .priority {
+        if change.field == .pin || change.field == .priority || change.field == .snooze {
             try validateGmailIDs(change.messages)
-            let current = try await gmailLabels()
-            if let marker = change.marker {
+            let current = try await gmailLabels(previous: mailbox.rocketLabels)
+            if let name = change.markerName {
                 guard await stillPending() else { return nil }
-                labels = try await ensure(marker, in: current)
+                labels = try await ensure(name, in: current)
             } else {
                 labels = current
             }
         }
         guard await stillPending() else { return nil }
-        let (add, remove) = change.ids(in: labels ?? GmailLabels())
+        let (add, candidates) = change.ids(in: labels ?? GmailLabels())
+        var remove = candidates
+        if change.field == .snooze, !candidates.isEmpty, let id = change.messages.first {
+            // Another device may have changed the deadline while we were offline.
+            // Replace only Rocket timestamps actually on this message, in one modify.
+            do {
+                let message = try await request(
+                    Self.google + "/messages/" + id, parameters: ["format": "minimal", "fields": "labelIds"])
+                let attached = Set(message["labelIds"].items.map(\.text))
+                remove = candidates.filter(attached.contains).sorted()
+            } catch MailError.missing {
+                return GmailChangeResult(missing: [id], labels: labels)
+            }
+            guard await stillPending() else { return nil }
+        }
         let missing = try await modifyLabels(messages: change.messages, add: add, remove: remove)
+        if change.field == .snooze, !add.isEmpty, missing.isEmpty {
+            await labels?.retireExpired(using: self, now: .now, stillPending: stillPending)
+        }
         return GmailChangeResult(missing: missing, labels: labels)
     }
 }

@@ -11,6 +11,7 @@ struct MailHints: Codable, Equatable, Sendable {
     var unread: Bool?
     var unsubscribe: Bool?
     var labelIDs: Set<String>?
+    var snoozedUntil: Date?
 }
 
 /// Retain the old keyword routes so existing inboxes still decode. New mail

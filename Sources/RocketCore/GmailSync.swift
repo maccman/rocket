@@ -24,7 +24,7 @@ extension Service {
     package func pollMail(_ previous: Mailbox, in inbox: Inbox) async throws -> MailBatch? {
         let profile = try await mailProfile(checking: previous)
         if profile.cursor == previous.cursor, !previous.importing, previous.starredInboxListed == true,
-            previous.recentHistory != nil, previous.rocketLabels != nil
+            previous.recentHistory != nil, previous.rocketLabels?.snoozes != nil
         {
             return nil
         }
@@ -74,11 +74,11 @@ extension Service {
         }
         // Look up the account's IDs once and again when another device
         // introduces a new label. An idle poll still needs only the profile.
-        let listMarkers = connecting || mailbox.rocketLabels == nil || expired
+        let listMarkers = connecting || mailbox.rocketLabels?.snoozes == nil || expired
         if listMarkers || !delta.addedLabels.isEmpty {
-            let labels = try await gmailLabels()
+            let labels = try await gmailLabels(previous: mailbox.rocketLabels)
             mailbox.rocketLabels = labels
-            for id in labels.all {
+            for id in labels.inboxMarkers(at: .now) {
                 if listMarkers { markers += try await listThreads(labels: ["INBOX", id]) }
                 if let added = delta.addedLabels[id] { delta.marked.formUnion(added) }
             }

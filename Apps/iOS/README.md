@@ -53,7 +53,7 @@ The app derives both the client ID and the callback scheme from the same build s
 ## On this device
 
 - In **Priority**, tap the filter button and turn on **Newest first** to sort by date. Turn it off to sort by importance. Rocket remembers your sort order and whether you chose **Priority** or **All** on this device.
-- Archive, Move to Inbox and read status [sync through Gmail](../../docs/CONNECTIONS.md#what-syncs-through-gmail) across iPhone, iPad and Mac. Opening unread mail in Inbox marks it read in Gmail. Rocket uses Gmail labels for pins and manual Priority choices. Snoozes, learning, rules, drafts, notes and people stay on this device.
+- Archive, Move to Inbox and read status [sync through Gmail](../../docs/CONNECTIONS.md#what-syncs-through-gmail) across iPhone, iPad and Mac. Opening unread mail in Inbox marks it read in Gmail. Rocket uses Gmail labels for pins, snoozes and manual Priority choices. Snoozing leaves the conversation in Gmail’s Inbox. Learning, rules, drafts, notes and people stay on this device.
 - Rocket stores the local mailbox in Application Support and excludes it from backup. Keychain holds account credentials and optional provider keys.
 - Pull down to check for mail manually. **Settings → Accounts** lets you pause sync, load older mail or remove a local account. Disconnecting deletes that account’s downloaded mail and unsent drafts on this device.
 - **Send** gives you five seconds to undo. Rocket requests [time to finish an explicit delivery](https://developer.apple.com/documentation/uikit/extending-your-app-s-background-execution-time) if you leave the app. If delivery is uncertain, open **Drafts → Check Sent** before trying again. Relaunching never submits an unsent draft automatically.

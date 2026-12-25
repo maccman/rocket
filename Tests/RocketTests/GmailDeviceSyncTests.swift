@@ -89,6 +89,11 @@ private actor SharedGmail {
             let found = !filters.isEmpty && filters.allSatisfy { id in messages.contains { $0.contains(id) } }
             return try json(["threads": found ? [["id": "project"]] : []])
         case "project": return try json(["id": "project", "messages": messages.indices.map(message)])
+        case let id
+        where request.httpMethod == "GET" && url.deletingLastPathComponent().lastPathComponent == "messages":
+            let i = try #require(messages.indices.first { "m\($0)" == id })
+            #expect(query.contains(URLQueryItem(name: "format", value: "minimal")))
+            return try json(["labelIds": Array(messages[i])])
         case "labels" where request.httpMethod == "GET":
             return try json(["labels": labels.map { ["name": $0.value, "id": $0.key, "type": "user"] }])
         case "labels":
@@ -135,6 +140,104 @@ private actor SharedGmail {
         try await waitForSync(model)
         try #require(model.issues.isEmpty && model.db.items.count == 1)
         return model.db.items[0]
+    }
+}
+
+@Test @MainActor func gmailSnoozeRoundTripsAcrossDevicesAndLeavesGmailInboxIntact() async throws {
+    let gmail = SharedGmail()
+    let tomorrow = Date(timeIntervalSince1970: ceil(Date.now.timeIntervalSince1970) + 86400)
+    let later = tomorrow.addingTimeInterval(3600)
+    let original: Set<String> = ["INBOX", "UNREAD", "Billing", "STARRED", "Rocket/Pinned"]
+    await gmail.set("STARRED", add: true)
+    try await withInbox(access: gmail.access) { phone in
+        let item = try await gmail.connect(phone)
+        phone.togglePin(item)
+        try await waitForSync(phone)
+        await gmail.raceLabelCreation()
+        phone.snooze(item, until: tomorrow.addingTimeInterval(-0.25))
+        try await waitForSync(phone)
+        #expect(phone.lookup(item.id)?.wake == tomorrow && phone.badgeUnread == 0)
+        #expect(await gmail.labels(on: 0) == original.union([GmailLabels.snoozeName(tomorrow)]))
+        try await withInbox(access: gmail.access) { mac in
+            let copy = try await gmail.connect(mac)
+            #expect(copy.wake == tomorrow && copy.bucket == .later && copy.pinned == true)
+            #expect(mac.rows.isEmpty && mac.badgeUnread == 0 && mac.db.pendingGmailChanges == nil)
+            mac.snooze(copy, until: later)
+            try await waitForSync(mac)
+            #expect(await gmail.labels(on: 0) == original.union([GmailLabels.snoozeName(later)]))
+            #expect(try await gmail.sync(phone).wake == later)
+            mac.undo()
+            try await waitForSync(mac)
+            #expect(try await gmail.sync(phone).wake == tomorrow)
+            #expect(await gmail.labels(on: 0) == original.union([GmailLabels.snoozeName(tomorrow)]))
+
+            await gmail.reply()
+            let reply = try await gmail.sync(phone)
+            #expect(reply.revision == "m1" && reply.bucket == .later && reply.wake == tomorrow && !reply.unread)
+            #expect(await gmail.labels(on: 1) == ["INBOX", "UNREAD"])
+            phone.move(reply, to: .needs)
+            try await waitForSync(phone)
+            let returned = try await gmail.sync(mac)
+            #expect(returned.inInbox && returned.unread && returned.wake == nil && returned.pinned == true)
+            #expect(await gmail.labels(on: 0) == original)
+            #expect(await gmail.writes == 5)
+        }
+    }
+}
+
+@Test @MainActor func activeSnoozesImportBeyondFirstPageAndWakeOfflineWithoutWritingGmail() async throws {
+    let gmail = SharedGmail()
+    let deadline = Date(timeIntervalSince1970: ceil(Date.now.timeIntervalSince1970) + 600)
+    try await withInbox(access: gmail.access) { phone in
+        let item = try await gmail.connect(phone)
+        phone.snooze(item, until: deadline)
+        try await waitForSync(phone)
+        await gmail.moveBeyondFirstPage()
+        try await withInbox(access: gmail.access) { mac in
+            let copy = try await gmail.connect(mac)
+            #expect(copy.initialGmailImport == true && copy.confirmedArrival != true)
+            #expect(copy.bucket == .later && copy.wake == deadline)
+            for model in [phone, mac] {
+                model.toggleSync(try #require(model.db.connections.first))
+                #expect(model.nextRefresh == deadline)
+                model.db.wakeDue(deadline.addingTimeInterval(-0.01))
+                #expect(model.db.items[0].bucket == .later)
+                model.db.wakeDue(deadline)
+                #expect(model.db.items[0].inInbox && model.db.items[0].unread && model.nextRefresh == nil)
+                #expect(model.db.pendingGmailChanges?.isEmpty != false)
+            }
+            #expect(await gmail.writes == 1)
+        }
+    }
+}
+
+@Test @MainActor func snoozeQueueCoalescesOfflineAndGmailArchiveWinsOverTheWakeTime() async throws {
+    let gmail = SharedGmail()
+    try await withInbox(access: gmail.access) { phone in
+        let item = try await gmail.connect(phone)
+        let box = try #require(phone.db.connections.first)
+        phone.toggleSync(box)
+        let first = Date.now.addingTimeInterval(300)
+        let second = Date(timeIntervalSince1970: ceil(first.timeIntervalSince1970) + 1800)
+        phone.snooze(item, until: first)
+        phone.undo()
+        #expect(phone.db.pendingGmailChanges?.isEmpty == true)
+        phone.snooze(item, until: first)
+        phone.snooze(try #require(phone.lookup(item.id)), until: second)
+        try phone.store.save(phone.db)
+        phone.db = try phone.store.load()
+        #expect(phone.db.pendingGmailChanges?.map(\.wake) == [second])
+        #expect(await gmail.writes == 0)
+        phone.toggleSync(box)
+        try await waitForSync(phone)
+        #expect(await gmail.writes == 1)
+        #expect(await gmail.labels(on: 0) == ["INBOX", "UNREAD", "Billing", GmailLabels.snoozeName(second)])
+        await gmail.set("INBOX", add: false)
+        let archived = try await gmail.sync(phone)
+        #expect(archived.bucket == .closed && archived.wake == nil && archived.archivedGmailIDs == ["m0"])
+        phone.db.wakeDue(second)
+        #expect(phone.db.items[0].bucket == .closed && phone.db.pendingGmailChanges?.isEmpty == true)
+        #expect(await gmail.writes == 1)
     }
 }
 

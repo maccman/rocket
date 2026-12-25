@@ -328,12 +328,15 @@ private let reopen = ["ids": ["first", "last"], "addLabelIds": ["INBOX"]]
 @Test @MainActor func gmailArchiveIgnoresLocalMovesAndStaleUndo() async throws {
     let gmail = ArchiveMailbox()
     try await gmail.withInbox { model, work in
+        model.toggleSync(gmail.box.id)
         model.snooze(work, until: Date.now.addingTimeInterval(3600))
         model.move(try #require(model.lookup(work.id)), to: .needs)
         model.move(work, to: .hidden)
         model.move(work, to: .inbox)
         model.toggleRead(work)
-        #expect(model.syncing.isEmpty && model.db.pendingGmailChanges == nil)
+        #expect(model.syncing.isEmpty && model.db.pendingGmailChanges?.isEmpty == true)
+        model.toggleSync(gmail.box.id)
+        try await waitForSync(model)
         model.move(work, to: .closed)
         try await waitForSync(model)
         model.mergeMail([try gmail.item(reply: true)])

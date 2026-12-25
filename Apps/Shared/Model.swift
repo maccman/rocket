@@ -312,6 +312,14 @@ struct ActionNotice: Identifiable {
     @ObservationIgnored private var positionsGeneration: Int?
     @ObservationIgnored private var cachedIndex: (generation: Int, value: ConversationIndex)?
     @ObservationIgnored private var cachedOverview: (generation: Int, clock: Date, value: InboxOverview)?
+    @ObservationIgnored private var cachedWake: (generation: Int, value: Date?)?
+
+    var nextWake: Date? {
+        if let cachedWake, cachedWake.generation == dbGeneration { return cachedWake.value }
+        let wake = db.items.lazy.filter { $0.bucket == .later }.compactMap(\.wake).min()
+        cachedWake = (dbGeneration, wake)
+        return wake
+    }
     @ObservationIgnored private var cachedList: CachedList?
 
     private struct CachedList {
@@ -526,6 +534,9 @@ struct ActionNotice: Identifiable {
 
     private func refresh(_ old: Item, at position: Int, previous: Int) {
         let item = db.items[position]
+        if cachedWake?.generation == previous, old.wake == item.wake, old.bucket == item.bucket {
+            cachedWake?.generation = dbGeneration
+        }
         if positionsGeneration == previous { positionsGeneration = dbGeneration }
         if cachedFocus?.generation == previous { cachedFocus?.generation = dbGeneration }
         // Never promote an index left behind by a bulk change (e.g. disconnect followed by an edit).

@@ -52,9 +52,10 @@ extension Service {
         let window = DateInterval(start: end.addingTimeInterval(-30 * 86400), end: end)
         var visible = Set(
             inbox.items.compactMap { item -> String? in
-                guard item.mailAccount == previous.email, item.inInbox,
+                let snoozed = (item.bucket == .later || item.reason == "Snooze ended") && item.gmailWake != nil
+                guard item.mailAccount == previous.email, item.inInbox || snoozed,
                     window.contains(item.date) || item.hasGmailStar || item.pinned == true
-                        || item.priorityOverride != nil,
+                        || item.priorityOverride != nil || snoozed,
                     case .gmail(let id, _, _, _) = item.destination
                 else { return nil }
                 return id

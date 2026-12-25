@@ -35,15 +35,18 @@ Connect the same Gmail account on your Mac, iPhone or iPad. Each device checks G
 - **Archive** and **Send & Archive** remove the messages from Gmail’s Inbox and leave them in **All Mail**. Archiving leaves their read status alone. **Undo** or **Reopen** restores the messages Rocket archived. Rocket also follows moves in Gmail. A conversation stays in Inbox while any message still has the `INBOX` label.
 - **Read status** follows Gmail’s `UNREAD` label. Opening an unread conversation or reading a new reply in the active window marks those messages read. **Mark as Unread** marks the latest incoming message. Changes apply to the messages you saw, so a reply that arrives while you’re offline keeps its own status. Opening a Search result leaves Gmail unchanged.
 - **Pin to Priority** uses `Rocket/Pinned` across replies. **Mark as Priority** and **Not Priority** use `Rocket/Priority` and `Rocket/Not Priority` on the current message. The next reply gets a fresh review. Rocket creates each [Gmail label](https://developers.google.com/workspace/gmail/api/guides/labels) the first time you need it and hides it from Gmail’s lists by default. Existing local choices stay on that device until you change them.
+- **Snooze** moves an Inbox conversation and its replies to **Later** in Rocket. Gmail keeps its Inbox, read and star labels. Changing the time, choosing **Unsnooze** or using **Undo** syncs the same way. An archive in Gmail takes precedence over a snooze.
 - **Stars** in Gmail bring an Inbox conversation into Priority unless you’ve marked it **Not Priority**. A pin takes precedence. Gmail’s Important label alone doesn’t qualify.
 
 Rocket saves pending changes on this device and retries them on sync. Resume a paused account or use **Sync Now** if you check mail manually. Reconnect older read/send-only accounts to allow changes. Disconnecting removes any unsynced changes for that account. Earlier archives and moves made by sorting rules or agents stay on this device.
 
-**Snooze** moves a conversation to **Later** on this device. Drafts, private notes, agent tags, rules, Priority learning and automatic sorting also stay on each device. These can still make the two views differ. Choose **All** to compare active conversations.
+Rocket stores the return time in a hidden Gmail label such as `Rocket/Snoozed/2026-12-26T170000Z` (17:00 UTC). Conversations due at the same instant reuse a label. Each device shows the local time. Once it has synced the snooze, it can return the conversation to Rocket’s Inbox unread even offline, or when you next open the app. This reminder leaves Gmail’s read status alone. Later snoozes let Rocket clean up hidden timestamp labels it created on that device once they are at least a day past due. Snoozes made before this update stay local until rescheduled.
+
+Drafts, private notes, agent tags, rules, Priority learning and automatic sorting stay on each device. These can still make the two views differ. Choose **All** to compare active conversations.
 
 ### Initial download
 
-When you connect a Gmail account, Rocket downloads the 20 newest Inbox conversations across all categories and Inbox conversations with stars or Rocket labels, regardless of age. Each conversation includes the full thread.
+When you connect a Gmail account, Rocket downloads the 20 newest Inbox conversations across all categories and Inbox conversations with stars, pins, manual Priority choices or active snoozes, regardless of age. Each conversation includes the full thread.
 
 Rocket then downloads missing conversations from the last 30 days of Inbox and Sent, newest first. Existing accounts start this one-time import on their next sync. Inbox mail appears in **All** and Sent-only conversations appear in Search. With Gmail triage enabled for Apple Intelligence or d3, each batch joins the local review queue. Outstanding requests from the last seven days can appear in Priority. You can also pin a conversation in **All** to put it in Priority. Importing older mail won’t trigger cloud triage or automatic drafting.
 

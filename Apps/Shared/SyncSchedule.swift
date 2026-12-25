@@ -51,7 +51,7 @@ extension Model {
 
     func tick() {
         clock = .now
-        if db.items.contains(where: { ($0.wake ?? .distantFuture) <= clock }) { db.wakeDue(clock) }
+        if let nextWake, nextWake <= clock { db.wakeDue(clock) }
     }
 
     func historyDeadline(_ connection: Connection) -> Date {
@@ -76,7 +76,8 @@ extension Model {
     }
 
     var nextRefresh: Date? {
-        db.connections.compactMap { nextSync($0) }.min()
+        let sync = db.connections.compactMap { nextSync($0) }.min()
+        return [sync, nextWake].compactMap { $0 }.min()
     }
 
     func waitForRefresh() async {
@@ -88,6 +89,7 @@ extension Model {
             } catch { return }
         }
         guard !Task.isCancelled else { return }
+        if let nextWake, nextWake <= .now { tick() }
         refresh(manual: false)
     }
 

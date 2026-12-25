@@ -461,10 +461,7 @@ package struct Inbox: Codable, Sendable {
 
     package mutating func wakeDue(_ now: Date) {
         for i in items.indices where items[i].bucket == .later && (items[i].wake ?? .distantFuture) <= now {
-            items[i].wake = nil
-            items[i].bucket = .needs
-            items[i].reason = "Snooze ended"
-            items[i].unread = true
+            items[i].endSnooze()
         }
     }
 
@@ -556,9 +553,16 @@ extension Item {
 }
 
 extension Item {
+    mutating func endSnooze() {
+        wake = nil
+        bucket = .needs
+        reason = "Snooze ended"
+        unread = true
+    }
+
     package mutating func move(to bucket: Bucket, until: Date? = nil) {
         self.historyOnly = nil
-        priorityOverride = nil
+        if bucket != .later && !(self.bucket == .later && bucket == .needs) { priorityOverride = nil }
         self.bucket = bucket
         if bucket == .closed || bucket.isFiltered { self.pinned = nil }
         self.wake = until

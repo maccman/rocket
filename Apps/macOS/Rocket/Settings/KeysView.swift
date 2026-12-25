@@ -115,7 +115,7 @@ struct KeysView: View {
                 }
             }.fixedSize(horizontal: false, vertical: true).padding(.vertical, 6)
             HStack {
-                Text("Archive, read status, pins and Priority choices sync through Gmail. Snooze stays on this Mac.")
+                Text("Archive, read status, pins, snoozes and Priority choices sync through Gmail.")
                     .font(.callout).foregroundStyle(
                         .secondary)
                 Spacer()

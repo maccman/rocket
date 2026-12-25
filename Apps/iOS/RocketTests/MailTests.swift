@@ -34,13 +34,17 @@ import Testing
         }
     }
 
-    @Test func archiveAndUndoUpdateGmailWhileSnoozeStaysOnDevice() async throws {
+    @Test func snoozeAndUndoTouchOnlyTheTimestampWhileArchiveChangesInbox() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         let writes = Mutex<[[String: [String]]]>([])
         let transport = Transport { request in
             switch request.url?.lastPathComponent {
             case "profile": return Data(#"{"emailAddress":"support@studio.example","historyId":"1"}"#.utf8)
             case "invoice": return Data(#"{"messages":[{"id":"in","labelIds":["INBOX","UNREAD"]}]}"#.utf8)
+            case "labels":
+                return Data(
+                    #"{"labels":[{"name":"Rocket/Snoozed/2099-01-02T030405Z","id":"Label_Time","type":"user"}]}"#.utf8)
+            case "in": return Data(#"{"labelIds":["INBOX","UNREAD","Label_Time"]}"#.utf8)
             case "modify":
                 #expect(request.url?.path.hasSuffix("/messages/in/modify") == true)
                 let body = try JSONDecoder().decode([String: [String]].self, from: #require(request.httpBody))
@@ -56,9 +60,13 @@ import Testing
         let remote = try await service.thread("invoice", account: owner)
         let item = try box.localItem(#require(remote))
         m.db.items = [item]
-        m.snooze(item, until: Date.now.addingTimeInterval(3600))
+        let wake = try Date("2099-01-02T03:04:05Z", strategy: .iso8601)
+        m.snooze(item, until: wake)
+        try await waitForMailSync(m)
+        #expect(m.lookup(item.id)?.wake == wake && m.lookup(item.id)?.bucket == .later)
         m.undo()
-        #expect(m.db.pendingGmailChanges == nil && m.syncing.isEmpty)
+        try await waitForMailSync(m)
+        #expect(m.lookup(item.id)?.inInbox == true && m.lookup(item.id)?.wake == nil)
         for archived in [true, false] {
             if archived { m.move(item, to: .closed) } else { m.undo() }
             try await waitForMailSync(m)
@@ -66,6 +74,7 @@ import Testing
         }
         #expect(
             writes.withLock { $0 } == [
+                ["addLabelIds": ["Label_Time"]], ["removeLabelIds": ["Label_Time"]],
                 ["removeLabelIds": ["INBOX"]], ["addLabelIds": ["INBOX"]],
             ])
     }

@@ -11,6 +11,8 @@ struct GmailState {
     private let pinned: Bool
     private let priority: Bool?
     private let pendingPriority: Bool
+    private let wake: Date?
+    private let pendingSnooze: Bool
 
     init?(_ item: Item, in db: Inbox, mailbox: Mailbox) {
         guard case .gmail(let thread, _, _, _) = item.destination, mailbox.threadID(thread) == item.id,
@@ -23,6 +25,9 @@ struct GmailState {
         labels = mailbox.rocketLabels ?? GmailLabels()
         let changes = db.pendingGmailChanges?.filter { $0.itemID == item.id } ?? []
         pinned = changes.last { $0.field == .pin }?.value ?? !labels.pinned(in: item).isEmpty
+        let snooze = changes.last { $0.field == .snooze }
+        pendingSnooze = snooze != nil && (snooze?.expiredSnooze != true || item.gmailWake == snooze?.previousWake)
+        wake = pendingSnooze ? snooze?.wake : item.gmailWake
         if let change = changes.last(where: { $0.field == .priority && $0.messages.contains(item.revision) }) {
             pendingPriority = true
             priority = change.value
@@ -36,10 +41,11 @@ struct GmailState {
     /// change must never schedule another write, delivery or classification.
     func reconcile(_ item: inout Item, previous old: Item?) {
         let wasInInbox = old?.posts.filter { $0.mail?.hints?.inbox == true }.map(\.id) ?? []
+        let wasShared = old?.gmailWake != nil || pendingSnooze
         if !inInbox {
             // A team reply can surface a locally linked parent whose own
             // messages were already archived before this update.
-            guard item.inInbox || item.automaticallyFiltered,
+            guard item.inInbox || item.automaticallyFiltered || (item.bucket == .later && wasShared),
                 !wasInInbox.isEmpty || item.reason != "Team reply"
             else { return }
             let remaining = Set(posts.map(\.id))
@@ -69,8 +75,23 @@ struct GmailState {
             // hides, user rules and snoozes still take precedence.
             MailRoute.sort(&item, protected: item.knownCorrespondent == true)
         }
-        guard item.inInbox else { return }
-        if let old, unread != old.gmailUnreadIDs {
+        if let wake, wake > .now {
+            if item.inInbox || item.automaticallyFiltered || item.bucket == .later {
+                if item.wake != wake || item.bucket != .later { item.move(to: .later, until: wake) }
+                item.unread = false
+            }
+        } else if item.bucket == .later && wasShared {
+            // A removed marker means early return. Expiry uses the same local
+            // reminder as the timer, without writing UNREAD back to Gmail.
+            if wake != nil {
+                item.endSnooze()
+            } else {
+                item.move(to: .needs)
+                item.unread = !unread.isEmpty
+            }
+        }
+        guard item.inInbox || (item.bucket == .later && wake != nil) else { return }
+        if let old, item.inInbox, unread != old.gmailUnreadIDs {
             item.unread = !unread.isEmpty
             item.initialUnreadPostID = unread.first
         }
@@ -90,6 +111,7 @@ extension Item {
     /// conversation and all private work available in local search.
     package mutating func withdrawGmail() {
         guard case .gmail = destination else { return }
+        if bucket == .later { move(to: .needs) }
         historyOnly = true
         unread = false
         initialUnreadPostID = nil
@@ -107,6 +129,7 @@ extension Post {
         mail?.hints?.unread = false
         mail?.hints?.starred = false
         mail?.hints?.labelIDs = nil
+        mail?.hints?.snoozedUntil = nil
     }
 }
 

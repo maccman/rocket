@@ -60,8 +60,10 @@ extension Model {
         while active(connection), writable, let change = beginGmailChange(for: connection) {
             // Persist before submission. A pause or an Undo may overtake the disk write.
             try await writer.checkpoint(db)
-            guard active(connection), db.pendingGmailChanges?.contains(change) == true else { continue }
-            let response = try await service.applyGmailChange(change) { @MainActor in
+            guard active(connection), db.pendingGmailChanges?.contains(change) == true,
+                let box = db.mailbox(for: connection)
+            else { continue }
+            let response = try await service.applyGmailChange(change, mailbox: box) { @MainActor in
                 self.active(connection) && self.writable && self.db.pendingGmailChanges?.contains(change) == true
             }
             guard let result = response else { continue }

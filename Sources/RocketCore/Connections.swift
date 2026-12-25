@@ -28,6 +28,9 @@ extension Mailbox: Identifiable {
         // Only Rocket markers need to be cached. Other user labels belong to Gmail.
         for i in result.posts.indices {
             guard let labels = result.posts[i].mail?.hints?.labelIDs else { continue }
+            if let wake = labels.compactMap({ rocketLabels?.snoozes?[$0] }).max() {
+                result.posts[i].mail?.hints?.snoozedUntil = wake
+            }
             let markers = labels.intersection(rocketLabels?.all ?? [])
             result.posts[i].mail?.hints?.labelIDs = markers.isEmpty ? nil : markers
         }

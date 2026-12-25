@@ -257,6 +257,7 @@ private func mail(
         model.db.rules = [Rule(.gmail, phrase: "Filtered", bucket: .hidden, mailAccount: box.email)]
         let batch = [read, sent, archived, hidden]
         model.mergeMail(batch + [history], arrivals: Set(batch.map(\.id)), initial: true)
+        model.toggleSync(box.id)
         model.snooze(history, until: .distantFuture)
         let reply = try mail(box, thread: "history", revision: "reply")
         model.mergeMail([reply], arrivals: [reply.id])
