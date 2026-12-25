@@ -6,7 +6,7 @@ Use Xcode for [local development](../../Apps/iOS/README.md#build-and-test). An i
 
 ## Automatic previews from GitHub
 
-The [iOS preview workflow](../../Apps/.eas/workflows/ios-preview.yml) requests one internal iOS build when a push to `main` changes the app, shared Swift code, bundled artwork or build configuration. It uses the `preview` profile and environment. Opening a pull request, pushing a tag and changing only Mac code or documentation leave signing idle. The workflow has no submission step.
+The [iOS preview workflow](../../Apps/.eas/workflows/ios-preview.yml) requests one internal build on a push to `main` that changes Swift source in the iOS app, `Apps/Shared` or the top level of `Sources/RocketCore`. The [path filters](https://docs.expo.dev/eas/workflows/syntax/#onpush) match whole files, so an edit inside a conditional block of a shared file counts. Mac-only directories, test targets, documentation, artwork and build settings alone do not trigger a preview. Pull requests and tags also leave signing idle. The workflow uses the `preview` profile and environment and has no submission step.
 
 In [Expo’s GitHub settings](https://expo.dev/accounts/maccman/projects/rocket/github), connect `maccman/rocket` with **Base directory** set to `Apps`. The [Expo GitHub App](https://docs.expo.dev/build/building-from-github/) needs access to that repository. Avoid adding a second dashboard trigger for the same pushes. The workflow paths are relative to the repository root so changes in `Sources/RocketCore` also count.
 
@@ -17,7 +17,7 @@ npx --yes eas-cli@28.5.0 integrations:github:status
 npx --yes eas-cli@28.5.0 workflow:validate .eas/workflows/ios-preview.yml
 ```
 
-After a merge, match the commit on the [Expo builds page](https://expo.dev/accounts/maccman/projects/rocket/builds) before sharing a link or starting another build. Environment-only changes in Expo have no GitHub push. Use the manual build command below to pick them up. Update the workflow filters alongside [.easignore](../../.easignore) when adding new build inputs.
+After a merge, match the commit on the [Expo builds page](https://expo.dev/accounts/maccman/projects/rocket/builds) before sharing a link or starting another build. Use the manual build command below for changes to configuration, environment variables or artwork alone. Update the workflow filters when adding Swift source folders to the iOS targets. Keep all required build inputs in [.easignore](../../.easignore).
 
 ## Google sign-in
 

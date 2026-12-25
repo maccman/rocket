@@ -3,25 +3,12 @@ name: Rocket iOS preview
 on:
   push:
     branches: [main]
-    # GitHub reports changed paths from the repository root, including shared code outside Apps.
+    # Repository-relative Swift inputs of the Rocket and RocketCore iOS targets.
+    # Keep the core glob nonrecursive to exclude Sources/RocketCore/macOS.
     paths:
-      - Apps/iOS/Rocket/**
-      - Apps/iOS/Rocket.xcodeproj/**
-      - Apps/iOS/Configuration.xcconfig
-      - Apps/iOS/Info.plist
-      - Apps/Shared/**
-      - Sources/RocketCore/**
-      - Resources/AppIcon.icon/**
-      - Resources/Contact*.jpg
-      - Resources/Marks/GoogleSignIn*.png
-      - Resources/Onboarding/Welcome*.png
-      - docs/icon.png
-      - Apps/.eas/**
-      - Apps/app.json
-      - Apps/eas.json
-      - Apps/package*.json
-      - Apps/prepare_ios.py
-      - .easignore
+      - Apps/iOS/Rocket/**/*.swift
+      - Apps/Shared/*.swift
+      - Sources/RocketCore/*.swift
 
 jobs:
   build_ios:
