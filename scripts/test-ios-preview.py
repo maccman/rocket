@@ -30,6 +30,29 @@ def preview_files():
     return included
 
 
+def preview_job(apps, profile):
+    # Use Ruby's bundled YAML parser on macOS. The native GitHub build
+    # selects its own credentials and doesn't read the CLI profile.
+    workflow = apps / ".eas/workflows/ios-preview.yml"
+    jobs = json.loads(subprocess.check_output([
+        "ruby", "-ryaml", "-rjson", "-e", 'puts JSON.generate(YAML.safe_load(STDIN.read).fetch("jobs"))',
+    ], input=workflow.read_bytes()))
+    job = jobs["build_ios"]
+    params = job["params"]
+    if (job.get("type") != "build" or job.get("environment") != "preview"
+            or params.get("platform") != "ios" or params.get("builder") != "xcode"
+            or params.get("distribution") != "internal" or params.get("enterprise_provisioning") != "adhoc"
+            or not params.get("app_identifier")):
+        raise SystemExit("The GitHub preview must select Rocket's ad hoc signing credentials")
+    if (params["xcode_scheme"] != profile["scheme"] or params["xcode_configuration"] != profile["buildConfiguration"]
+            or job["image"] != profile["image"]):
+        raise SystemExit("Use the same scheme, configuration and image for GitHub and manual previews")
+    if not any(step.get("working_directory") == "/Apps" and step.get("run") == "python3 prepare_ios.py iOS"
+               for step in job.get("hooks", {}).get("after_checkout", [])):
+        raise SystemExit("Prepare Google sign-in after checking out the native project")
+    return params
+
+
 def check_google_setup(apps):
     ios = apps / "iOS"
     for name in ("Local.xcconfig", "Preview.xcconfig", "Preview-Info.plist"):
@@ -76,16 +99,20 @@ def check(work):
     profile = json.loads((apps / "eas.json").read_text())["build"]["preview"]["ios"]
     if not (apps / ".eas/build" / profile["config"]).is_file():
         raise SystemExit("Missing EAS workflow in the preview upload")
+    params = preview_job(apps, profile)
     clients = check_google_setup(apps)
 
+    project = apps / params["project_directory"] / params["xcode_project_file"]
     subprocess.run([
-        "xcodebuild", "-quiet", "-project", str(apps / "iOS/Rocket.xcodeproj"),
+        "xcodebuild", "-quiet", "-project", str(project),
         "-scheme", profile["scheme"], "-configuration", profile["buildConfiguration"],
         "-destination", "generic/platform=iOS", "-derivedDataPath", str(work / "DerivedData"),
         "CODE_SIGNING_ALLOWED=NO", "SWIFT_TREAT_WARNINGS_AS_ERRORS=YES", "build",
     ], check=True)
     app = work / "DerivedData/Build/Products/Release-iphoneos/Rocket.app"
     info = plistlib.loads((app / "Info.plist").read_bytes())
+    if info["CFBundleIdentifier"] != params["app_identifier"]:
+        raise SystemExit("The workflow must sign the Release bundle identifier")
     expo = json.loads((apps / "app.json").read_text())["expo"]
     if info["CFBundleShortVersionString"] != expo["version"]:
         raise SystemExit("Keep the app target and Expo version in sync")
