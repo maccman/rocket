@@ -115,7 +115,8 @@ extension Inbox {
             if !mailboxes.isEmpty {
                 guard let owner = mailbox(for: item.mailAccount), !paused(owner.id) else { return nil }
             }
-            guard item.historyOnly != true, item.inInbox || (device && item.legacyAutomaticHide),
+            guard item.sharedPriority == nil, item.historyOnly != true,
+                item.inInbox || (device && item.legacyAutomaticHide),
                 item.requestRouting == nil, !item.hasMailWorkInProgress,
                 !item.reason.hasPrefix("Your rule for "),
                 item.reason != "Team reply", item.reason != "Snooze ended", replyDraft(for: item) == nil,

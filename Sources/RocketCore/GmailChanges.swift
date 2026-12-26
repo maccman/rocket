@@ -201,7 +201,7 @@ extension Inbox {
         // A write can discover new IDs, but only a successful sync can mark
         // the initial listing of other devices' choices complete.
         if let labels = result.labels, let box = mailboxes.firstIndex(where: { $0.id == change.connection }),
-            mailboxes[box].rocketLabels?.snoozes != nil
+            mailboxes[box].rocketLabels?.snoozes != nil, mailboxes[box].rocketLabels?.needsReviewLookup == false
         {
             mailboxes[box].rocketLabels = labels
         }

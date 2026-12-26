@@ -55,8 +55,8 @@ Show the provider, scope across accounts, data shared and possible charges befor
 | General, sidebar background and scheduled refresh | System appearance, a small inbox tint, previews and row density. Pull to refresh, automatic checks and iOS Background App Refresh. Manage [Priority alerts and the app badge](../../Apps/iOS/README.md#badges-and-priority-alerts) in system settings. |
 | Search model download | Use the device’s English language model when available. Keep keyword search available independently. |
 | Sparkle updates | Leave installation and updates to iOS. |
-| Connections and desktop credentials file | Configure the iOS client once at build time. Use Google sign-in and manage each mailbox in its own view. |
+| Connections and desktop credentials file | Configure the iOS client once at build time. Use Google sign-in and manage each mailbox in its own view. Show the last [background check](../../Apps/iOS/README.md#background-checks) and explain the extra access before opting in to locked downloads. |
 | Default writing assistant and cleanup command | On-device summaries, subjects and reply suggestions. Edit selected text with iOS Writing Tools. |
 | Mailbox access, skills, agent notifications and Advanced | Omit shell commands, executable paths, local agent servers, skill installation and unattended mailbox hooks. No companion Mac or remote command relay is required. |
-| Triage engines and model files | Start with rules. Offer Apple Intelligence on supported devices and direct, opt-in API connections. Use a separate system sign-in for Gemini with an editable Google Cloud project ID. Leave desktop tools and local model downloads on the Mac. |
+| Triage engines and model files | Reuse [Priority results shared from the Mac](../CONNECTIONS.md#share-automatic-priority-from-your-mac). Start with rules for other mail. Offer Apple Intelligence on supported devices and direct, opt-in API connections. Use a separate system sign-in for Gemini with an editable Google Cloud project ID. Leave desktop tools and local model downloads on the Mac. |
 | Sample Inbox | Show, hide or reset samples alongside Settings. Confirm deletion separately. |

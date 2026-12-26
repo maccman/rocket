@@ -2,10 +2,14 @@ import RocketCore
 import SwiftUI
 
 struct MailHome: View {
+    private static let minimumInboxWidth: CGFloat = 310
     @Bindable var m: Model
     @Binding var settings: Bool
     @Environment(\.horizontalSizeClass) private var size
     @State private var mailboxes = false
+    @State private var columns = NavigationSplitViewVisibility.all
+    @State private var splitWidth: CGFloat = 0
+    @State private var readerWidth: CGFloat = 0
     @State private var people = false
     @State private var rule: Item?
 
@@ -20,11 +24,33 @@ struct MailHome: View {
     var body: some View {
         Group {
             if size == .regular {
-                NavigationSplitView {
-                    inbox.navigationSplitViewColumnWidth(min: 310, ideal: 370, max: 480)
+                NavigationSplitView(columnVisibility: $columns) {
+                    inbox.navigationSplitViewColumnWidth(min: Self.minimumInboxWidth, ideal: 370, max: 480)
                 } detail: {
                     NavigationStack { selection }
-                }.navigationSplitViewStyle(.balanced)
+                        .onGeometryChange(for: CGFloat.self) {
+                            $0.size.width
+                        } action: {
+                            readerWidth = $0
+                        }
+                }
+                .navigationSplitViewStyle(.balanced)
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.size.width
+                } action: {
+                    splitWidth = $0
+                }
+                .onChange(of: m.route.thread) {
+                    // Dismiss the overlay on selection, leaving side-by-side panes alone.
+                    if m.route.thread != nil, splitWidth - readerWidth < Self.minimumInboxWidth {
+                        columns = .detailOnly
+                    }
+                }
+                .onChange(of: m.route.thread == nil && columns == .detailOnly, initial: true) { _, empty in
+                    // If the reader is empty, keep the inbox accessible on
+                    // narrow iPads as well as after closing a conversation.
+                    if empty { columns = .all }
+                }
             } else {
                 NavigationStack(path: path) {
                     inbox

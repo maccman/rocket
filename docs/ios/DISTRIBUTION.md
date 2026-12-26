@@ -93,3 +93,12 @@ xcodebuild -project "$work/upload/Apps/iOS/Rocket.xcodeproj" -scheme Rocket-iOS 
 Confirm the Expo build finished and opens an **Install** page. Check the signed IPA for the correct identifier, build number, Apple team, device list, Google configuration and expiration. Send the Expo build page privately to the testers. Raw artifact URLs can expire. Share neither device identifiers nor provisioning profiles in issues or pull requests.
 
 On the registered device, open the link in Safari, choose **Install** and try the [sample inbox](../../Apps/iOS/README.md#try-the-sample-inbox). For a configured build, connect a permitted account, check the name on Google’s consent screen, try declining optional contacts and confirm the inbox still syncs. Test reconnect and removal with a disposable account.
+
+### Check background mail on a physical device
+
+Use a passcode-protected device and a disposable mailbox. The simulator can exercise the download and replay paths, but it does not report the file protection attributes used by the hardware.
+
+1. Turn on Background App Refresh in iOS and automatic checks in Rocket. Confirm **Settings → Accounts → [address] → Check mail while locked** starts off. Complete the first sync.
+2. Enable locked checks for just that account. On the Mac, share automatic Priority for that address in **Settings → Triage**. Keep the phone on **Local rules**. Use a fresh test conversation and let the Mac sort it.
+3. Leave Rocket in the background and lock the phone. Allow iOS to schedule a check. After unlocking, inspect **Last background check** for that account. Verify **While locked** and a timestamp inside the locked interval. A later unlocked check replaces that status. The system can defer it.
+4. For a completed locked download, verify that the conversation appears once on unlock with the Mac’s Priority choice. Check that a new reply gets its own result. Pause the account and verify that the locked setting turns off. Resuming sync should leave it off.

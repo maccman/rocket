@@ -109,6 +109,8 @@ package struct Item: Identifiable, Codable, Sendable, Equatable {
     package var pinned: Bool?
     // This belongs only to this revision. Never copy to a new reply.
     package var priorityOverride: Bool?
+    // An automatic review is never a correction or a routing rule.
+    package internal(set) var sharedPriority: Bool?
     package var inInbox: Bool { historyOnly != true && [.needs, .active, .inbox].contains(bucket) }
     package var isNotification: Bool { id.hasPrefix("report:") || id.hasPrefix("notification:") }
     package var sample: Bool { destination == .sample }
@@ -379,6 +381,9 @@ package struct Inbox: Codable, Sendable {
     package var outbox: [MailDraft]?
     var pendingGmailArchives: [GmailArchiveChange]?
     package var pendingGmailChanges: [GmailChange]?
+    // A key exists only for an opted-in Mac mailbox. The queue holds the
+    // local thread ID and exact Gmail revision awaiting publication.
+    var prioritySharing: [Connection: [String: String]]?
     package var people: [Identity] { directory ?? [] }
     package init() {}
 

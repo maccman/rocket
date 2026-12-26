@@ -55,7 +55,7 @@ The app derives both the client ID and the callback scheme from the same build s
 - In **Priority**, tap the filter button and turn on **Newest first** to sort by date. Turn it off to sort by importance. Rocket remembers your sort order and whether you chose **Priority** or **All** on this device.
 - Archive, Move to Inbox and read status [sync through Gmail](../../docs/CONNECTIONS.md#what-syncs-through-gmail) across iPhone, iPad and Mac. Opening unread mail in Inbox marks it read in Gmail. Rocket uses Gmail labels for pins, snoozes and manual Priority choices. Snoozing leaves the conversation in Gmail’s Inbox. Learning, rules, drafts, notes and people stay on this device.
 - Rocket stores the local mailbox in Application Support and excludes it from backup. Keychain holds account credentials and optional provider keys.
-- Pull down to check for mail manually. **Settings → Accounts** lets you pause sync, load older mail or remove a local account. Disconnecting deletes that account’s downloaded mail and unsent drafts on this device.
+- Pull down to check for mail. An account filter checks just that account. With automatic checks on, the pull checks current mail while the 30-day import continues separately. With automatic checks off, each pull also advances the import. **Settings → Accounts** lets you pause sync, load older mail or remove a local account. Disconnecting deletes that account’s downloaded mail and unsent drafts on this device.
 - **Send** gives you five seconds to undo. Rocket requests [time to finish an explicit delivery](https://developer.apple.com/documentation/uikit/extending-your-app-s-background-execution-time) if you leave the app. If delivery is uncertain, open **Drafts → Check Sent** before trying again. Relaunching never submits an unsent draft automatically.
 - **Writing** uses Apple Intelligence when available. Suggested subjects and draft replies use the on-device model. Writing Tools are available through the system text selection menu. When unavailable, you can still write, edit and send. **Search by meaning** uses the device’s English sentence embedding when available. Keyword search works independently.
 - The iOS app has no shell command runner, agent hooks, MCP server, updater or Mac dependency.
@@ -68,11 +68,19 @@ Rocket waits for sorting, then alerts you to new unread Priority mail. Tap the a
 
 Tap the mailbox title and open **Settings → Inbox & Appearance**. Tap **Priority notifications** to change badges, sounds and previews in iOS Settings. If alerts are quiet, check Focus and make sure **Check automatically** is on.
 
-Rocket checks when you open it and while you use it. With **Background App Refresh** enabled in **iOS Settings → General**, iOS can also give Rocket time to check while another app is open. iOS chooses when to run these checks. Rocket skips them while the mailbox and Keychain are locked. There’s no push relay, so mail may wait until you reopen Rocket.
+## Background checks
+
+Turn on **Check automatically** in Rocket and **Background App Refresh** in **iOS Settings → General**. Rocket checks when you open it, retries offline checks when the network returns and asks for time to finish a check if you switch apps. [iOS chooses when to run scheduled checks](https://developer.apple.com/documentation/backgroundtasks/choosing-background-strategies-for-your-app). There’s no push relay. Open **Settings → Accounts** and tap an address to see **Last background check**, including the time and whether the device was locked.
+
+**Check mail while locked** starts off for every account. Turn it on in that account’s settings if you want scheduled downloads with the screen locked. After the first unlock following a restart, Rocket can access the account’s existing Google credential with all granted permissions, the address and sync progress while locked. The saved inbox, drafts, notes and AI keys keep their existing protection.
+
+While locked, Rocket only reads Gmail. Each check can download up to eight new conversations per account into [protected files](../../SECURITY.md#iphone-and-ipad). When Rocket can run after unlock, it verifies the account and sync position, updates the inbox, applies sorting and handles alerts. Remaining conversations continue on the next sync. Turning off the switch, pausing the account or turning off automatic checks restores unlock-only access.
 
 ## Triage and AI summaries
 
 Tap the mailbox title and open **Settings**. Use **Triage** to choose which messages appear in Priority. Use **AI Summaries** to catch up on a conversation.
+
+If you [share automatic Priority from your Mac](../../docs/CONNECTIONS.md#share-automatic-priority-from-your-mac), Rocket reuses the result for the same Gmail message. A new reply or a message that arrives before its Mac result uses the method you choose here. Choose **Local rules** to leave AI sorting to the Mac.
 
 <p align="center">
   <img src="Screenshots/triage.webp" width="31%" alt="Local rules has the only checkmark in a list of five ways to sort new mail.">

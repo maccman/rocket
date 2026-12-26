@@ -94,6 +94,9 @@ extension Inbox {
             return !MailProtection(self, contacts: contacts).contains(candidate)
         }
         items[index] = item
+        #if os(macOS)
+            if item.source == .gmail { queueReview(item) }
+        #endif
         return true
     }
 }

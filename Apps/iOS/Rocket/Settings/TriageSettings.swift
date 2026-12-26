@@ -99,12 +99,15 @@ struct TriageSettings: View {
             } header: {
                 Text("Sort new mail with")
             } footer: {
-                if let api = engine.decisionAPI {
+                VStack(alignment: .leading, spacing: 5) {
                     Text(
-                        "Your rules apply first. \(api.rawValue) receives the subject and an excerpt of eligible new mail."
+                        "Your rules apply first. Rocket skips messages your Mac has already sorted and shared through Gmail. Turn on sharing in Triage on your Mac."
                     )
-                } else {
-                    Text("Your rules apply first. Cloud services only receive mail after you give permission.")
+                    if let api = engine.decisionAPI {
+                        Text("\(api.rawValue) receives the subject and an excerpt of eligible new mail.")
+                    } else {
+                        Text("Cloud services only receive mail after you give permission.")
+                    }
                 }
             }
             Section {

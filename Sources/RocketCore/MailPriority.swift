@@ -11,7 +11,7 @@ extension Item {
             || reason == "Snooze ended" || hasGmailStar
     }
 
-    fileprivate var keepInPriority: Bool {
+    var keepInPriority: Bool {
         userPriority || reason == "Team reply" || reason.hasPrefix("Your rule for ")
             || reason == "Request for you" || reason == "Reply ready for review"
     }
@@ -85,6 +85,7 @@ extension Item {
         guard posts.last?.mine == false, initialGmailImport != true || date <= now,
             now.timeIntervalSince(date) <= 7 * 86400
         else { return false }
+        if let sharedPriority, !keepInPriority, requestRouting == nil { return sharedPriority }
         if let signals = mailSignals {
             if let score = signals.priority { return relevant(signals, score: score) }
             // Older results and providers without a dedicated Priority question.
@@ -130,7 +131,7 @@ package struct InboxFocus: Equatable, Sendable {
             return Assessment(
                 included: choice, reason: choice ? "Marked as Priority by you" : "Removed from Priority by you")
         }
-        guard !learning.isEmpty, !item.keepInPriority, item.posts.last?.mine == false,
+        guard item.sharedPriority == nil, !learning.isEmpty, !item.keepInPriority, item.posts.last?.mine == false,
             item.initialGmailImport != true || item.mailSignals != nil,
             item.initialGmailImport != true || item.date <= now, now.timeIntervalSince(item.date) <= 7 * 86400,
             let mail = item.posts.last?.mail,

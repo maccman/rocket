@@ -83,6 +83,28 @@ struct AccountSettings: View {
                     }
                 }
                 sync(box)
+                Section {
+                    Toggle(
+                        "Check mail while locked",
+                        isOn: Binding(
+                            get: { m.lockedChecks.contains(connection) },
+                            set: { m.setLockedChecks($0, for: connection) }
+                        )
+                    )
+                    .disabled(
+                        !m.lockedChecks.contains(connection)
+                            && (busy || m.paused(connection) || !m.backgroundMailEnabled)
+                    )
+                    .accessibilityIdentifier("locked-mail")
+                } footer: {
+                    if m.paused(connection) || !m.backgroundMailEnabled {
+                        Text("Turn on automatic checks and resume sync for this account to allow locked checks.")
+                    } else {
+                        Text(
+                            "After the first unlock following a restart, your address, sync progress and Google credential are available to Rocket while locked. The credential keeps all permissions you granted, including sending mail. Rocket only checks for mail and saves protected downloads. Your saved inbox, drafts, notes and AI keys stay locked. Sorting and alerts wait for unlock. Pausing sync turns this off."
+                        )
+                    }
+                }
                 contacts(box)
                 Section {
                     if !m.needsPrivateSignIn(box) {
@@ -117,6 +139,20 @@ struct AccountSettings: View {
                     set: { if $0 == m.paused(connection) { m.toggleSync(connection) } }
                 )
             ).disabled(busy)
+            if !m.paused(connection), m.db.preferences.refreshMinutes > 0 {
+                LabeledContent("Last background check") {
+                    if let last = connection.lastBackgroundCheck {
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text(last.time, format: .dateTime.month().day().hour().minute())
+                            Text(last.locked ? "While locked" : "While unlocked").font(.caption)
+                        }
+                    } else if UIApplication.shared.backgroundRefreshStatus == .available {
+                        Text("Waiting for iOS")
+                    } else {
+                        Text("Unavailable")
+                    }
+                }
+            }
             Button {
                 m.refresh(manual: true, only: connection)
             } label: {
@@ -146,7 +182,7 @@ struct AccountSettings: View {
                     Text("Next retry \(retry.formatted(date: .omitted, time: .shortened)).")
                 }
                 Text(
-                    "Gmail syncs archives and read status. Rocket labels sync pins, snoozes and manual Priority choices."
+                    "Gmail syncs archives, read status, pins, snoozes and Priority choices. Your Mac can also share automatic Priority results."
                 )
                 Text("Pausing keeps downloaded mail and drafts on this device.")
             }

@@ -19,8 +19,12 @@ struct GmailImport {
         // A star or Rocket label listing must not turn a previously queued
         // delivery into a conditional import.
         let queued = pending?.ids ?? []
+        // A reply to an old thread can have a much older ID than today's
+        // label traffic. Use delivery order across pages, newest first.
+        let deliveries = Array(changes.incomingOrder.reversed())
         let ordered =
-            changes.ids.sorted() + changes.restored.sorted() + changes.marked.sorted() + queued + listedMarkers
+            deliveries + changes.ids.sorted() + changes.restored.sorted() + changes.marked.sorted()
+            + queued + listedMarkers
         var seen = Set<String>()
         let queue = ordered.filter { seen.insert($0).inserted }
         self.limit = limit

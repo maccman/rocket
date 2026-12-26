@@ -477,6 +477,30 @@ import XCTest
         capture("About")
     }
 
+    func testLockedChecksExplainAccessAndStartOffForAnActiveAccount() {
+        let app = launch(account: true)
+        XCTAssertTrue(app.buttons["mailboxes"].waitForExistence(timeout: 10))
+        settings(app)
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'willow@studio.example'")).firstMatch.tap()
+        let sync = app.switches["Sync this account"]
+        reveal(sync, in: app)
+        sync.switches.firstMatch.tap()
+        // The test mailbox is deliberately offline. Dismiss the sync error.
+        let ok = app.alerts.buttons["OK"]
+        XCTAssertTrue(ok.waitForExistence(timeout: 5))
+        ok.tap()
+        let locked = app.switches["locked-mail"].firstMatch
+        reveal(locked, in: app)
+        XCTAssertTrue(locked.isEnabled)
+        XCTAssertEqual(locked.value as? String, "0")
+        let explanation = app.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS 'first unlock' AND label CONTAINS 'including sending mail'")
+        ).firstMatch
+        reveal(explanation, in: app)
+        app.swipeUp(velocity: .slow)
+        capture("Locked checks")
+    }
+
     func testAccountRulesAndDisconnect() {
         let app = launch(account: true)
         XCTAssertTrue(app.buttons["mailboxes"].waitForExistence(timeout: 10))
@@ -511,6 +535,11 @@ import XCTest
             capture("Reconnect")
             app.buttons["BackButton"].firstMatch.tap()
         }
+        let locked = app.switches["locked-mail"].firstMatch
+        reveal(locked, in: app)
+        XCTAssertFalse(locked.isEnabled)
+        XCTAssertEqual(locked.value as? String, "0")
+        capture("Locked checks for a paused account")
         let disconnect = app.buttons["Disconnect and remove data"]
         reveal(disconnect, in: app)
         capture("Account")
@@ -609,6 +638,7 @@ import XCTest
         app.buttons["thread-sample-support"].tap()
         let body = app.descendants(matching: .any)["reply-body"].firstMatch
         XCTAssertTrue(body.waitForExistence(timeout: 5))
+        capture("Portrait conversation")
         body.tap()
         body.typeText("Please review")
         let device = XCUIDevice.shared

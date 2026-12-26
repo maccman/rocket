@@ -1,3 +1,4 @@
+import Network
 import RocketCore
 import SwiftUI
 
@@ -50,7 +51,7 @@ private struct InboxLoader: View {
     }
 
     func applicationProtectedDataDidBecomeAvailable(_ application: UIApplication) {
-        if model == nil { load() }
+        if let model { model.receiveLockedMail() } else { load() }
     }
 
     private func makeInbox(folder: URL) throws -> Model {
@@ -100,6 +101,7 @@ private struct InboxLoader: View {
                 return
             }
             notifications?.attach(to: m)
+            m.receiveLockedMail()
             if m.db.preferences.onboarding?.step == .welcome && m.db.mailboxes.isEmpty {
                 m.resetSamples()
             }
@@ -160,8 +162,10 @@ private struct RocketWindow: View {
         }
         .onChange(of: m.settingsRequest) { settings = true }
         .mailNotifications(m)
+        .onChange(of: m.backgroundMailEnabled, initial: true) { m.scheduleMailRefresh() }
         .onChange(of: phase, initial: true) {
             if phase == .active {
+                m.receiveLockedMail()
                 m.tick()
                 m.becameActive()
             } else {
@@ -169,6 +173,7 @@ private struct RocketWindow: View {
                 if phase == .background {
                     if let draft = m.composing { m.db.keep(draft) }
                     m.save()
+                    for id in m.lockedChecks where !m.syncing.contains(id) { m.prepareLockedCheck(id) }
                     m.scheduleMailRefresh()
                 }
             }
@@ -184,10 +189,17 @@ private struct RocketWindow: View {
         }
         .task(id: phase) {
             guard phase == .active else { return }
+            for await path in NWPathMonitor() where path.status == .satisfied {
+                guard !Task.isCancelled, m.appActive else { return }
+                if m.retries.values.contains(where: \.offline) { m.wake(fromSleep: false) }
+            }
+        }
+        .task(id: phase) {
+            guard phase == .active else { return }
             await m.refreshContactPhotos()
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(30)) } catch { return }
-                m.tick()
+                m.periodicCheck()
             }
         }
         .task(id: m.useMacPhotos) { await m.refreshContactPhotos() }

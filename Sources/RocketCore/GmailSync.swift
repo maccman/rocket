@@ -9,9 +9,26 @@ package struct MailBatch: Sendable {
     package var historyExpired = false
     // A failed background request must not discard already fetched live mail.
     package var recentError: (any Error)?
+
+    mutating func finish(_ plan: GmailImport, recent: Set<String>, cached: [Item], started: Date) {
+        (items, arrivals) = plan.resolve(items, recent: recent, labels: mailbox.rocketLabels ?? GmailLabels())
+        // Only a download can confirm a delivery or count against import pacing.
+        items += cached
+        mailbox.pending = plan.checkpoint(started: started)
+        // Keep the entire import checkpoint intact when an older-mail
+        // request fails. The mailbox retry deadline governs that path.
+        if recentError == nil, mailbox.loadingRecent, let next = mailbox.recentHistory?.nextBatch, !plan.ids.isEmpty {
+            mailbox.recentHistory?.nextBatch = max(
+                next, GmailImport.nextDownload(after: plan.ids.count, started: started))
+        }
+    }
 }
 
 extension Service {
+    package enum RecentMail: Sendable {
+        case fillBatch, whenIdle, skip
+    }
+
     // Leave quota for history, read changes and user-initiated sends between batches.
     static let mailBatchSize = 16
     // Gmail charges 120 units per full thread against 6,000 per user/minute.
@@ -21,30 +38,45 @@ extension Service {
 
     /// Most polls end at the verified profile. Only build the local thread
     /// index and read history when the mailbox changed or has unfinished work.
-    package func pollMail(_ previous: Mailbox, in inbox: Inbox) async throws -> MailBatch? {
+    package func pollMail(_ previous: Mailbox, in inbox: Inbox, recent: RecentMail = .fillBatch) async throws
+        -> MailBatch?
+    {
         let profile = try await mailProfile(checking: previous)
-        if profile.cursor == previous.cursor, !previous.importing, previous.starredInboxListed == true,
-            previous.recentHistory != nil, previous.rocketLabels?.snoozes != nil
+        let onlyBackfill = recent == .skip && previous.loadingRecent && !previous.preparing
+        if profile.cursor == previous.cursor, !previous.importing || onlyBackfill,
+            previous.starredInboxListed == true, previous.recentHistory != nil,
+            let labels = previous.rocketLabels, labels.snoozes != nil, !labels.needsReviewLookup
         {
             return nil
         }
         return try await syncMail(
-            profile: profile, previous: previous, known: inbox.gmailThreadIDs(for: previous), older: false, inbox: inbox
+            profile: profile, previous: previous, known: inbox.gmailThreadIDs(for: previous), older: false,
+            inbox: inbox,
+            recent: recent
         )
     }
 
-    package func syncMail(previous: Mailbox, in inbox: Inbox, older: Bool = false) async throws -> MailBatch {
-        try await syncMail(previous: previous, known: inbox.gmailThreadIDs(for: previous), older: older, inbox: inbox)
+    package func syncMail(previous: Mailbox, in inbox: Inbox, older: Bool = false, recent: RecentMail = .fillBatch)
+        async throws -> MailBatch
+    {
+        try await syncMail(
+            previous: previous, known: inbox.gmailThreadIDs(for: previous), older: older, inbox: inbox, recent: recent)
     }
 
-    func syncMail(previous: Mailbox?, known: Set<String>, older: Bool = false, inbox: Inbox = .init()) async throws
+    func syncMail(
+        previous: Mailbox?, known: Set<String>, older: Bool = false, inbox: Inbox = .init(),
+        recent: RecentMail = .fillBatch
+    ) async throws
         -> MailBatch
     {
         let profile = try await mailProfile(checking: previous)
-        return try await syncMail(profile: profile, previous: previous, known: known, older: older, inbox: inbox)
+        return try await syncMail(
+            profile: profile, previous: previous, known: known, older: older, inbox: inbox, recent: recent)
     }
 
-    private func syncMail(profile: Mailbox, previous: Mailbox?, known: Set<String>, older: Bool, inbox: Inbox)
+    private func syncMail(
+        profile: Mailbox, previous: Mailbox?, known: Set<String>, older: Bool, inbox: Inbox, recent policy: RecentMail
+    )
         async throws
         -> MailBatch
     {
@@ -75,12 +107,16 @@ extension Service {
         // Look up the account's IDs once and again when another device
         // introduces a new label. An idle poll still needs only the profile.
         let listMarkers = connecting || mailbox.rocketLabels?.snoozes == nil || expired
-        if listMarkers || !delta.addedLabels.isEmpty {
+        let listReviews = listMarkers || mailbox.rocketLabels?.needsReviewLookup == true
+        if listReviews || !delta.addedLabels.isEmpty {
             let labels = try await gmailLabels(previous: mailbox.rocketLabels)
             mailbox.rocketLabels = labels
-            for id in labels.inboxMarkers(at: .now) {
-                if listMarkers { markers += try await listThreads(labels: ["INBOX", id]) }
-                if let added = delta.addedLabels[id] { delta.marked.formUnion(added) }
+            delta.includeMarkers(labels)
+            #if os(iOS)
+                if listReviews { try await findReviews(labels, known: known, changes: &delta) }
+            #endif
+            if listMarkers {
+                for id in labels.inboxMarkers(at: .now) { markers += try await listThreads(labels: ["INBOX", id]) }
             }
         }
         // Keep the newest 20 intact and include a small first batch of marked mail.
@@ -90,6 +126,8 @@ extension Service {
         } else {
             limit = previous?.pending == nil && !mailbox.loadingRecent ? Self.mailBatchSize : Self.continuationSize
         }
+        let queued = Set(previous?.pending?.ids ?? []).union(markers)
+        let cached = delta.cachedUpdates(in: inbox, mailbox: mailbox, excluding: queued)
         let plan = GmailImport(
             changes: delta, listedMarkers: markers, pending: previous?.pending, known: known, limit: limit)
         let started = Date.now
@@ -98,10 +136,17 @@ extension Service {
         var batch = MailBatch(
             mailbox: mailbox, items: items, initial: connecting || loadingOlder, historyExpired: expired)
         batch.unavailable = Set(plan.ids.intersection(known).map(mailbox.threadID)).subtracting(items.map(\.id))
-        let recent = try await includeRecentMail(in: &batch, plan: plan, started: started)
-        (batch.items, batch.arrivals) = plan.resolve(
-            batch.items, recent: recent, labels: mailbox.rocketLabels ?? GmailLabels())
-        batch.mailbox.pending = plan.checkpoint(started: started)
+        // A short refresh can return live mail immediately, without waiting for
+        // the 30-day listing or sharing its failure and cancellation boundary.
+        let backfill = policy == .fillBatch || (policy == .whenIdle && plan.ids.isEmpty && cached.isEmpty)
+        let recent: Set<String>
+        if backfill {
+            recent = try await includeRecentMail(
+                in: &batch, plan: plan, started: started, hasCachedUpdates: !cached.isEmpty)
+        } else {
+            recent = []
+        }
+        batch.finish(plan, recent: recent, cached: cached, started: started)
         // Make the first page usable before scheduling the one-time recent pass.
         if mailbox.recentHistory == nil, !loadingOlder {
             let end = mailbox.syncedAt
@@ -115,7 +160,7 @@ extension Service {
     /// Advance the background checkpoint only after its whole download succeeds.
     /// On failure, keep live changes and any overlap with the listing for classification.
     private func includeRecentMail(
-        in batch: inout MailBatch, plan: GmailImport, started: Date
+        in batch: inout MailBatch, plan: GmailImport, started: Date, hasCachedUpdates: Bool
     ) async throws -> Set<String> {
         guard batch.mailbox.loadingRecent, var history = batch.mailbox.recentHistory else { return [] }
         var recent = Set<String>()
@@ -138,7 +183,7 @@ extension Service {
             history.nextBatch = GmailImport.nextDownload(after: plan.ids.union(recent).count, started: started)
             batch.mailbox.recentHistory = history
         } catch {
-            guard !plan.ids.isEmpty else { throw error }
+            guard !plan.ids.isEmpty || hasCachedUpdates else { throw error }
             try Task.checkCancellation()
             batch.recentError = error
         }

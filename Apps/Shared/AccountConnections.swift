@@ -81,6 +81,13 @@ extension Model {
             let name = accountName(connection)
             for item in db.items where !item.sample && item.mailAccount == email { summaries.cancel(id: item.id) }
             db.removeConnection(connection)
+            #if os(macOS)
+                sharingIssues[connection] = nil
+            #else
+                connection.lastBackgroundCheck = nil
+                lockedChecks.remove(connection)
+                try? lockedMail.remove(connection)
+            #endif
             decisions.cancel(source: .gmail, account: email)
             if db.mailboxes.isEmpty {
                 if let progress = db.preferences.onboarding {
@@ -110,6 +117,9 @@ extension Model {
 
     func toggleSync(_ connection: Connection) {
         let pause = !paused(connection)
+        #if os(iOS)
+            if pause, !setLockedChecks(false, for: connection) { return }
+        #endif
         db.setPaused(pause, for: connection)
         updateBrandAccess()
         if pause {

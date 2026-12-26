@@ -385,3 +385,58 @@ private actor SharedGmail {
         }
     }
 }
+
+@Test @MainActor func gmailPrioritySharingIsOptInAndTargetsOnlyTheReviewedRevision() async throws {
+    let gmail = SharedGmail()
+    try await withInbox(access: gmail.access) { mac in
+        let first = try await gmail.connect(mac)
+        let box = try #require(mac.db.mailboxes.first)
+        @MainActor func review(_ item: Item, priority: Bool) throws {
+            mac.db.preferences.selectTriage(.api)
+            mac.db.preferences.triageSources = [.gmail]
+            defer { mac.db.preferences.triageSources = nil }
+            let input = try #require(mac.db.candidate(item))
+            let result = InboxDecision(
+                attention: .information, category: .review, confidence: 0.9, categoryConfidence: 0.9,
+                signals: MailSignals(request: 0, response: 0, priority: priority ? 0.9 : 0.1))
+            let applied = mac.db.apply(result, for: input)
+            #expect(applied)
+        }
+        try review(first, priority: true)
+        try await gmail.sync(mac)
+        #expect(mac.readyToShare.isEmpty && !mac.db.sharesPriority(box.id))
+        #expect(await gmail.writes == 0)
+        mac.setPrioritySharing(true, for: box.id)
+        #expect(mac.readyToShare == [box.id])
+        #expect(try mac.writer.load().hasReviewsToShare(box.id))
+        await mac.sharePendingReviews()
+        try await waitForSync(mac)
+        #expect(!mac.db.hasReviewsToShare(box.id) && mac.sharingIssues.isEmpty)
+        #expect(await gmail.labels(on: 0) == ["Billing", "INBOX", "UNREAD", "Rocket/Auto Priority"])
+        let echo = try await gmail.sync(mac)
+        #expect(echo.priorityOverride == nil && echo.sharedPriority == nil && echo.decision != nil)
+        #expect(mac.db.priorityCorrections == nil && mac.db.pendingGmailChanges == nil)
+        await gmail.reply()
+        let next = try await gmail.sync(mac)
+        #expect(next.revision == "m1" && next.mailSignals == nil)
+        #expect(await gmail.labels(on: 1) == ["INBOX", "UNREAD"])
+        try review(next, priority: false)
+        #expect(mac.readyToShare == [box.id])
+        mac.db.preferences.refreshSchedule = .minutes(0)
+        #expect(mac.readyToShare.isEmpty)
+        try await gmail.sync(mac)
+        #expect(await gmail.labels(on: 1) == ["INBOX", "UNREAD", "Rocket/Auto Other"])
+        #expect(await gmail.labels(on: 0) == ["Billing", "INBOX", "UNREAD", "Rocket/Auto Priority"])
+        try await gmail.sync(mac)
+        #expect(await gmail.writes == 2)
+
+        await gmail.reply()
+        try review(try await gmail.sync(mac), priority: true)
+        #expect(mac.db.hasReviewsToShare(box.id))
+        mac.setPrioritySharing(false, for: box.id)
+        try await gmail.sync(mac)
+        #expect(!mac.db.hasReviewsToShare(box.id) && !mac.db.sharesPriority(box.id))
+        #expect(await gmail.labels(on: 2) == ["INBOX", "UNREAD"])
+        #expect(await gmail.writes == 2)
+    }
+}

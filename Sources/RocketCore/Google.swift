@@ -241,7 +241,9 @@ extension Service {
     /// Only touch messages present when the user acted. A thread-wide modify on
     /// retry could also archive a reply that arrived while Rocket was offline.
     @discardableResult
-    func modifyLabels(messages: [String], add: [String], remove: [String]) async throws -> Set<String> {
+    func modifyLabels(
+        messages: [String], add: [String], remove: [String], allowFallback: @Sendable () async -> Bool = { true }
+    ) async throws -> Set<String> {
         try validateGmailIDs(messages)
         var body = [String: [String]]()
         if !add.isEmpty { body["addLabelIds"] = add }
@@ -261,6 +263,7 @@ extension Service {
         var missing = Set<String>()
         for id in messages {
             try Task.checkCancellation()
+            if messages.count > 1, !(await allowFallback()) { throw CancellationError() }
             do {
                 _ = try await fetch(
                     Self.google + "/messages/" + id + "/modify", parameters: ["fields": "id"],

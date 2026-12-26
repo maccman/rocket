@@ -331,6 +331,7 @@ struct RootView: View {
                 await model.refreshContactPhotos()
             }
             .task(id: model.nextRefresh) { await model.waitForRefresh() }
+            .task(id: model.readyToShare) { await model.sharePendingReviews() }
             .task(id: model.mailReview) { await model.prepareMail() }
             .task(id: model.outreachScan) { await model.reviewOutreach() }
             .task {
