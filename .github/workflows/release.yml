@@ -49,7 +49,8 @@ jobs:
           echo "number=$number" >> "$GITHUB_OUTPUT"
       - name: Test from source
         if: steps.ci.outputs.number == ''
-        run: swift test --disable-keychain --force-resolved-versions -Xswiftc -warnings-as-errors
+        # Match ci.yml. AppKit tests and Gmail timers share the main actor.
+        run: swift test --no-parallel --disable-keychain --force-resolved-versions -Xswiftc -warnings-as-errors
       - name: Rebuild the official app from source
         if: github.repository == 'maccman/rocket' && steps.ci.outputs.number == ''
         run: |

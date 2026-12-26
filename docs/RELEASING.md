@@ -32,7 +32,7 @@ git pull --ff-only
 
 If scheduling failed before a tag was created, rerun **Schedule release** for the current passing main commit. If the tag exists, rerun **Release** on that tag. A retry can reuse an unpublished workflow draft targeting that exact commit. Inspect any other draft manually. Never move a published tag or rerun an older version after a newer release has shipped.
 
-If the main build is missing or expired, or main CI needed multiple attempts, Release tests and rebuilds from the tag without signing credentials. It still requires successful main CI. A provenance or digest mismatch stops the release. Investigate the mismatch before retrying.
+If the main build is missing or expired, or main CI needed multiple attempts, Release tests and rebuilds from the tag without signing credentials. As in CI, Swift tests run one at a time because AppKit and Gmail tests share the main actor. Release still requires successful main CI. A provenance or digest mismatch stops the release. Investigate the mismatch before retrying.
 
 Run `./scripts/test-release.sh` to exercise scheduling, artifact selection and draft checks against a temporary local repository and stubbed GitHub calls. On Rocket CI this also checks the actual test ZIP through signing preparation without Apple credentials.
 
@@ -75,7 +75,7 @@ The automatic scheduler runs only for `maccman/rocket`. Forks can push version t
 ## Local packaging and verification
 
 ```sh
-swift test --disable-keychain --force-resolved-versions -Xswiftc -warnings-as-errors
+swift test --no-parallel --disable-keychain --force-resolved-versions -Xswiftc -warnings-as-errors
 ./scripts/build-app.sh release --version 0.3.0 --build-number 3001 --zip --dmg --checksums
 (cd build && shasum -a 256 -c SHA256SUMS.txt)
 codesign --verify --deep --strict --verbose=2 build/Rocket.app
