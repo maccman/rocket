@@ -171,11 +171,13 @@ import XCTest
         app.buttons["mailboxes"].tap()
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Drafts'")).firstMatch.tap()
         let saved = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Cover proof'")).firstMatch
-        XCTAssertTrue(saved.waitForExistence(timeout: 5))
+        // The draft can appear behind the dismissing mailbox sheet.
+        XCTAssertTrue(saved.wait(for: \.isHittable, toEqual: true, timeout: 5))
         capture("Drafts")
         saved.tap()
-        XCTAssertTrue(message.waitForExistence(timeout: 5))
-        XCTAssertEqual(message.value as? String, "Does this version work for you?")
+        let recovered = app.descendants(matching: .any)["compose-body"].firstMatch
+        XCTAssertTrue(recovered.waitForExistence(timeout: 10))
+        XCTAssertEqual(recovered.value as? String, "Does this version work for you?")
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'copy@example.org'")).firstMatch.exists)
     }
 
@@ -531,7 +533,8 @@ import XCTest
         capture("Account list")
         reveal(app.buttons["Triage"], in: app)
         app.buttons["Triage"].tap()
-        let rules = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sorting rules'")).firstMatch
+        XCTAssertTrue(app.navigationBars["Triage"].waitForExistence(timeout: 5))
+        let rules = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sorting rules'")).element
         reveal(rules, in: app)
         rules.tap()
         app.buttons["New rule"].tap()
@@ -691,7 +694,8 @@ import XCTest
         app.buttons["Save note"].tap()
         XCTAssertTrue(app.staticTexts[text].firstMatch.waitForExistence(timeout: 5))
         capture("Private note")
-        if app.buttons["Dismiss"].firstMatch.exists { app.buttons["Dismiss"].firstMatch.tap() }
+        // The five-second notice can disappear between finding Dismiss and tapping it.
+        XCTAssertTrue(app.buttons["Dismiss"].firstMatch.waitForNonExistence(timeout: 10))
         menu.tap()
         app.buttons["Conversation details"].tap()
         XCTAssertTrue(app.navigationBars["Conversation"].waitForExistence(timeout: 5))

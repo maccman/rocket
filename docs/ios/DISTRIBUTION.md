@@ -1,12 +1,14 @@
 # Distribute a Rocket iOS preview
 
-[Expo Application Services](https://docs.expo.dev/build/internal-distribution/) builds and signs the SwiftUI app for registered iPhones and iPads. The [preview profile](../../Apps/eas.json) uses ad hoc distribution and a medium macOS worker. The [build steps](../../Apps/.eas/build/preview.yml) use the existing Xcode scheme. Expo Go, a JavaScript runtime and CocoaPods are unnecessary.
+[Expo Application Services](https://docs.expo.dev/build/internal-distribution/) builds and signs the SwiftUI app for registered iPhones and iPads. Automatic and manual previews use the `Rocket-iOS` scheme, Release configuration, ad hoc distribution and a medium macOS worker. Expo Go, a JavaScript runtime and CocoaPods are unnecessary.
 
 Use Xcode for [local development](../../Apps/iOS/README.md#build-and-test). An internal build is only needed to install a preview on a physical device.
 
 ## Automatic previews from GitHub
 
-The [iOS preview workflow](../../Apps/.eas/workflows/ios-preview.yml) requests one internal build on a push to `main` that changes Swift source in the iOS app, `Apps/Shared` or the top level of `Sources/RocketCore`. The [path filters](https://docs.expo.dev/eas/workflows/syntax/#onpush) match whole files, so an edit inside a conditional block of a shared file counts. Mac-only directories, test targets, documentation, artwork and build settings alone do not trigger a preview. Pull requests and tags also leave signing idle. The workflow uses the `preview` profile and environment and has no submission step.
+The [iOS preview workflow](../../Apps/.eas/workflows/ios-preview.yml) requests one internal build on a push to `main` that changes Swift source in the iOS app, `Apps/Shared` or the top level of `Sources/RocketCore`. The [path filters](https://docs.expo.dev/eas/workflows/syntax/#onpush) match whole files, so an edit inside a conditional block of a shared file counts. Mac-only directories, test targets, documentation, artwork and build settings alone do not trigger a preview. Pull requests and tags also leave signing idle.
+
+The workflow uses [Expo’s Xcode builder](https://docs.expo.dev/eas/workflows/pre-packaged-jobs/#build-an-xcode-project) to select the stored ad hoc credentials for `app.reflect.rocket`. After checkout, it runs `python3 prepare_ios.py iOS` from `Apps` with the `preview` environment. There is no store submission. Keep the image, scheme and configuration in sync with the manual build. Run `python3 scripts/test-ios-preview.py` to check the signing identifier against the built app without signing it.
 
 In [Expo’s GitHub settings](https://expo.dev/accounts/maccman/projects/rocket/github), connect `maccman/rocket` with **Base directory** set to `Apps`. The [Expo GitHub App](https://docs.expo.dev/build/building-from-github/) needs access to that repository. Avoid adding a second dashboard trigger for the same pushes. The workflow paths are relative to the repository root so changes in `Sources/RocketCore` also count.
 
@@ -64,6 +66,8 @@ The app requests [Gmail modify](https://developers.google.com/workspace/gmail/ap
 To prefill an editable billing project for [Gemini Decision 2](../GOOGLE.md#iphone-and-ipad), set `GEMINI_PROJECT_ID` in the same preview environment. This is a public project ID. Leave it unset to show an empty field. Cloud authorization and permission to sort mail both happen on the device.
 
 ## Manual build
+
+Choose one build path. To test the GitHub workflow, open [Workflows](https://expo.dev/accounts/maccman/projects/rocket/workflows), choose **Run workflow**, load the reviewed commit hash and select `ios-preview.yml`. The CLI steps below use the [preview profile](../../Apps/eas.json) and [custom build steps](../../Apps/.eas/build/preview.yml). Each path requests a separate signed build.
 
 1. Confirm the registered devices are included in Rocket’s provisioning profile. For a new device, use [Expo device registration](https://docs.expo.dev/build/internal-distribution/#manage-devices), then update Rocket’s profile or re-sign a compatible build. Device registration alone does not change an existing IPA.
 2. Set the version and build number on the Rocket app target. Keep the marketing version in [app.json](../../Apps/app.json) in sync. Run the unit and UI tests.

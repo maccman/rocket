@@ -14,6 +14,22 @@ jobs:
   build_ios:
     name: Sign the internal iPhone and iPad preview
     type: build
+    environment: preview
+    runs_on: macos-medium
+    image: macos-tahoe-26.5-xcode-26.6
     params:
       platform: ios
-      profile: preview
+      # Select Rocket's stored ad hoc credentials before the build starts.
+      builder: xcode
+      distribution: internal
+      app_identifier: app.reflect.rocket
+      enterprise_provisioning: adhoc
+      project_directory: iOS
+      xcode_project_file: Rocket.xcodeproj
+      xcode_scheme: Rocket-iOS
+      xcode_configuration: Release
+    hooks:
+      after_checkout:
+        - name: Prepare Google sign-in
+          working_directory: /Apps
+          run: python3 prepare_ios.py iOS
