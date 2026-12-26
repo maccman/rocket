@@ -19,8 +19,12 @@ struct GmailImport {
         // A star or Rocket label listing must not turn a previously queued
         // delivery into a conditional import.
         let queued = pending?.ids ?? []
+        // A reply to an old thread can have a much older ID than today's
+        // label traffic. Use delivery order across pages, newest first.
+        let deliveries = Array(changes.incomingOrder.reversed())
         let ordered =
-            changes.ids.sorted() + changes.restored.sorted() + changes.marked.sorted() + queued + listedMarkers
+            deliveries + changes.ids.sorted() + changes.restored.sorted() + changes.marked.sorted()
+            + queued + listedMarkers
         var seen = Set<String>()
         let queue = ordered.filter { seen.insert($0).inserted }
         self.limit = limit
@@ -55,6 +59,26 @@ struct GmailImport {
         let batches = ceil(Double(count) / Double(Service.continuationSize))
         return started.addingTimeInterval(Service.continuationInterval * batches)
     }
+
+    #if os(iOS)
+        /// A first Mac review can land between the history snapshot and a
+        /// thread download. Look up an unannounced label before localItem
+        /// strips unknown IDs and the phone schedules another AI review.
+        func hasUnlistedLabels(in items: [Item], mailbox: Mailbox, changes: GmailDelta) -> Bool {
+            guard !arrivals.isEmpty else { return false }
+            let known = Set(mailbox.rocketLabels?.all ?? [])
+            return items.contains { item in
+                guard case .gmail(let thread, _, _, _) = item.destination,
+                    arrivals[thread]?.contains(item.revision) == true,
+                    let post = item.posts.last, !post.mine, post.mail?.hints?.inbox == true,
+                    let ids = post.mail?.hints?.labelIDs
+                else { return false }
+                return ids.contains {
+                    !known.contains($0) && changes.addedLabels[$0] == nil && mailbox.rocketLabels?.snoozes?[$0] == nil
+                }
+            }
+        }
+    #endif
 
     /// A label change or different revision is not a delivery. Confirm the
     /// exact message first, even if it also appeared in a background listing.

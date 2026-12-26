@@ -74,6 +74,13 @@ extension Service {
     }
 
     func fetchThreads(ids: Set<String>, mailbox: Mailbox, headersOnly: Bool = false) async throws -> [Item] {
+        let threads = try await downloadThreads(ids: ids, account: mailbox.email, headersOnly: headersOnly)
+        return threads.map(mailbox.localItem)
+    }
+
+    /// Resolve labels before scoping these IDs to a local mailbox. Only
+    /// Mailbox.localItem results belong in a batch or a protected download.
+    func downloadThreads(ids: Set<String>, account: String, headersOnly: Bool = false) async throws -> [Item] {
         try await withThrowingTaskGroup(of: Item?.self) { group in
             var items = [Item]()
             for (i, id) in ids.enumerated() {
@@ -81,11 +88,11 @@ extension Service {
                 if i >= 4, let next = try await group.next(), let item = next { items.append(item) }
                 group.addTask {
                     do {
-                        guard var item = try await thread(id, account: mailbox.email, headersOnly: headersOnly) else {
+                        guard var item = try await thread(id, account: account, headersOnly: headersOnly) else {
                             return nil
                         }
                         if headersOnly { item.historyOnly = true }
-                        return mailbox.localItem(item)
+                        return item
                     } catch MailError.missing { return nil }
                 }
             }

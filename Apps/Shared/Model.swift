@@ -296,6 +296,10 @@ struct ActionNotice: Identifiable {
         @ObservationIgnored var mcpBridge: MCPBridge?
         @ObservationIgnored var mcpFeed = MCPFeed()
         let messageHooks = MessageHooks()
+        var sharingIssues = [Connection: (message: String, retry: Date)]()
+    #else
+        let lockedMail: LockedMail
+        var lockedChecks: Set<Connection> = []
     #endif
     @ObservationIgnored var mailNotifications: MailNotifications?
     var notificationThread: String?
@@ -360,6 +364,7 @@ struct ActionNotice: Identifiable {
                 ?? DecisionQueue(
                     onDevice: { try await classifier.classify($0) }, credential: Vault.decisionCredential)
         #else
+            lockedMail = LockedMail(folder: folder, access: access)
             self.decisions = decisions ?? DecisionQueue(credential: Vault.decisionCredential)
         #endif
         photos = Portraits(folder: folder, permission: contactPermission)
@@ -380,6 +385,7 @@ struct ActionNotice: Identifiable {
         #if os(macOS)
             searchInstalled = searchFile.installed
         #else
+            lockedChecks = lockedMail.accounts.intersection(db.connections)
             // A fresh Mac inbox offers a desktop sign-in. On iOS only an explicit provider choice can enable it.
             switch db.preferences.triage {
             case .local, .appleIntelligence, .gemini, .api, .jev: break

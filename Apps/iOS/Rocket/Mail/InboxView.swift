@@ -1,5 +1,30 @@
+import Observation
 import RocketCore
 import SwiftUI
+
+extension Model {
+    func pullToRefresh(only connection: Connection?) async {
+        let targets = Set(connection.map { [$0] } ?? db.connections)
+        let busy = syncing.intersection(targets).map { ($0, lastSync($0)) }
+        refresh(manual: true, only: connection)
+        await waitForRefresh(of: targets)
+        // A pending label write can own the connection when the user pulls.
+        // Reuse a concurrent inbox check, but don't mistake a write for one.
+        guard !Task.isCancelled, !busy.isEmpty else { return }
+        for (id, last) in busy where lastSync(id) == last && issues[id] == nil {
+            startSync(id, mode: .manual)
+        }
+        await waitForRefresh(of: targets)
+    }
+
+    private func waitForRefresh(of targets: Set<Connection>) async {
+        guard !syncing.isDisjoint(with: targets) else { return }
+        let progress = Observations { self.syncing.isDisjoint(with: targets) }
+        for await finished in progress {
+            if finished || Task.isCancelled { break }
+        }
+    }
+}
 
 struct InboxView: View {
     @Bindable var m: Model
@@ -118,19 +143,29 @@ struct InboxView: View {
         }.accessibilityLabel("Filter messages")
     }
 
+    @ViewBuilder private func importProgress(_ box: Mailbox) -> some View {
+        if m.db.preferences.refreshMinutes == 0 && !m.syncing.contains(box.id) {
+            Button("Continue importing Gmail", systemImage: "arrow.clockwise") {
+                m.refresh(manual: true, only: box.id)
+            }.listRowBackground(Color.clear)
+        } else {
+            Button {
+                settings = true
+            } label: {
+                HStack {
+                    ProgressView().controlSize(.small)
+                    Text(box.importDescription).font(.footnote)
+                }
+            }.listRowBackground(Color.clear)
+        }
+    }
+
     private var messages: some View {
         let rows = isSearch && m.route.query.trimmed.isEmpty ? m.recentIDs.compactMap(m.visibleItem) : m.rows
+        let progress = isSearch ? nil : m.activeImport
+        let historyBelow = !rows.isEmpty && (progress?.loadingRecent == true || progress?.loadingOlder == true)
         return List {
-            if let box = m.activeImport, !isSearch {
-                Button {
-                    settings = true
-                } label: {
-                    HStack {
-                        ProgressView()
-                        Text(box.importDescription).font(.footnote)
-                    }
-                }.listRowBackground(Color.clear)
-            }
+            if let progress, !historyBelow { importProgress(progress) }
             if m.route.page == .drafts {
                 MailDraftRows(m: m)
             }
@@ -152,7 +187,8 @@ struct InboxView: View {
                     .listRowBackground(Color.clear)
             }
             if isSearch { GmailSearchRows(m: m) }
-            if rows.isEmpty, m.activeImport == nil, m.gmailSearch?.loading == nil,
+            if let progress, historyBelow { importProgress(progress) }
+            if rows.isEmpty, progress == nil, m.gmailSearch?.loading == nil,
                 m.route.page != .drafts || m.visibleDrafts.isEmpty
             {
                 empty.listRowBackground(Color.clear).listRowSeparator(.hidden)
@@ -162,10 +198,7 @@ struct InboxView: View {
         .scrollDismissesKeyboard(.interactively)
         .refreshable {
             if !m.db.mailboxes.isEmpty {
-                m.refresh(manual: true, only: m.db.mailbox(for: m.route.filters.mailAccount)?.id)
-                while !m.syncing.isEmpty && !Task.isCancelled {
-                    do { try await Task.sleep(for: .milliseconds(120)) } catch { return }
-                }
+                await m.pullToRefresh(only: m.db.mailbox(for: m.route.filters.mailAccount)?.id)
             } else {
                 m.notify("Sample mail is stored on this device")
             }
@@ -194,6 +227,15 @@ struct InboxView: View {
             } actions: {
                 Button("Connect Gmail") { settings = true }.buttonStyle(.borderedProminent)
                 Button("Show sample inbox") { m.db.preferences.showSample = true }
+            }
+        } else if m.route.page == .inbox, !m.db.preferences.showSample, !m.restoringGmail, let warning = m.syncWarning {
+            ContentUnavailableView {
+                Label("Mail may be out of date", systemImage: "exclamationmark.triangle")
+            } description: {
+                Text(m.syncStatus(warning))
+            } actions: {
+                Button("Review sync settings") { settings = true }
+                if m.inboxScope == .priority { Button("Show all mail") { m.chooseScope(.all) } }
             }
         } else if filters {
             ContentUnavailableView {

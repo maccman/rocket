@@ -9,6 +9,9 @@ enum RocketLabel: String, Codable, CaseIterable, Sendable {
 
 struct GmailLabels: Codable, Sendable, Equatable {
     private var ids = [RocketLabel: String]()
+    // Keep automatic results out of the manual marker list. Older clients
+    // can ignore this dictionary and still decode the original enum keys.
+    private var reviews: [GmailReview: String]? = [:]
     // nil on installations that have never listed timestamp labels.
     private(set) var snoozes: [String: Date]? = [:]
     // Only the installation that created a timestamp label may retire it.
@@ -41,6 +44,9 @@ struct GmailLabels: Codable, Sendable, Equatable {
     mutating func record(_ id: String, name: String, createdHere: Bool) {
         if let marker = RocketLabel(rawValue: name) {
             ids[marker] = id
+        } else if let review = GmailReview(rawValue: name) {
+            if reviews == nil { reviews = [:] }
+            reviews?[review] = id
         } else if name.hasPrefix(Self.prefix),
             let date = try? Self.utc.parse(String(name.dropFirst(Self.prefix.count))),
             Self.snoozeName(date) == name
@@ -56,6 +62,7 @@ struct GmailLabels: Codable, Sendable, Equatable {
 
     func id(named name: String) -> String? {
         if let marker = RocketLabel(rawValue: name) { return ids[marker] }
+        if let review = GmailReview(rawValue: name) { return reviews?[review] }
         return snoozes?.first { Self.snoozeName($0.value) == name }?.key
     }
 
@@ -64,10 +71,28 @@ struct GmailLabels: Codable, Sendable, Equatable {
         set { ids[marker] = newValue }
     }
 
-    var all: [String] { RocketLabel.allCases.compactMap { ids[$0] } }
+    private var manual: [String] { RocketLabel.allCases.compactMap { ids[$0] } }
+    var all: [String] { manual + GmailReview.allCases.compactMap { reviews?[$0] } }
+
+    var needsReviewLookup: Bool {
+        #if os(iOS)
+            // An older client could consume history before it knew these labels.
+            reviews == nil
+        #else
+            false
+        #endif
+    }
 
     func inboxMarkers(at now: Date) -> [String] {
-        all + (snoozes?.compactMap { $0.value > now ? $0.key : nil }.sorted() ?? [])
+        manual + (snoozes?.compactMap { $0.value > now ? $0.key : nil }.sorted() ?? [])
+    }
+
+    func review(in item: Item) -> GmailReview? {
+        guard let post = item.posts.last, post.id == item.revision, !post.mine,
+            post.mail?.hints?.inbox == true, let labels = post.mail?.hints?.labelIDs
+        else { return nil }
+        let matches = reviews?.filter { labels.contains($0.value) }
+        return matches?.count == 1 ? matches?.first?.key : nil
     }
 
     /// Gmail has a finite label quota. After a successful snooze, reclaim at
@@ -122,7 +147,12 @@ extension Item {
     var gmailWake: Date? { posts.compactMap { $0.mail?.hints?.snoozedUntil }.max() }
 
     func hasInboxMarker(_ labels: GmailLabels) -> Bool {
-        posts.contains { $0.mail?.hints?.inbox == true }
+        #if os(iOS)
+            if Date.now.timeIntervalSince(date) <= GmailReview.window, labels.review(in: self) == .priority {
+                return true
+            }
+        #endif
+        return posts.contains { $0.mail?.hints?.inbox == true }
             && (hasGmailStar || !labels.pinned(in: self).isEmpty || labels.priority(in: self) != nil
                 || (gmailWake ?? .distantPast) > .now)
     }
@@ -134,9 +164,9 @@ extension Service {
             request(Self.google + "/labels", parameters: ["fields": "labels(id,name,type)"]), previous: previous)
     }
 
-    /// Only an explicit action creates a missing label. Resolve by name again
+    /// Only a user action or opted-in sharing creates a label. Resolve by name again
     /// if another installation created the same label between list and create.
-    private func ensure(_ name: String, in existing: GmailLabels) async throws -> GmailLabels {
+    func ensure(_ name: String, in existing: GmailLabels) async throws -> GmailLabels {
         guard existing.id(named: name) == nil else { return existing }
         do {
             let response = try await request(

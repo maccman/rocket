@@ -1,7 +1,19 @@
 import Foundation
 import RocketCore
 
+#if os(iOS)
+    import UIKit
+#endif
+
 extension Model {
+    private var mailAvailable: Bool {
+        #if os(iOS)
+            UIApplication.shared.isProtectedDataAvailable
+        #else
+            true
+        #endif
+    }
+
     // Render the local inbox before attempting any Keychain or network access.
     func restoreGmail(read: (@Sendable (Connection, Bool) async throws -> Credential)? = nil) async {
         guard restoringGmail else { return }
@@ -10,25 +22,30 @@ extension Model {
             updateBrandAccess()
         }
         for box in db.activeMailboxes {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, mailAvailable else { return }
             do {
                 let credential = try await (read ?? access.read)(box.id, false)
-                guard !Task.isCancelled, active(box.id) else { continue }
+                guard canContinue(box.id) else { continue }
                 gmailClientIDs[box.id] = credential.clientID
                 photos.refresh(account: box.email, credential: credential, transport: access.transport)
             } catch is Vault.InteractionRequired {
-                if !Task.isCancelled, active(box.id) { requireKeychain(box.id) }
+                if canContinue(box.id) { requireKeychain(box.id) }
             } catch {
                 // Regular sync handles a missing or invalid account.
             }
         }
     }
 
-    private func active(_ connection: Connection) -> Bool {
-        db.connections.contains(connection) && !paused(connection)
+    private func canContinue(_ connection: Connection) -> Bool {
+        !Task.isCancelled && mailAvailable && db.connections.contains(connection) && !paused(connection)
     }
 
     private func requireKeychain(_ connection: Connection) {
+        #if os(iOS)
+            // A check started in the foreground can lose Keychain access
+            // during a lock. Let the next activation retry automatically.
+            guard appActive else { return }
+        #endif
         syncTokens[connection] = nil
         keychainRequired.insert(connection)
         updateBrandAccess()
@@ -39,7 +56,7 @@ extension Model {
     private func syncToken(for connection: Connection, credential: Credential) async throws -> String {
         if let cached = syncTokens[connection]?.validToken(for: credential) { return cached }
         let refreshed = try await credential.refreshed(using: access.transport)
-        if active(connection) { syncTokens[connection] = SyncToken(credential, refreshed: refreshed) }
+        if canContinue(connection) { syncTokens[connection] = SyncToken(credential, refreshed: refreshed) }
         return refreshed.token
     }
 
@@ -57,16 +74,18 @@ extension Model {
     }
 
     private func pushGmailChanges(_ connection: Connection, using service: Service) async throws {
-        while active(connection), writable, let change = beginGmailChange(for: connection) {
+        while canContinue(connection), writable, let change = beginGmailChange(for: connection) {
             // Persist before submission. A pause or an Undo may overtake the disk write.
             try await writer.checkpoint(db)
-            guard active(connection), db.pendingGmailChanges?.contains(change) == true,
+            try Task.checkCancellation()
+            guard canContinue(connection), db.pendingGmailChanges?.contains(change) == true,
                 let box = db.mailbox(for: connection)
             else { continue }
             let response = try await service.applyGmailChange(change, mailbox: box) { @MainActor in
-                self.active(connection) && self.writable && self.db.pendingGmailChanges?.contains(change) == true
+                self.canContinue(connection) && self.writable
+                    && self.db.pendingGmailChanges?.contains(change) == true
             }
-            guard let result = response else { continue }
+            guard let result = response, mailAvailable else { continue }
             finishGmailChange(change, result: result)
             if !result.missing.isEmpty { notify("Some messages are no longer available in Gmail.") }
             try await writer.checkpoint(db)
@@ -74,35 +93,65 @@ extension Model {
     }
 
     func startSync(_ connection: Connection, mode: SyncMode) {
-        guard active(connection), !syncing.contains(connection) else { return }
+        guard canContinue(connection), !syncing.contains(connection) else { return }
         if let wait = retries[connection]?.blockedUntil, wait > .now { return }
         syncing.insert(connection)
-        Task { await sync(connection, mode: mode) }
+        #if os(iOS)
+            let lifetime = BackgroundLifetime()
+            let task = Task {
+                defer { lifetime.finish() }
+                let generation = dbGeneration
+                _ = await sync(connection, mode: mode)
+                if !appActive, dbGeneration != generation {
+                    _ = await finishBackgroundMail(since: generation)
+                }
+            }
+            lifetime.begin(name: "Finish Gmail sync") { task.cancel() }
+        #else
+            Task { await sync(connection, mode: mode) }
+        #endif
     }
 
-    // A system refresh gets one incoming batch per due account. Run in the
-    // caller's task so expiration cancels the underlying network requests.
     func refreshBackgroundMail() async -> Bool {
-        var success = true
-        for connection in db.connections {
-            guard !Task.isCancelled, !appActive, canNotifyAboutMail else { break }
-            guard let due = nextSync(connection, background: true), due <= .now else { continue }
-            syncing.insert(connection)
-            if await !sync(connection, mode: .background) { success = false }
+        await checkMailboxes(db.connections) { connection in
+            guard !self.appActive, self.canNotifyAboutMail,
+                let due = self.nextSync(connection, background: true), due <= .now
+            else { return true }
+            self.syncing.insert(connection)
+            return await self.sync(connection, mode: .background)
         }
-        return success && !Task.isCancelled
     }
 
     private func sync(_ connection: Connection, mode: SyncMode) async -> Bool {
-        defer { syncing.remove(connection) }
-        if mode == .labels, !db.hasGmailChanges(for: connection) { return true }
+        defer {
+            syncing.remove(connection)
+            #if os(iOS)
+                if mailAvailable, !appActive { prepareLockedCheck(connection) }
+            #endif
+        }
+        guard canContinue(connection) else { return false }
+        if mode == .labels, !db.hasGmailChanges(for: connection) {
+            #if os(macOS)
+                guard canPublishReviews(connection) else { return true }
+            #else
+                return true
+            #endif
+        }
         var writingLabels = mode == .labels
         do {
             guard let (service, canModify) = try await syncService(for: connection, mode: mode) else { return false }
             if mode != .labels {
                 let update = try await collect(connection, using: service, mode: mode)
-                guard !Task.isCancelled, active(connection) else { return false }
+                guard canContinue(connection) else { return false }
+                if mode == .background && db.preferences.refreshMinutes == 0 { return false }
                 try apply(update, to: connection, mode: mode)
+                #if os(iOS)
+                    if mode == .background { connection.lastBackgroundCheck = (.now, false) }
+                #endif
+            } else if canModify {
+                // Regular collection already verifies the credential against the mailbox.
+                guard let box = db.mailbox(for: connection) else { return false }
+                _ = try await service.verifiedMailbox(previous: box)
             }
             // Also picks up moves made while collecting mail or reconciling a send.
             if db.hasGmailChanges(for: connection) {
@@ -117,19 +166,24 @@ extension Model {
                     retries[connection] = nil
                     return false
                 }
-                if mode == .labels {
-                    // Regular collection already verifies the credential against the mailbox.
-                    guard let box = db.mailbox(for: connection) else { return false }
-                    _ = try await service.verifiedMailbox(previous: box)
-                }
                 try await pushGmailChanges(connection, using: service)
             }
-            guard active(connection) else { return false }
+            #if os(macOS)
+                if mode != .background, canPublishReviews(connection, manual: mode == .manual) {
+                    try await publishReviews(for: connection, using: service, canModify: canModify)
+                    // A user action can arrive during the optional upload.
+                    if canModify, db.hasGmailChanges(for: connection) {
+                        writingLabels = true
+                        try await pushGmailChanges(connection, using: service)
+                    }
+                }
+            #endif
+            guard canContinue(connection) else { return false }
             issues[connection] = nil
             retries[connection] = nil
             return true
         } catch {
-            guard !Task.isCancelled, active(connection) else { return false }
+            guard canContinue(connection) else { return false }
             syncTokens[connection] = nil
             retries[connection, default: SyncRetry()].failed(error, now: .now)
             let message =
@@ -146,14 +200,14 @@ extension Model {
         do {
             credential = try await access.read(connection, mode.userInitiated)
         } catch is Vault.InteractionRequired {
-            if mode != .background, active(connection) { requireKeychain(connection) }
+            if mode != .background, canContinue(connection) { requireKeychain(connection) }
             return nil
         } catch {
-            guard active(connection) else { return nil }
+            guard canContinue(connection) else { return nil }
             keychainRequired.remove(connection)
             throw SyncFailure.signIn
         }
-        guard !Task.isCancelled, active(connection) else { return nil }
+        guard canContinue(connection) else { return nil }
         gmailClientIDs[connection] = credential.clientID
         let unlocked = keychainRequired.remove(connection) != nil
         if mode != .labels, mode != .background, let email = db.mailbox(for: connection)?.email,
@@ -163,7 +217,7 @@ extension Model {
             if unlocked { updateBrandAccess() }
         }
         let token = try await syncToken(for: connection, credential: credential)
-        guard !Task.isCancelled, active(connection) else { return nil }
+        guard canContinue(connection) else { return nil }
         return (
             Service(token: token, transport: access.transport), credential.scopes?.contains(GoogleAccess.mail) != false
         )
@@ -171,15 +225,24 @@ extension Model {
 
     private func collect(_ connection: Connection, using service: Service, mode: SyncMode) async throws -> MailBatch? {
         guard let box = db.mailbox(for: connection) else { throw Problem("Account disconnected.") }
+        #if os(iOS)
+            // Pull-to-refresh is about the inbox. Automatic checks can resume
+            // history when quiet. Manual-only users can still advance an import.
+            let pull = mode == .manual && db.preferences.refreshSchedule == .automatic
+            let recent: Service.RecentMail = mode == .manual ? (pull ? .skip : .fillBatch) : .whenIdle
+        #else
+            let pull = false
+            let recent: Service.RecentMail = .fillBatch
+        #endif
         // Keep a durable history checkpoint at least every ten minutes, even
         // when every intervening profile check is idle.
         if mode == .background
-            || (mode == .automatic && db.preferences.refreshSchedule == .automatic
+            || ((pull || mode == .automatic) && db.preferences.refreshSchedule == .automatic
                 && historyDeadline(connection) > .now)
         {
-            return try await service.pollMail(box, in: db)
+            return try await service.pollMail(box, in: db, recent: recent)
         }
-        return try await collectMail(box, using: service, older: mode == .earlier)
+        return try await service.syncMail(previous: box, in: db, older: mode == .earlier, recent: recent)
     }
 
     func collectMail(_ box: Mailbox, using service: Service, older: Bool = false) async throws -> MailBatch {
@@ -267,6 +330,30 @@ extension Mailbox {
 extension Model {
     var activeImport: Mailbox? {
         guard !restoringGmail else { return nil }
-        return db.activeMailboxes.first { $0.importing && issues[$0.id] == nil && !keychainRequired.contains($0.id) }
+        return statusMailboxes.first {
+            $0.importing && !paused($0.id) && issues[$0.id] == nil && !keychainRequired.contains($0.id)
+        }
+    }
+}
+
+// One incoming batch per due account. A slow account shouldn't spend the
+// entire iOS refresh window. Structured children inherit expiration.
+@MainActor func checkMailboxes(
+    _ connections: [Connection], check: @escaping @MainActor @Sendable (Connection) async -> Bool
+) async -> Bool {
+    await withTaskGroup(of: Bool.self) { group in
+        var success = true
+        var running = 0
+        for connection in connections {
+            if running == 2 {
+                if await group.next() == false { success = false }
+                running -= 1
+            }
+            guard !Task.isCancelled else { break }
+            group.addTask { await check(connection) }
+            running += 1
+        }
+        for await result in group where !result { success = false }
+        return success && !Task.isCancelled
     }
 }

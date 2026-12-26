@@ -108,7 +108,7 @@ struct InboxSettings: View {
                     "Check automatically",
                     isOn: Binding(
                         get: { m.db.preferences.refreshMinutes > 0 },
-                        set: { m.db.preferences.refreshSchedule = $0 ? .automatic : .minutes(0) }
+                        set: { m.setAutomaticChecks($0) }
                     ))
             } header: {
                 Text("Refresh")
@@ -117,7 +117,7 @@ struct InboxSettings: View {
                     Text("Pull down in a mailbox to check for new messages.")
                 } else if UIApplication.shared.backgroundRefreshStatus == .available {
                     Text(
-                        "Rocket checks while you use the app. iOS decides when to check in the background while the device is unlocked."
+                        "iOS decides when to check in the background. Enable locked checks in each Gmail account. Turning off automatic checks also turns off locked checks."
                     )
                 } else {
                     Text(

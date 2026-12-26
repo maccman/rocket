@@ -24,7 +24,9 @@ let package = Package(
                 "RocketCore", "RocketMetal", "LoginKeychain", .product(name: "Sparkle", package: "Sparkle"),
             ],
             path: "Apps",
-            exclude: ["iOS", "macOS/README.md", "app.json", "eas.json", "package.json", "package-lock.json"],
+            exclude: [
+                "iOS", "macOS/README.md", "app.json", "eas.json", "package.json", "package-lock.json", "prepare_ios.py",
+            ],
             sources: ["macOS/Rocket", "Shared"],
             linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]
         ),

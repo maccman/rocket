@@ -74,7 +74,7 @@ extension Model {
 
         let deadline = SuspendingClock.now.advanced(by: delay)
         #if os(iOS)
-            let lifetime = sample ? nil : SendLifetime()
+            let lifetime = sample ? nil : BackgroundLifetime()
         #endif
         let job = Task { [weak self] in
             #if os(iOS)
@@ -96,7 +96,7 @@ extension Model {
         let pending = PendingSend(outgoing: outgoing, sample: sample, deadline: deadline, job: job)
         delivery = .queued(pending)
         #if os(iOS)
-            lifetime?.begin { [weak self, id = pending.id] in
+            lifetime?.begin(name: "Finish Gmail delivery") { [weak self, id = pending.id] in
                 if self?.pendingSend?.id == id {
                     self?.cancelPendingSend()
                     self?.error = "Send interrupted. Your draft is saved."

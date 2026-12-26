@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// Request time only for a send the user explicitly started. This never schedules a future send.
-@MainActor final class SendLifetime {
+/// Finish one operation already in progress. This never schedules future work.
+@MainActor final class BackgroundLifetime {
     private var id = UIBackgroundTaskIdentifier.invalid
 
-    func begin(expired: @escaping @MainActor () -> Void) {
-        id = UIApplication.shared.beginBackgroundTask(withName: "Finish Gmail delivery") { [weak self] in
+    func begin(name: String, expired: @escaping @MainActor () -> Void) {
+        id = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in
             expired()
             self?.finish()
         }

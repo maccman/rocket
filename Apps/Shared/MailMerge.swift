@@ -120,6 +120,15 @@ extension Model {
             db.merge(items, contacts: contacts, arrivals: arrivals ?? [], initial: initial) {
                 confirmed.append($0)
             })
+        #if os(iOS)
+            // A Mac result can arrive while a local job is queued or in flight.
+            // Invalidate its callback before evaluating badges and alerts.
+            if decisions.count > 0 || decisions.skippedCount > 0 {
+                for item in items where lookup(item.id)?.sharedPriority != nil {
+                    decisions.cancel(id: item.id)
+                }
+            }
+        #endif
         #if os(macOS)
             // A listing may have been classified before Gmail history confirmed its delivery.
             if !confirmed.isEmpty { messageHooks.enqueue(confirmed, in: self) }

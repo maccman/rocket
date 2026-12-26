@@ -94,6 +94,7 @@ extension Inbox {
     }
 
     package mutating func removeConnection(_ connection: Connection) {
+        prioritySharing?[connection] = nil
         preferences.mcpAccess?[connection.key] = nil
         preferences.messageHooks?[connection.key] = nil
         setPaused(false, for: connection)

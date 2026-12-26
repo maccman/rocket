@@ -40,6 +40,9 @@ struct GmailState {
     /// Apply a snapshot without going through the user action path. A label
     /// change must never schedule another write, delivery or classification.
     func reconcile(_ item: inout Item, previous old: Item?) {
+        #if os(iOS)
+            item.sharedPriority = labels.review(in: item).map { $0 == .priority }
+        #endif
         let wasInInbox = old?.posts.filter { $0.mail?.hints?.inbox == true }.map(\.id) ?? []
         let wasShared = old?.gmailWake != nil || pendingSnooze
         if !inInbox {
@@ -70,7 +73,7 @@ struct GmailState {
             item.historyOnly = nil
             item.initialGmailImport = true
         }
-        if item.automaticallyFiltered && (pinned || priority != nil) {
+        if item.automaticallyFiltered && (pinned || priority != nil || item.sharedPriority == true) {
             // Both manual choices keep a conversation in All. Explicit
             // hides, user rules and snoozes still take precedence.
             MailRoute.sort(&item, protected: item.knownCorrespondent == true)
@@ -113,6 +116,7 @@ extension Item {
         guard case .gmail = destination else { return }
         if bucket == .later { move(to: .needs) }
         historyOnly = true
+        sharedPriority = nil
         unread = false
         initialUnreadPostID = nil
         for i in posts.indices { posts[i].clearGmailLabels() }
