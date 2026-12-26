@@ -131,7 +131,13 @@ extension Service {
         let plan = GmailImport(
             changes: delta, listedMarkers: markers, pending: previous?.pending, known: known, limit: limit)
         let started = Date.now
-        let items = try await fetchThreads(ids: plan.ids, mailbox: mailbox)
+        let downloaded = try await downloadThreads(ids: plan.ids, account: mailbox.email)
+        #if os(iOS)
+            if plan.hasUnlistedLabels(in: downloaded, mailbox: mailbox, changes: delta) {
+                mailbox.rocketLabels = try await gmailLabels(previous: mailbox.rocketLabels)
+            }
+        #endif
+        let items = downloaded.map(mailbox.localItem)
         let loadingOlder = previous?.loadingOlder == true
         var batch = MailBatch(
             mailbox: mailbox, items: items, initial: connecting || loadingOlder, historyExpired: expired)

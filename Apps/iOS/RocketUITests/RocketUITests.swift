@@ -1,11 +1,14 @@
 import XCTest
 
 @MainActor final class RocketUITests: XCTestCase {
-    private func launch(account: Bool = false, summaries: Bool = false, provider: Bool = false) -> XCUIApplication {
+    private func launch(
+        account: Bool = false, summaries: Bool = false, provider: Bool = false, waitingImport: Bool = false
+    ) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchEnvironment["ROCKET_TEST_INBOX"] = UUID().uuidString
         if account { app.launchEnvironment["ROCKET_TEST_ACCOUNT"] = "1" }
+        if waitingImport { app.launchEnvironment["ROCKET_TEST_IMPORT"] = "1" }
         if provider { app.launchEnvironment["ROCKET_TEST_PROVIDER"] = "1" }
         if summaries { app.launchEnvironment["ROCKET_TEST_SUMMARIES"] = "1" }
         app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -475,6 +478,24 @@ import XCTest
         app.buttons["About Rocket"].tap()
         XCTAssertTrue(app.navigationBars["About Rocket"].waitForExistence(timeout: 5))
         capture("About")
+    }
+
+    func testManualImportAndFailedSyncNeverClaimTheInboxIsCaughtUp() {
+        let app = launch(account: true, waitingImport: true)
+        let resume = app.buttons["Continue importing Gmail"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.activityIndicators.firstMatch.exists)
+        capture("Manual import")
+        resume.tap()
+        let ok = app.alerts.buttons["OK"]
+        XCTAssertTrue(ok.waitForExistence(timeout: 5))
+        ok.tap()
+        let settings = app.buttons["Review sync settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["You’re all caught up"].exists)
+        capture("Sync needs attention")
+        settings.tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
     }
 
     func testLockedChecksExplainAccessAndStartOffForAnActiveAccount() {

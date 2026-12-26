@@ -143,15 +143,21 @@ struct InboxView: View {
         }.accessibilityLabel("Filter messages")
     }
 
-    private func importProgress(_ box: Mailbox) -> some View {
-        Button {
-            settings = true
-        } label: {
-            HStack {
-                ProgressView().controlSize(.small)
-                Text(box.importDescription).font(.footnote)
-            }
-        }.listRowBackground(Color.clear)
+    @ViewBuilder private func importProgress(_ box: Mailbox) -> some View {
+        if m.db.preferences.refreshMinutes == 0 && !m.syncing.contains(box.id) {
+            Button("Continue importing Gmail", systemImage: "arrow.clockwise") {
+                m.refresh(manual: true, only: box.id)
+            }.listRowBackground(Color.clear)
+        } else {
+            Button {
+                settings = true
+            } label: {
+                HStack {
+                    ProgressView().controlSize(.small)
+                    Text(box.importDescription).font(.footnote)
+                }
+            }.listRowBackground(Color.clear)
+        }
     }
 
     private var messages: some View {
@@ -221,6 +227,15 @@ struct InboxView: View {
             } actions: {
                 Button("Connect Gmail") { settings = true }.buttonStyle(.borderedProminent)
                 Button("Show sample inbox") { m.db.preferences.showSample = true }
+            }
+        } else if m.route.page == .inbox, !m.db.preferences.showSample, !m.restoringGmail, let warning = m.syncWarning {
+            ContentUnavailableView {
+                Label("Mail may be out of date", systemImage: "exclamationmark.triangle")
+            } description: {
+                Text(m.syncStatus(warning))
+            } actions: {
+                Button("Review sync settings") { settings = true }
+                if m.inboxScope == .priority { Button("Show all mail") { m.chooseScope(.all) } }
             }
         } else if filters {
             ContentUnavailableView {

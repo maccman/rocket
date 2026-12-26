@@ -107,6 +107,21 @@ import Testing
         #expect(work.id.lastBackgroundCheck == nil)
     }
 
+    @Test func importProgressAndWarningsFollowTheAccountFilter() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let m = try makeInbox(Transport { _ in throw Problem("Unexpected request") })
+        defer { m.stop() }
+        m.db.mailboxes[0].cursor = ""
+        m.db.synced[work.id] = .now
+        #expect(m.activeImport?.id == home.id)
+        m.filterMailbox(work.email)
+        #expect(m.activeImport == nil && m.syncWarning == nil)
+        m.issues[home.id] = "Offline"
+        #expect(m.syncWarning == nil)
+        m.filterMailbox(nil)
+        #expect(m.syncWarning == home.id && m.activeImport == nil)
+    }
+
     @Test(.timeLimit(.minutes(1))) func pullChecksOnlySelectedMailboxAndLeavesBackfillToAutomaticSync() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         let paths = Mutex<[String]>([])

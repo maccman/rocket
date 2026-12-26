@@ -61,14 +61,17 @@ extension Service {
             ids.insert(id)
             if ids.count == Self.continuationSize { break }
         }
+        let downloaded = try await downloadThreads(ids: ids, account: profile.email)
         var labels: Data?
-        if !ids.isEmpty || !delta.addedLabels.isEmpty {
+        if !delta.addedLabels.isEmpty
+            || downloaded.contains(where: { $0.posts.contains { $0.mail?.hints?.labelIDs != nil } })
+        {
             let data = try await fetch(Self.google + "/labels", parameters: ["fields": "labels(id,name,type)"])
             profile.rocketLabels = try GmailLabels(JSON(data: data))
             labels = data
         }
         try Task.checkCancellation()
-        let items = try await fetchThreads(ids: ids, mailbox: profile)
+        let items = downloaded.map(profile.localItem)
         return GmailPrefetch(
             start: previous.cursor, profile: profile, history: history.pages, labels: labels, ids: ids, items: items)
     }

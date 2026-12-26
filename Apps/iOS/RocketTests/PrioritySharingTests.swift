@@ -81,6 +81,49 @@ private final class ReviewMailbox: Sendable {
 @MainActor struct PrioritySharingTests {
     let folder = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
 
+    @Test func firstMacLabelCanAppearBetweenHistoryAndTheThreadDownload() async throws {
+        let gmail = ReviewMailbox()
+        let paths = Mutex<[String]>([])
+        let live = Mutex(false)
+        let service = Service(
+            token: "phone",
+            transport: Transport { request in
+                let path = try #require(request.url?.lastPathComponent)
+                paths.withLock { $0.append(path) }
+                if !live.withLock({ $0 }) {
+                    switch path {
+                    case "profile": return Data(#"{"emailAddress":"work@example.org","historyId":"1"}"#.utf8)
+                    case "history": return Data(#"{"historyId":"1"}"#.utf8)
+                    default: return Data("{}".utf8)
+                    }
+                }
+                if path == "history" {
+                    // The first review label doesn't exist when Gmail reports this arrival.
+                    return Data(
+                        """
+                        {"historyId":"2","history":[{"messagesAdded":[
+                            {"message":{"threadId":"priority","id":"priority","labelIds":["INBOX","UNREAD"]}}
+                        ]}]}
+                        """.utf8)
+                }
+                return try await gmail.access.transport.fetch(request)
+            })
+        let seed = try await service.syncMail(previous: gmail.box, in: Inbox())
+        var db = Inbox()
+        db.mailboxes = [seed.mailbox]
+        db.preferences.selectTriage(.api)
+        db.preferences.triageSources = [.gmail]
+        live.withLock { $0 = true }
+        paths.withLock { $0.removeAll() }
+        let update = try await service.pollMail(seed.mailbox, in: db, recent: .whenIdle)
+        let batch = try #require(update)
+        db.updateMailbox(batch.mailbox)
+        db.merge(batch.items, arrivals: batch.arrivals)
+        let arrival = try #require(db.items.first)
+        #expect(arrival.sharedPriority == true && db.candidate(arrival) == nil)
+        #expect(paths.withLock { $0 } == ["profile", "history", "priority", "labels"])
+    }
+
     @Test func upgradeFindsPriorReviewsWithoutDownloadingCachedOrUnrelatedMail() async throws {
         let gmail = ReviewMailbox()
         let paths = Mutex<[String]>([])

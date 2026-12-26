@@ -75,9 +75,11 @@ private struct InboxLoader: View {
                 if ProcessInfo.processInfo.environment["ROCKET_TEST_ACCOUNT"] == "1",
                     m.writable, m.db.preferences.onboarding != nil
                 {
-                    let mailbox = Mailbox(email: "willow@studio.example", cursor: "1")
+                    let waiting = ProcessInfo.processInfo.environment["ROCKET_TEST_IMPORT"] == "1"
+                    let mailbox = Mailbox(email: "willow@studio.example", cursor: waiting ? "" : "1")
                     _ = try m.db.addMailbox(mailbox)
-                    m.db.setPaused(true, for: mailbox.id)
+                    if waiting { m.db.preferences.refreshSchedule = .minutes(0) }
+                    m.db.setPaused(!waiting, for: mailbox.id)
                     m.gmailClientIDs[mailbox.id] = "previous-client"
                     if ProcessInfo.processInfo.environment["ROCKET_TEST_PROVIDER"] == "1" {
                         m.db.preferences.geminiProject = "example-cloud"

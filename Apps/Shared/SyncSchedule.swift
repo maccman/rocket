@@ -10,8 +10,17 @@ extension Model {
         db.preferences.refreshSchedule.interval(active: appActive)
     }
 
+    // A pull in a filtered iOS inbox checks just that account. Its progress
+    // and warnings should describe the same mailbox, even if another is busy.
+    var statusMailboxes: [Mailbox] {
+        #if os(iOS)
+            if let email = route.filters.mailAccount { return db.mailboxes.filter { $0.email == email } }
+        #endif
+        return db.mailboxes
+    }
+
     var syncWarning: Connection? {
-        db.connections.first { connection in
+        statusMailboxes.lazy.map(\.id).first { connection in
             issues[connection] != nil || paused(connection)
                 || (db.preferences.refreshMinutes > 0 && !syncing.contains(connection)
                     && clock.timeIntervalSince(lastSync(connection) ?? .distantPast) > interval + 90)

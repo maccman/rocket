@@ -192,7 +192,7 @@ import Testing
         incoming.withLock { $0 = true }
         requests.withLock { $0.removeAll() }
         #expect(await locked.refresh { true })
-        #expect(requests.withLock { $0 } == ["profile", "history", "labels", "t"])
+        #expect(requests.withLock { $0 } == ["profile", "history", "t", "labels"])
         #expect(try Data(contentsOf: m.store.url) == original)
         guard case .gmail(let uuid) = box.id else { return }
         let directory = locked.root.appending(path: uuid.uuidString)

@@ -60,6 +60,26 @@ struct GmailImport {
         return started.addingTimeInterval(Service.continuationInterval * batches)
     }
 
+    #if os(iOS)
+        /// A first Mac review can land between the history snapshot and a
+        /// thread download. Look up an unannounced label before localItem
+        /// strips unknown IDs and the phone schedules another AI review.
+        func hasUnlistedLabels(in items: [Item], mailbox: Mailbox, changes: GmailDelta) -> Bool {
+            guard !arrivals.isEmpty else { return false }
+            let known = Set(mailbox.rocketLabels?.all ?? [])
+            return items.contains { item in
+                guard case .gmail(let thread, _, _, _) = item.destination,
+                    arrivals[thread]?.contains(item.revision) == true,
+                    let post = item.posts.last, !post.mine, post.mail?.hints?.inbox == true,
+                    let ids = post.mail?.hints?.labelIDs
+                else { return false }
+                return ids.contains {
+                    !known.contains($0) && changes.addedLabels[$0] == nil && mailbox.rocketLabels?.snoozes?[$0] == nil
+                }
+            }
+        }
+    #endif
+
     /// A label change or different revision is not a delivery. Confirm the
     /// exact message first, even if it also appeared in a background listing.
     func resolve(_ items: [Item], recent: Set<String>, labels: GmailLabels = .init()) -> (

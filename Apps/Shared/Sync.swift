@@ -330,7 +330,9 @@ extension Mailbox {
 extension Model {
     var activeImport: Mailbox? {
         guard !restoringGmail else { return nil }
-        return db.activeMailboxes.first { $0.importing && issues[$0.id] == nil && !keychainRequired.contains($0.id) }
+        return statusMailboxes.first {
+            $0.importing && !paused($0.id) && issues[$0.id] == nil && !keychainRequired.contains($0.id)
+        }
     }
 }
 
