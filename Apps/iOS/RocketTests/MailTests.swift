@@ -1,14 +1,17 @@
 import Foundation
+import Observation
 import RocketCore
 import Synchronization
 import Testing
 
 @testable import Rocket
 
-@MainActor func waitForMailSync(_ model: Model) async throws {
-    let deadline = ContinuousClock.now.advanced(by: .seconds(5))
-    while !model.syncing.isEmpty && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
-    try #require(model.syncing.isEmpty && model.issues.isEmpty)
+@MainActor func waitForMailSync(_ model: Model, sourceLocation: SourceLocation = #_sourceLocation) async throws {
+    // Wait for the last checkpoint, including writes queued mid-sync. Each
+    // caller has a test time limit so a stalled operation still fails.
+    for await done in Observations({ model.syncing.isEmpty }) where done { break }
+    try Task.checkCancellation()
+    try #require(model.syncing.isEmpty && model.issues.isEmpty, sourceLocation: sourceLocation)
 }
 
 @MainActor struct MailTests {
@@ -34,7 +37,7 @@ import Testing
         }
     }
 
-    @Test func snoozeAndUndoTouchOnlyTheTimestampWhileArchiveChangesInbox() async throws {
+    @Test(.timeLimit(.minutes(1))) func snoozeAndUndoTouchOnlyTheTimestampWhileArchiveChangesInbox() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         let writes = Mutex<[[String: [String]]]>([])
         let transport = Transport { request in
@@ -79,7 +82,7 @@ import Testing
             ])
     }
 
-    @Test func openingAndPinningMailThenReceivingAnArchiveFromAnotherDevice() async throws {
+    @Test(.timeLimit(.minutes(1))) func openingAndPinningMailThenReceivingAnArchiveFromAnotherDevice() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         let writes = Mutex<[[String: [String]]]>([])
         let transport = Transport { request in

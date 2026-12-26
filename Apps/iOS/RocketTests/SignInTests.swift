@@ -270,7 +270,7 @@ extension SignInTests {
         #expect(directory.primary?.accepts("any@example.net") == true)
     }
 
-    @MainActor @Test func replacingATestingGrantPreservesBothMailboxes() async throws {
+    @MainActor @Test(.timeLimit(.minutes(1))) func replacingATestingGrantPreservesBothMailboxes() async throws {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         try LocalPaths.prepare(folder)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -297,15 +297,8 @@ extension SignInTests {
             remove: { key in vault.saved.withLock { $0[key] = nil } }, transport: transport)
         let model = Model(folder: folder, contactPermission: nil, access: access)
         defer { model.stop() }
-        func waitForSync() async throws {
-            let end = ContinuousClock.now.advanced(by: .seconds(5))
-            while !model.syncing.isEmpty && ContinuousClock.now < end {
-                try await Task.sleep(for: .milliseconds(10))
-            }
-            try #require(model.syncing.isEmpty && model.issues.isEmpty)
-        }
         try await model.connect(credential: Credential(token: "old", clientID: "old-client"))
-        try await waitForSync()
+        try await waitForMailSync(model)
         let first = try #require(model.db.mailbox(for: "one@example.org"))
         #expect(directory.needsReconnect(first, currentID: model.gmailClientIDs[first.id]))
         let secondGrant = Credential(
@@ -315,7 +308,7 @@ extension SignInTests {
         }
         #expect(vault.saved.withLock { $0.count == 1 })
         try await model.connect(credential: secondGrant, matchesAccount: work.accepts)
-        try await waitForSync()
+        try await waitForMailSync(model)
         let second = try #require(model.db.mailbox(for: "one@example.net"))
         await #expect(throws: Problem.self) {
             try await model.connect(credential: secondGrant, reconnecting: first.id, matchesAccount: personal.accepts)
@@ -324,7 +317,7 @@ extension SignInTests {
         let migrated = Credential(
             token: "new", clientID: personal.id, refresh: "A", scopes: [GoogleAccess.mail], expiresAt: .distantFuture)
         try await model.connect(credential: migrated, reconnecting: first.id, matchesAccount: personal.accepts)
-        try await waitForSync()
+        try await waitForMailSync(model)
         #expect(!directory.needsReconnect(first, currentID: model.gmailClientIDs[first.id]))
         #expect(model.db.connections == [first.id, second.id])
         #expect(first.threadID("shared") != second.threadID("shared"))

@@ -122,7 +122,9 @@ import UserNotifications
         #expect(m.overview.unread == 1)
     }
 
-    @Test func tapBeforeInboxLoadPreservesAnUnsentDraftAndClearsTheOtherAccountFilter() async throws {
+    @Test(.timeLimit(.minutes(1))) func tapBeforeInboxLoadPreservesAnUnsentDraftAndClearsTheOtherAccountFilter()
+        async throws
+    {
         defer { try? FileManager.default.removeItem(at: folder) }
         let m = try makeModel(transport: transport)
         defer { m.stop() }
@@ -149,7 +151,7 @@ import UserNotifications
         #expect(try m.writer.load().drafts.contains { $0.id == draft.id && $0.text == draft.text })
     }
 
-    @Test func permissionChangesAndOverlappingBadgeWritesUseTheLatestCount() async throws {
+    @Test(.timeLimit(.minutes(1))) func permissionChangesAndOverlappingBadgeWritesUseTheLatestCount() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         let m = try makeModel(transport: transport)
         defer { m.stop() }
