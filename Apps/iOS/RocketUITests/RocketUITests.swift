@@ -572,7 +572,10 @@ import XCTest
         XCTAssertFalse(app.staticTexts["Last background check"].exists)
         capture("Paused account")
         let disconnect = app.buttons["Disconnect and remove data"]
+        // Scroll to the last row. XCTest can find it below the sheet's visible edge.
+        app.swipeUp()
         reveal(disconnect, in: app)
+        XCTAssertTrue(disconnect.wait(for: \.isHittable, toEqual: true, timeout: 5))
         capture("Account")
         disconnect.tap()
         let confirm = app.alerts.buttons["Disconnect"]
