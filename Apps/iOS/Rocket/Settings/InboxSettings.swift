@@ -103,28 +103,6 @@ struct InboxSettings: View {
                 Toggle("Message previews", isOn: $previews)
                 Toggle("Compact rows", isOn: $compact)
             }
-            Section {
-                Toggle(
-                    "Check automatically",
-                    isOn: Binding(
-                        get: { m.db.preferences.refreshMinutes > 0 },
-                        set: { m.setAutomaticChecks($0) }
-                    ))
-            } header: {
-                Text("Refresh")
-            } footer: {
-                if m.db.preferences.refreshMinutes == 0 {
-                    Text("Pull down in a mailbox to check for new messages.")
-                } else if UIApplication.shared.backgroundRefreshStatus == .available {
-                    Text(
-                        "iOS decides when to check in the background. Enable locked checks in each Gmail account. Turning off automatic checks also turns off locked checks."
-                    )
-                } else {
-                    Text(
-                        "Rocket checks while you use the app. Background App Refresh is unavailable. Check Settings → General → Background App Refresh."
-                    )
-                }
-            }
             if m.canNotifyAboutMail, let access = m.notificationAccess,
                 let url = URL(string: UIApplication.openNotificationSettingsURLString)
             {

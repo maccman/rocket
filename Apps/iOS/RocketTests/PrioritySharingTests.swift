@@ -58,7 +58,7 @@ private final class ReviewMailbox: Sendable {
                 default: throw Problem("Unexpected request")
                 }
                 return try JSONSerialization.data(withJSONObject: response)
-            })
+            }, setLockedAccess: { _, _ in })
     }
 
     private func message(thread: String, reply: Bool = false) -> [String: Any] {

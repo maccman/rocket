@@ -45,34 +45,30 @@ enum GmailReview: String, CaseIterable, Codable, Sendable {
     }
 
     extension Inbox {
-        package func sharesPriority(_ connection: Connection) -> Bool {
-            prioritySharing?[connection] != nil
-        }
-
         package func hasReviewsToShare(_ connection: Connection) -> Bool {
             prioritySharing?[connection]?.isEmpty == false
         }
 
-        /// Opting in also covers already reviewed mail in the Priority window.
-        /// A pause keeps the queue, disabling sharing discards it.
-        package mutating func setPrioritySharing(_ enabled: Bool, for connection: Connection, now: Date = .now) {
-            guard enabled, let box = mailbox(for: connection) else {
-                prioritySharing?[connection] = nil
-                return
-            }
+        /// Older builds only created queues when sharing was turned on. Seed missing
+        /// accounts once, preserving both outstanding writes and already drained queues.
+        mutating func migrateReviewQueues(now: Date = .now) {
+            let missing = mailboxes.filter { prioritySharing?[$0.id] == nil }
+            guard !missing.isEmpty else { return }
             if prioritySharing == nil { prioritySharing = [:] }
-            var queue = [String: String]()
-            for item in items where item.canShareReview(in: box, at: now) {
-                queue[item.id] = item.revision
+            for box in missing {
+                var queue = [String: String]()
+                for item in items where item.canShareReview(in: box, at: now) {
+                    queue[item.id] = item.revision
+                }
+                prioritySharing?[box.id] = queue
             }
-            prioritySharing?[connection] = queue
         }
 
         mutating func queueReview(_ item: Item) {
-            guard let box = mailbox(for: item.mailAccount), sharesPriority(box.id),
-                item.canShareReview(in: box, at: .now)
+            guard let box = mailbox(for: item.mailAccount), item.canShareReview(in: box, at: .now)
             else { return }
-            prioritySharing?[box.id]?[item.id] = item.revision
+            if prioritySharing == nil { prioritySharing = [:] }
+            prioritySharing?[box.id, default: [:]][item.id] = item.revision
         }
 
         package func reviewBatch(for box: Mailbox, now: Date = .now) -> GmailReviewBatch? {

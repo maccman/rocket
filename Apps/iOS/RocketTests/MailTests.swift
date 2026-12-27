@@ -23,7 +23,8 @@ import Testing
         let access = AccountAccess(
             read: { _, _ in Credential(token: "test") },
             save: { _, _ in Issue.record("Unexpected Keychain write") },
-            remove: { _ in Issue.record("Unexpected Keychain removal") }, transport: transport)
+            remove: { _ in Issue.record("Unexpected Keychain removal") }, transport: transport,
+            setLockedAccess: { _, _ in })
         let m = Model(folder: folder, contactPermission: nil, access: access)
         m.resetSamples()
         m.finishWelcome(samples: true)

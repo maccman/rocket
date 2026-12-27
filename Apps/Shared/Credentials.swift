@@ -96,6 +96,9 @@ struct AccountAccess: Sendable {
     var save: @Sendable (String, Credential) throws -> Void = Vault.set
     var remove: @Sendable (String) throws -> Void = Vault.remove
     var transport: Transport = .live
+    #if os(iOS)
+        var setLockedAccess: @Sendable (Connection, Bool) throws -> Void = Vault.setLockedAccess
+    #endif
 
     func service(for connection: Connection) async throws -> Service {
         let credential = try await read(connection, true)

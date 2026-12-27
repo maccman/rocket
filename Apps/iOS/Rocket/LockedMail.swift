@@ -97,7 +97,7 @@ extension Vault {
                 let credential = try await access.read(id, false)
                 guard permitted(id, state: original, whileLocked: whileLocked) else { return false }
                 let token = try await credential.refreshed(using: access.transport).token
-                // An unlock or an opt-out can overtake a previous history page.
+                // An unlock or a pause can overtake a previous history page.
                 // Enforce the read-only boundary on every Gmail request.
                 let service = Service(
                     token: token,
@@ -152,61 +152,45 @@ extension Vault {
 }
 
 extension Model {
-    /// Opt in one mailbox at a time. Revert Keychain access before forgetting
-    /// the setting so a failed change can always be retried from Settings.
-    @discardableResult
-    func setLockedChecks(
-        _ enabled: Bool, for id: Connection,
-        protect: (Connection, Bool) throws -> Void = Vault.setLockedAccess
-    ) -> Bool {
-        guard lockedChecks.contains(id) != enabled else { return true }
-        guard writable, UIApplication.shared.isProtectedDataAvailable, let box = db.mailbox(for: id) else {
-            return false
-        }
-        do {
-            if enabled {
-                guard backgroundMailEnabled, !paused(id), !syncing.contains(id) else { return false }
-                try lockedMail.prepare(
-                    box, due: nextSync(id, background: true), blockedUntil: retries[id]?.blockedUntil)
-                try protect(id, true)
-                lockedChecks.insert(id)
-            } else {
-                try protect(id, false)
-                try lockedMail.remove(id)
-                lockedChecks.remove(id)
-            }
-            scheduleMailRefresh()
-            return true
-        } catch {
-            if enabled { try? lockedMail.remove(id) }
-            self.error = "Couldn’t change locked checks. " + error.localizedDescription
-            return false
-        }
+    /// Revoke access before removing the checkpoint. The locked worker
+    /// cannot continue once its original checkpoint has been removed.
+    func stopLockedChecks(_ id: Connection) throws {
+        try access.setLockedAccess(id, false)
+        preparedForLock.remove(id)
+        try lockedMail.remove(id)
+        lockedMailIssues[id] = nil
     }
 
-    func setAutomaticChecks(_ enabled: Bool) {
-        if !enabled {
-            for id in lockedChecks where !setLockedChecks(false, for: id) { return }
-        }
-        db.preferences.refreshSchedule = enabled ? .automatic : .minutes(0)
-        scheduleMailRefresh()
-    }
-
+    /// The mailbox's sync state is the only preference. A checkpoint from
+    /// a previous run may contain downloads, but isn't proof of Keychain access.
     func prepareLockedCheck(_ id: Connection) {
-        guard lockedChecks.contains(id), let box = db.mailbox(for: id) else { return }
+        guard UIApplication.shared.isProtectedDataAvailable, backgroundMailEnabled,
+            !paused(id), !syncing.contains(id), let box = db.mailbox(for: id)
+        else { return }
         do {
             try lockedMail.prepare(box, due: nextSync(id, background: true), blockedUntil: retries[id]?.blockedUntil)
-        } catch {
-            // Don't keep using an obsolete checkpoint after a failed update.
-            if setLockedChecks(false, for: id) {
-                self.error = "Couldn’t prepare locked checks. They’ve been turned off."
+            if !preparedForLock.contains(id) {
+                try access.setLockedAccess(id, true)
+                preparedForLock.insert(id)
             }
+            lockedMailIssues[id] = nil
+        } catch {
+            // Never leave a runnable checkpoint after a failed setup, even
+            // when Keychain itself is unavailable. Retry on the next activation.
+            preparedForLock.remove(id)
+            try? lockedMail.remove(id)
+            try? access.setLockedAccess(id, false)
+            lockedMailIssues[id] = error.localizedDescription
         }
     }
 
     func receiveLockedMail() {
         guard UIApplication.shared.isProtectedDataAvailable, writable else { return }
-        for id in lockedChecks where !syncing.contains(id) && !paused(id) {
+        let active = backgroundMailEnabled ? db.activeMailboxes.map(\.id) : []
+        for id in lockedMail.accounts.subtracting(active) {
+            do { try stopLockedChecks(id) } catch { lockedMailIssues[id] = error.localizedDescription }
+        }
+        for id in active where !syncing.contains(id) {
             let before = dbGeneration
             lockedMail.consume(id) { blocked in
                 if (retries[id]?.blockedUntil ?? .distantPast) < blocked {

@@ -17,7 +17,7 @@ import Testing
             read: { [home, work] connection, _ in
                 #expect(connection == home.id || connection == work.id)
                 return Credential(token: connection == home.id ? "home" : "work")
-            }, transport: transport)
+            }, transport: transport, setLockedAccess: { _, _ in })
         let model = Model(folder: folder, contactPermission: nil, access: access)
         model.db = Inbox()
         model.db.mailboxes = [home, work]
@@ -88,7 +88,8 @@ import Testing
                     throw Vault.InteractionRequired()
                 }
                 return Credential(token: "work")
-            }, transport: Transport { try Self.response(#require($0.url?.lastPathComponent)) })
+            }, transport: Transport { try Self.response(#require($0.url?.lastPathComponent)) },
+            setLockedAccess: { _, _ in })
         let m = Model(folder: folder, contactPermission: nil, access: access)
         defer { m.stop() }
         m.db.mailboxes = [work]
@@ -130,6 +131,10 @@ import Testing
                 #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer work")
                 let path = try #require(request.url?.lastPathComponent)
                 paths.withLock { $0.append(path) }
+                // Once the pull has delivered message m, the next poll is idle.
+                if path == "history", request.url?.query?.contains("startHistoryId=2") == true {
+                    return Data(#"{"historyId":"2"}"#.utf8)
+                }
                 return try Self.response(path)
             })
         defer { m.stop() }
@@ -142,8 +147,8 @@ import Testing
         await m.pullToRefresh(only: work.id)
         #expect(paths.withLock { $0 } == ["profile"])
         #expect(m.db.mailbox(for: work.id)?.loadingRecent == true)
-        m.db.preferences.refreshSchedule = .minutes(0)
-        await m.pullToRefresh(only: work.id)
+        m.startSync(work.id, mode: .automatic)
+        for await done in Observations({ !m.syncing.contains(work.id) }) where done { break }
         #expect(paths.withLock { $0 }.contains("threads"))
         #expect(m.db.mailbox(for: work.id)?.loadingRecent == false)
         m.syncing.remove(home.id)

@@ -19,60 +19,98 @@ import Testing
         return try #require((value as? [String: Any])?[kSecAttrAccessible as String] as? String)
     }
 
-    @Test func onlyTheSelectedCredentialChangesAccessibilityUntilOptOut() throws {
+    @Test func upgradingSyncsActiveAccountsAndPausingRestoresUnlockOnlyAccess() throws {
         try LocalPaths.prepare(folder)
         defer {
             try? Vault.remove(box.id.key)
             try? Vault.remove(home.id.key)
             try? FileManager.default.removeItem(at: folder)
         }
-        let m = Model(folder: folder, contactPermission: nil)
-        defer { m.stop() }
-        m.db = Inbox()
-        m.db.mailboxes = [box, home]
-        m.finishWelcome(samples: false)
         let unlocked = kSecAttrAccessibleWhenUnlockedThisDeviceOnly as String
         let background = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String
         try Vault.set(box.id.key, Credential(token: "temporary"))
         try Vault.set(home.id.key, Credential(token: "untouched"))
+        let seed = Model(folder: folder, contactPermission: nil)
+        seed.db = Inbox()
+        seed.db.mailboxes = [box, home]
+        seed.db.setPaused(true, for: home.id)
+        seed.finishWelcome(samples: false)
+        seed.stop()
         #expect(try protection(box.id) == unlocked)
-        #expect(m.lockedChecks.isEmpty && m.lockedMail.accounts.isEmpty)
-        try #require(m.setLockedChecks(true, for: box.id))
-        #expect(m.lockedMail.accounts == [box.id] && m.lockedChecks == [box.id])
+        // A stale checkpoint must never reactivate a paused account.
+        try seed.lockedMail.prepare(home, due: .distantPast)
+        try Vault.setLockedAccess(home.id, enabled: true)
+
+        let m = Model(folder: folder, contactPermission: nil)
+        defer { m.stop() }
+        m.receiveLockedMail()
+        m.receiveLockedMail()
+        #expect(m.lockedMail.accounts == [box.id] && m.preparedForLock == [box.id])
         #expect(try protection(box.id) == background)
         #expect(try protection(home.id) == unlocked)
         try Vault.set(box.id.key, Credential(token: "reconnected"))
         #expect(try protection(box.id) == background)
-        try #require(m.setLockedChecks(false, for: box.id))
-        #expect(try protection(box.id) == unlocked)
-        #expect(try Vault.get(box.id.key, interactive: false).token == "reconnected")
-        #expect(m.lockedMail.accounts.isEmpty)
-        try #require(m.setLockedChecks(true, for: box.id))
-        m.setAutomaticChecks(false)
-        #expect(try protection(box.id) == unlocked)
-        #expect(!m.backgroundMailEnabled && m.lockedChecks.isEmpty)
-        #expect(!m.setLockedChecks(true, for: box.id))
-        m.setAutomaticChecks(true)
-        try #require(m.setLockedChecks(true, for: box.id))
         m.toggleSync(box.id)
         #expect(try protection(box.id) == unlocked)
-        #expect(m.paused(box.id) && m.lockedChecks.isEmpty && m.lockedMail.accounts.isEmpty)
-        #expect(!m.setLockedChecks(true, for: box.id))
+        #expect(try Vault.get(box.id.key, interactive: false).token == "reconnected")
+        #expect(!m.backgroundMailEnabled && m.preparedForLock.isEmpty && m.lockedMail.accounts.isEmpty)
+        m.receiveLockedMail()
+        #expect(m.lockedMail.accounts.isEmpty)
+        // A Gmail retry blocks the network, but does not require a second switch.
+        m.retries[box.id, default: SyncRetry()].failed(SyncFailure.throttle(300), now: .now)
+        m.toggleSync(box.id)
+        #expect(m.backgroundMailEnabled && m.lockedMail.accounts == [box.id])
+        #expect(try protection(box.id) == background)
+        #expect(try protection(home.id) == unlocked)
+        m.disconnect(box.id)
+        #expect(m.lockedMail.accounts.isEmpty && m.preparedForLock.isEmpty)
+        #expect(throws: Problem.self) { try Vault.get(box.id.key, interactive: false) }
     }
 
-    @Test func keychainFailureDoesNotLeaveAHiddenLockedCheck() throws {
+    @Test func oldManualModePausesOnlyPreviouslyConnectedAccounts() throws {
         try LocalPaths.prepare(folder)
         defer { try? FileManager.default.removeItem(at: folder) }
-        let m = Model(folder: folder, contactPermission: nil)
+        let seed = Model(folder: folder, contactPermission: nil)
+        seed.db.mailboxes = [box]
+        seed.db.preferences.refreshSchedule = .minutes(0)
+        seed.stop()
+        let access = AccountAccess(setLockedAccess: { _, _ in })
+        let m = Model(folder: folder, contactPermission: nil, access: access)
+        defer { m.stop() }
+        m.receiveLockedMail()
+        #expect(m.db.preferences.refreshSchedule == .automatic)
+        #expect(m.paused(box.id) && !m.backgroundMailEnabled && m.lockedMail.accounts.isEmpty)
+        _ = try m.db.addMailbox(home)
+        m.receiveLockedMail()
+        #expect(m.backgroundMailEnabled && m.lockedMail.accounts == [home.id])
+        try #require(m.save())
+        let saved = try m.writer.load()
+        #expect(saved.paused(box.id) && !saved.paused(home.id))
+    }
+
+    @Test func keychainFailureIsVisibleAndRetryDoesNotNeedAnotherSetting() throws {
+        try LocalPaths.prepare(folder)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let deny = Mutex(true)
+        let access = AccountAccess(setLockedAccess: { _, _ in
+            if deny.withLock({ $0 }) { throw Problem("Unavailable") }
+        })
+        let m = Model(folder: folder, contactPermission: nil, access: access)
         defer { m.stop() }
         m.db.mailboxes = [box]
         m.finishWelcome(samples: false)
-        func deny(_: Connection, _: Bool) throws { throw Problem("Unavailable") }
-        #expect(!m.setLockedChecks(true, for: box.id, protect: deny))
-        #expect(m.lockedChecks.isEmpty && m.lockedMail.accounts.isEmpty && m.error != nil)
-        try #require(m.setLockedChecks(true, for: box.id, protect: { _, _ in }))
-        #expect(!m.setLockedChecks(false, for: box.id, protect: deny))
-        #expect(m.lockedChecks == [box.id] && m.lockedMail.accounts == [box.id])
+        m.receiveLockedMail()
+        #expect(m.preparedForLock.isEmpty && m.lockedMail.accounts.isEmpty)
+        #expect(m.lockedMailIssues[box.id] != nil && m.error == nil)
+        deny.withLock { $0 = false }
+        m.receiveLockedMail()
+        #expect(m.preparedForLock == [box.id] && m.lockedMailIssues.isEmpty)
+        deny.withLock { $0 = true }
+        m.toggleSync(box.id)
+        #expect(!m.paused(box.id) && m.error != nil && m.lockedMail.accounts == [box.id])
+        deny.withLock { $0 = false }
+        m.toggleSync(box.id)
+        #expect(m.paused(box.id) && m.lockedMail.accounts.isEmpty)
     }
 
     private func readyModel(access: AccountAccess) async throws -> Model {
@@ -91,11 +129,12 @@ import Testing
         m.db = Inbox()
         m.db.mailboxes = [batch.mailbox]
         m.finishWelcome(samples: false)
-        try #require(m.setLockedChecks(true, for: box.id, protect: { _, _ in }))
+        m.receiveLockedMail()
+        try #require(m.preparedForLock == [box.id])
         return m
     }
 
-    @Test(.timeLimit(.minutes(1))) func disablingWhileARequestIsInFlightCannotRecreateTheCheckpoint() async throws {
+    @Test(.timeLimit(.minutes(1))) func pausingWhileARequestIsInFlightCannotRecreateTheCheckpoint() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         let (signals, started) = AsyncStream.makeStream(of: Void.self)
         let (gate, resume) = AsyncStream.makeStream(of: Void.self)
@@ -106,12 +145,13 @@ import Testing
                 started.yield()
                 for await _ in gate { break }
                 return Data(#"{"emailAddress":"work@example.org","historyId":"2"}"#.utf8)
-            })
+            }, setLockedAccess: { _, _ in })
         let m = try await readyModel(access: access)
         defer { m.stop() }
         let refresh = Task { await m.lockedMail.refresh { true } }
         for await _ in signals { break }
-        try #require(m.setLockedChecks(false, for: box.id, protect: { _, _ in }))
+        m.toggleSync(box.id)
+        #expect(m.paused(box.id))
         resume.finish()
         #expect(await refresh.value == false)
         #expect(m.lockedMail.accounts.isEmpty && box.id.lastBackgroundCheck == nil)
@@ -126,7 +166,7 @@ import Testing
             transport: Transport { _ in
                 count.withLock { $0 += 1 }
                 throw SyncFailure.throttle(300)
-            })
+            }, setLockedAccess: { _, _ in })
         let m = try await readyModel(access: access)
         defer { m.stop() }
         #expect(await m.lockedMail.refresh { true } == false)
@@ -178,14 +218,16 @@ import Testing
                         """.utf8)
                 default: throw Problem("Unexpected request")
                 }
-            })
+            }, setLockedAccess: { _, _ in })
         let service = Service(token: "seed", transport: access.transport)
         let seeded = try await service.syncMail(previous: box, in: Inbox())
         let m = Model(folder: folder, contactPermission: nil, access: access)
         m.db = Inbox()
         m.db.mailboxes = [seeded.mailbox, home]
+        m.db.setPaused(true, for: home.id)
         m.finishWelcome(samples: false)
-        try #require(m.setLockedChecks(true, for: box.id, protect: { _, _ in }))
+        m.receiveLockedMail()
+        try #require(m.preparedForLock == [box.id])
         m.stop()
         let locked = LockedMail(folder: folder, access: access)
         let original = try Data(contentsOf: m.store.url)
@@ -215,7 +257,7 @@ import Testing
         requests.withLock { $0.removeAll() }
         let reopened = Model(folder: folder, contactPermission: nil, access: access)
         defer { reopened.stop() }
-        #expect(reopened.db.items.isEmpty && reopened.lockedChecks == [box.id])
+        #expect(reopened.db.items.isEmpty && reopened.lockedMail.accounts == [box.id])
         reopened.receiveLockedMail()
         reopened.receiveLockedMail()
         let saved = try reopened.writer.load()

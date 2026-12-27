@@ -102,7 +102,7 @@ On the registered device, open the link in Safari, choose **Install** and try th
 
 Use a passcode-protected device and a disposable mailbox. The simulator can exercise the download and replay paths, but it does not report the file protection attributes used by the hardware.
 
-1. Turn on Background App Refresh in iOS and automatic checks in Rocket. Confirm **Settings → Accounts → [address] → Check mail while locked** starts off. Complete the first sync.
-2. Enable locked checks for just that account. On the Mac, share automatic Priority for that address in **Settings → Triage**. Keep the phone on **Local rules**. Use a fresh test conversation and let the Mac sort it.
+1. Turn on Background App Refresh in iOS. Connect a Gmail account in Rocket and complete the first sync. Confirm **Settings → Accounts → [address]** shows **Sync this account** on and **Last background check**.
+2. Use the same account on the Mac and leave the phone on **Local rules**. Use a fresh test conversation and let the Mac sort it. Verify the result label appears in Gmail without changing any sharing settings.
 3. Leave Rocket in the background and lock the phone. Allow iOS to schedule a check. After unlocking, inspect **Last background check** for that account. Verify **While locked** and a timestamp inside the locked interval. A later unlocked check replaces that status. The system can defer it.
-4. For a completed locked download, verify that the conversation appears once on unlock with the Mac’s Priority choice. Check that a new reply gets its own result. Pause the account and verify that the locked setting turns off. Resuming sync should leave it off.
+4. For a completed locked download, verify that the conversation appears once on unlock with the Mac’s Priority choice. Check that a new reply gets its own result. Pause the account and verify that background downloads stop. Resume sync and repeat the locked check without changing any other setting.

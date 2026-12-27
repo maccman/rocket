@@ -299,7 +299,8 @@ struct ActionNotice: Identifiable {
         var sharingIssues = [Connection: (message: String, retry: Date)]()
     #else
         let lockedMail: LockedMail
-        var lockedChecks: Set<Connection> = []
+        @ObservationIgnored var preparedForLock: Set<Connection> = []
+        var lockedMailIssues = [Connection: String]()
     #endif
     @ObservationIgnored var mailNotifications: MailNotifications?
     var notificationThread: String?
@@ -385,7 +386,6 @@ struct ActionNotice: Identifiable {
         #if os(macOS)
             searchInstalled = searchFile.installed
         #else
-            lockedChecks = lockedMail.accounts.intersection(db.connections)
             // A fresh Mac inbox offers a desktop sign-in. On iOS only an explicit provider choice can enable it.
             switch db.preferences.triage {
             case .local, .appleIntelligence, .gemini, .api, .jev: break

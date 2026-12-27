@@ -141,11 +141,11 @@ private func cachedThread(_ thread: String, box: Mailbox) throws -> Item {
     db.items[6].historyOnly = true
     db.items[7].pinned = true
     db.items[8].mailSignals = nil
-    db.setPrioritySharing(true, for: box.id)
+    db.migrateReviewQueues()
     let batch = try #require(db.reviewBatch(for: box))
     #expect(db.stillSharing(batch) && batch.queued.count == 3)
     #expect(batch.groups == [.priority: ["ma0", "ma1"], .other: ["ma2"]])
-    #expect(!db.sharesPriority(other.id))
+    #expect(db.reviewBatch(for: other)?.queued == [other.threadID("a0"): "ma0"])
     db.setPaused(true, for: box.id)
     #expect(db.reviewBatch(for: box) == nil && !db.stillSharing(batch))
     db.setPaused(false, for: box.id)
@@ -158,10 +158,66 @@ private func cachedThread(_ thread: String, box: Mailbox) throws -> Item {
     let retry = try #require(db.reviewBatch(for: box))
     #expect(retry.groups == [.priority: ["next"]])
     db.removeConnection(box.id)
-    #expect(!db.stillSharing(retry) && !db.sharesPriority(box.id) && !db.sharesPriority(other.id))
+    #expect(!db.stillSharing(retry) && !db.hasReviewsToShare(box.id) && db.hasReviewsToShare(other.id))
 }
 
-@Test func gmailReviewUploadsBatchByResultAndStopOnOptOut() async throws {
+@Test func upgradingSharesEligibleReviewsOnceAndPreservesPreviousQueues() throws {
+    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let store = Persistence(url: folder.appending(path: "inbox.sqlite"))
+    let legacy = connectedMailbox()
+    let shared = Mailbox(email: "shared@example.org", cursor: "2")
+    let done = Mailbox(email: "done@example.org", cursor: "3")
+    var db = Inbox()
+    db.mailboxes = [legacy, shared, done]
+    db.setPaused(true, for: legacy.id)
+    db.merge(
+        try db.mailboxes.flatMap { box in
+            try (0..<2).map { try cachedThread("a\($0)", box: box) }
+        })
+    for i in db.items.indices {
+        db.items[i].posts[0].date = .now.addingTimeInterval(-600)
+        db.items[i].mailSignals = MailSignals(request: 0, response: 0, priority: 0.9)
+    }
+    db.prioritySharing = [shared.id: [shared.threadID("a0"): "ma0"], done.id: [:]]
+    try store.save(db)
+    var upgraded = try store.load()
+    #expect(upgraded.hasReviewsToShare(legacy.id) && upgraded.reviewBatch(for: legacy) == nil)
+    #expect(upgraded.reviewBatch(for: shared)?.queued == [shared.threadID("a0"): "ma0"])
+    #expect(upgraded.reviewBatch(for: done) == nil)
+    upgraded.setPaused(false, for: legacy.id)
+    let pending = try #require(upgraded.reviewBatch(for: legacy))
+    #expect(pending.groups == [.priority: ["ma0", "ma1"]])
+    upgraded.finishSharing(pending)
+    try store.save(upgraded)
+    let reopened = try store.load()
+    #expect(!reopened.hasReviewsToShare(legacy.id) && !reopened.hasReviewsToShare(done.id))
+    #expect(reopened.hasReviewsToShare(shared.id))
+}
+
+@Test func upgradingALargeMailboxResumesWithOnlyUnpublishedDecisions() throws {
+    let box = connectedMailbox()
+    var db = Inbox()
+    db.mailboxes = [box]
+    db.items = try (0..<120).map { try cachedThread("a\($0)", box: box) }
+    for i in db.items.indices {
+        db.items[i].posts[0].date = .now.addingTimeInterval(-600)
+        db.items[i].mailSignals = MailSignals(request: 0, response: 0, priority: 0.9)
+    }
+    db.migrateReviewQueues()
+    let first = try #require(db.reviewBatch(for: box))
+    #expect(first.queued.count == 100)
+    db.finishSharing(first)
+    db.migrateReviewQueues()
+    let rest = try #require(db.reviewBatch(for: box))
+    #expect(rest.queued.count == 20)
+    #expect(Set(first.queued.keys).isDisjoint(with: rest.queued.keys))
+    db.finishSharing(rest)
+    db.migrateReviewQueues()
+    #expect(!db.hasReviewsToShare(box.id))
+}
+
+@Test func gmailReviewUploadsBatchByResultAndStopOnPause() async throws {
     let box = connectedMailbox()
     let batch = GmailReviewBatch(connection: box.id, queued: [:], groups: [.priority: ["m1", "m2"], .other: ["m3"]])
     let writes = Mutex<[String]>([])

@@ -11,6 +11,11 @@ extension Model {
         defer {
             if let reconnecting { syncing.remove(reconnecting) }
             if let start {
+                #if os(iOS)
+                    // Reconnecting can also recreate a missing Keychain item.
+                    preparedForLock.remove(start)
+                    prepareLockedCheck(start)
+                #endif
                 startSync(start, mode: .automatic)
             } else if let reconnecting {
                 startGmailChanges(reconnecting)
@@ -32,9 +37,6 @@ extension Model {
             _ = try updated.addMailbox(mailbox)
         }
         try access.save(connection.key, credential)
-        gmailClientIDs[connection] = credential.clientID
-        syncTokens[connection] = nil
-        lastIdleCheck[connection] = nil
         let firstConnection = db.mailboxes.isEmpty
         // A hidden choice from older builds must not enable cloud triage on first connect.
         if firstConnection, updated.preferences.triageSources?.contains(.gmail) == true {
@@ -47,7 +49,17 @@ extension Model {
         }
         updated.setPaused(false, for: connection)
         updated.preferences.showSample = false
-        db = updated
+        if mailbox.preparing { updated.synced[connection] = nil }
+        // Only start background work for a connection the inbox can recover.
+        do {
+            try persistChanges { $0 = updated }
+        } catch {
+            if prior == nil { try? access.remove(connection.key) }
+            throw error
+        }
+        gmailClientIDs[connection] = credential.clientID
+        syncTokens[connection] = nil
+        lastIdleCheck[connection] = nil
         selection = nil
         issues[connection] = nil
         keychainRequired.remove(connection)
@@ -57,8 +69,6 @@ extension Model {
             backStack = []
             forwardStack = []
         }
-        if mailbox.preparing { db.synced[connection] = nil }
-        save()
         if reconnecting != nil { photos.forgetGoogle(account: mailbox.email) }
         updateBrandAccess()
         photos.refresh(account: mailbox.email, credential: credential, transport: access.transport)
@@ -85,7 +95,8 @@ extension Model {
                 sharingIssues[connection] = nil
             #else
                 connection.lastBackgroundCheck = nil
-                lockedChecks.remove(connection)
+                preparedForLock.remove(connection)
+                lockedMailIssues[connection] = nil
                 try? lockedMail.remove(connection)
             #endif
             decisions.cancel(source: .gmail, account: email)
@@ -117,18 +128,25 @@ extension Model {
 
     func toggleSync(_ connection: Connection) {
         let pause = !paused(connection)
-        #if os(iOS)
-            if pause, !setLockedChecks(false, for: connection) { return }
-        #endif
-        db.setPaused(pause, for: connection)
+        do {
+            #if os(iOS)
+                if pause { try stopLockedChecks(connection) }
+            #endif
+            try persistChanges { $0.setPaused(pause, for: connection) }
+        } catch {
+            self.error = "Couldn’t change sync. " + error.localizedDescription
+            return
+        }
         updateBrandAccess()
         if pause {
             syncTokens[connection] = nil
             decisions.cancel(source: .gmail, account: db.mailbox(for: connection)?.email)
         } else {
+            #if os(iOS)
+                prepareLockedCheck(connection)
+            #endif
             refresh(manual: true, only: connection)
         }
-        save()
     }
     func paused(_ connection: Connection) -> Bool { db.paused(connection) }
 

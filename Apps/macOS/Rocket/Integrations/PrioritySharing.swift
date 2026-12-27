@@ -2,13 +2,6 @@ import Foundation
 import RocketCore
 
 extension Model {
-    func setPrioritySharing(_ enabled: Bool, for connection: Connection) {
-        do {
-            try persistChanges { $0.setPrioritySharing(enabled, for: connection) }
-            sharingIssues[connection] = nil
-        } catch { self.error = "Couldn’t save the Priority sharing setting." }
-    }
-
     func canPublishReviews(_ connection: Connection, manual: Bool = false) -> Bool {
         writable && !paused(connection) && db.hasReviewsToShare(connection)
             && (manual
@@ -53,8 +46,8 @@ extension Model {
             // A Gmail rate limit applies to the whole mailbox.
             throw SyncFailure.throttle(delay)
         } catch {
-            // A failed optional upload must not stop receiving new mail.
-            guard !Task.isCancelled, db.sharesPriority(connection) else { return }
+            // A failed label upload must not stop receiving new mail.
+            guard !Task.isCancelled, !paused(connection), db.hasReviewsToShare(connection) else { return }
             sharingIssues[connection] = (error.localizedDescription, .now.addingTimeInterval(300))
         }
     }

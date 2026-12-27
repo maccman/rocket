@@ -82,7 +82,8 @@ import UserNotifications
                 return Credential(token: "fixture")
             },
             save: { _, _ in Issue.record("Unexpected Keychain write") },
-            remove: { _ in Issue.record("Unexpected Keychain removal") }, transport: transport)
+            remove: { _ in Issue.record("Unexpected Keychain removal") }, transport: transport,
+            setLockedAccess: { _, _ in })
         return Model(folder: folder, contactPermission: nil, access: access)
     }
 
@@ -190,7 +191,7 @@ import UserNotifications
                 #expect(!interactive)
                 throw Vault.InteractionRequired()
             },
-            transport: Transport { _ in throw Problem("Unexpected network access") })
+            transport: Transport { _ in throw Problem("Unexpected network access") }, setLockedAccess: { _, _ in })
         let m = Model(folder: folder, contactPermission: nil, access: access)
         defer { m.stop() }
         m.db.mailboxes = [box]

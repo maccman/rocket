@@ -120,6 +120,35 @@ struct SignInTests {
         let saved = Mutex<[String: Credential]>([:])
     }
 
+    @MainActor @Test func failedInboxSaveCannotStartBackgroundAccess() async throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try LocalPaths.prepare(folder)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let vault = TestVault()
+        let access = AccountAccess(
+            read: { _, _ in throw Problem("Unexpected credential read") },
+            save: { key, value in vault.saved.withLock { $0[key] = value } },
+            remove: { key in vault.saved.withLock { $0[key] = nil } },
+            transport: Transport { request in
+                try #require(request.url?.lastPathComponent == "profile")
+                return Data(#"{"emailAddress":"one@example.org","historyId":"1"}"#.utf8)
+            },
+            setLockedAccess: { _, _ in Issue.record("Granted access before saving the mailbox") })
+        let model = Model(folder: folder, contactPermission: nil, access: access)
+        defer { model.stop() }
+        let fm = FileManager.default
+        try fm.createDirectory(at: model.store.url, withIntermediateDirectories: true)
+        await #expect(throws: Problem.self) { try await model.connect(credential: Credential(token: "first")) }
+        #expect(vault.saved.withLock { $0.isEmpty })
+        #expect(model.db.mailboxes.isEmpty && model.lockedMail.accounts.isEmpty && model.syncing.isEmpty)
+        let box = Mailbox(email: "one@example.org", cursor: "1")
+        model.db.mailboxes = [box]
+        model.db.setPaused(true, for: box.id)
+        model.toggleSync(box.id)
+        #expect(model.paused(box.id) && model.lockedMail.accounts.isEmpty && model.syncing.isEmpty)
+        try fm.removeItem(at: model.store.url)
+    }
+
     @MainActor @Test func gmailOnlyGrantConnectsAndRejectsADifferentMailboxOnReconnect() async throws {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         try LocalPaths.prepare(folder)
@@ -153,16 +182,18 @@ struct SignInTests {
             read: { connection, _ in try #require(vault.saved.withLock { $0[connection.key] }) },
             save: { key, value in vault.saved.withLock { $0[key] = value } },
             remove: { key in vault.saved.withLock { $0[key] = nil } },
-            transport: transport)
+            transport: transport, setLockedAccess: { _, _ in })
         let model = Model(folder: folder, contactPermission: nil, access: access)
         defer { model.stop() }
         model.finishWelcome(samples: true)
+        model.appActive = true
         let attempt = try #require(GoogleSignIn(clientID: Self.id))
         let response = try #require(URL(string: attempt.redirect + "?code=example&state=" + attempt.state))
         let grant = try await attempt.exchange(response, using: transport)
         try await model.connect(credential: grant)
         let mailbox = try #require(model.db.mailboxes.first)
         #expect(mailbox.email == "one@example.org")
+        #expect(model.lockedMail.accounts == [mailbox.id])
         #expect(!model.db.preferences.showSample)
         #expect(model.photos.google.isEmpty)
         let deadline = ContinuousClock.now.advanced(by: .seconds(5))
@@ -170,6 +201,11 @@ struct SignInTests {
             try await Task.sleep(for: .milliseconds(10))
         }
         try #require(model.syncing.isEmpty && model.issues.isEmpty)
+        // The first lock can precede the scene's background callback.
+        defer { mailbox.id.lastBackgroundCheck = nil }
+        try #require(model.db.mailbox(for: mailbox.id)?.readyToPrefetch == true)
+        #expect(await model.lockedMail.refresh { true })
+        #expect(mailbox.id.lastBackgroundCheck?.locked == true)
         await #expect(throws: Problem.self) {
             try await model.connect(credential: Credential(token: "other"), reconnecting: mailbox.id)
         }
@@ -179,6 +215,7 @@ struct SignInTests {
         #expect(stored.secret == nil)
         model.disconnect(mailbox.id)
         #expect(vault.saved.withLock { $0.isEmpty })
+        #expect(model.lockedMail.accounts.isEmpty)
         #expect(model.db.mailboxes.isEmpty)
     }
 }
@@ -278,6 +315,7 @@ extension SignInTests {
         let personal = try #require(directory.primary)
         let work = try #require(directory.clients.last)
         let vault = TestVault()
+        let prepared = Mutex<[Connection]>([])
         let transport = Transport { request in
             let url = try #require(request.url)
             try #require(url.host == "gmail.googleapis.com")
@@ -294,7 +332,11 @@ extension SignInTests {
         let access = AccountAccess(
             read: { connection, _ in try #require(vault.saved.withLock { $0[connection.key] }) },
             save: { key, value in vault.saved.withLock { $0[key] = value } },
-            remove: { key in vault.saved.withLock { $0[key] = nil } }, transport: transport)
+            remove: { key in vault.saved.withLock { $0[key] = nil } }, transport: transport,
+            setLockedAccess: { id, enabled in
+                #expect(enabled && vault.saved.withLock { $0[id.key] != nil })
+                prepared.withLock { $0.append(id) }
+            })
         let model = Model(folder: folder, contactPermission: nil, access: access)
         defer { model.stop() }
         try await model.connect(credential: Credential(token: "old", clientID: "old-client"))
@@ -320,9 +362,13 @@ extension SignInTests {
         try await waitForMailSync(model)
         #expect(!directory.needsReconnect(first, currentID: model.gmailClientIDs[first.id]))
         #expect(model.db.connections == [first.id, second.id])
+        model.receiveLockedMail()
+        #expect(prepared.withLock { $0 } == [first.id, second.id, first.id])
+        #expect(model.lockedMail.accounts == [first.id, second.id])
         #expect(first.threadID("shared") != second.threadID("shared"))
         #expect(vault.saved.withLock { $0[first.id.key]?.refresh == "A" && $0[second.id.key]?.refresh == "B" })
         model.disconnect(second.id)
+        #expect(model.lockedMail.accounts == [first.id])
         #expect(model.gmailClientIDs[second.id] == nil)
         #expect(vault.saved.withLock { $0.count == 1 && $0[first.id.key]?.refresh == "A" })
     }
