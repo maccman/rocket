@@ -64,7 +64,7 @@ import Testing
         #expect(try protection(home.id) == unlocked)
         m.disconnect(box.id)
         #expect(m.lockedMail.accounts.isEmpty && m.preparedForLock.isEmpty)
-        #expect(throws: Problem.self) { try Vault.get(box.id.key, interactive: false) }
+        #expect(throws: Vault.MissingCredential.self) { try Vault.get(box.id.key, interactive: false) }
     }
 
     @Test func oldManualModePausesOnlyPreviouslyConnectedAccounts() throws {
@@ -113,17 +113,88 @@ import Testing
         #expect(m.paused(box.id) && m.lockedMail.accounts.isEmpty)
     }
 
+    @Test func failedPausePreservesTheCheckpointAndItsKeychainAccess() async throws {
+        let enabled = Mutex(false)
+        let access = AccountAccess(setLockedAccess: { _, value in enabled.withLock { $0 = value } })
+        let m = try await readyModel(access: access)
+        defer {
+            m.stop()
+            try? FileManager.default.removeItem(at: folder)
+        }
+        guard case .gmail(let uuid) = box.id else { return }
+        let directory = m.lockedMail.root.appending(path: uuid.uuidString)
+        let checkpoint = directory.appending(path: "check")
+        let original = try Data(contentsOf: checkpoint)
+        let fm = FileManager.default
+        try fm.removeItem(at: m.store.url)
+        try fm.createDirectory(at: m.store.url, withIntermediateDirectories: true)
+        m.toggleSync(box.id)
+        #expect(m.error != nil && !m.paused(box.id))
+        #expect(enabled.withLock { $0 } && m.preparedForLock == [box.id])
+        #expect(try Data(contentsOf: checkpoint) == original)
+        try fm.removeItem(at: m.store.url)
+    }
+
+    @Test func aStalePausedAccountCannotRunWhileKeychainCleanupWaitsForRetry() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let attempts = Mutex(0)
+        let access = AccountAccess(
+            read: { _, _ in
+                Issue.record("Read a paused credential")
+                throw Problem("Paused")
+            },
+            setLockedAccess: { _, enabled in
+                guard !enabled else { return }
+                try attempts.withLock { count in
+                    count += 1
+                    if count == 1 { throw Problem("Unavailable") }
+                }
+            })
+        let m = try await readyModel(access: access)
+        m.db.setPaused(true, for: box.id)
+        m.receiveLockedMail()
+        #expect(m.lockedMail.accounts.isEmpty && m.lockedMailIssues[box.id] != nil)
+        #expect(await m.lockedMail.refresh { true })
+        m.stop()
+        let reopened = Model(folder: folder, contactPermission: nil, access: access)
+        defer { reopened.stop() }
+        reopened.receiveLockedMail()
+        reopened.receiveLockedMail()
+        #expect(reopened.lockedMail.accounts.isEmpty && reopened.lockedMailIssues.isEmpty)
+        #expect(attempts.withLock { $0 } == 2)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func inactiveSyncCannotPublishAnUnsavedFirstCursor() async throws {
+        try LocalPaths.prepare(folder)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let access = AccountAccess(
+            read: { _, _ in Credential(token: "fixture") },
+            transport: Self.emptyMailbox, setLockedAccess: { _, _ in })
+        let m = Model(folder: folder, contactPermission: nil, access: access)
+        defer { m.stop() }
+        m.db.mailboxes = [box]
+        let fm = FileManager.default
+        try fm.createDirectory(at: m.store.url, withIntermediateDirectories: true)
+        m.startSync(box.id, mode: .automatic)
+        try await waitForMailSync(m)
+        #expect(m.db.mailbox(for: box.id)?.readyToPrefetch == true && m.error != nil)
+        #expect(m.lockedMail.accounts.isEmpty)
+        try fm.removeItem(at: m.store.url)
+    }
+
+    private static let emptyMailbox = Transport { request in
+        switch request.url?.lastPathComponent {
+        case "profile": Data(#"{"emailAddress":"work@example.org","historyId":"1"}"#.utf8)
+        case "history": Data(#"{"historyId":"1"}"#.utf8)
+        default: Data("{}".utf8)
+        }
+    }
+
     private func readyModel(access: AccountAccess) async throws -> Model {
         try LocalPaths.prepare(folder)
         let seed = Service(
             token: "seed",
-            transport: Transport { request in
-                switch request.url?.lastPathComponent {
-                case "profile": Data(#"{"emailAddress":"work@example.org","historyId":"1"}"#.utf8)
-                case "history": Data(#"{"historyId":"1"}"#.utf8)
-                default: Data("{}".utf8)
-                }
-            })
+            transport: Self.emptyMailbox)
         let batch = try await seed.syncMail(previous: box, in: Inbox())
         let m = Model(folder: folder, contactPermission: nil, access: access)
         m.db = Inbox()

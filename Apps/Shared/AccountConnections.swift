@@ -30,13 +30,18 @@ extension Model {
             throw Problem("This sign-in belongs to a different mailbox. Choose the matching Google account.")
         }
         let connection = mailbox.id
+        // Only a missing item is safe to replace without a rollback value.
+        var previous: Credential?
+        if prior != nil {
+            do { previous = try await access.read(connection, true) } catch is Vault.MissingCredential {}
+            try Task.checkCancellation()
+        }
         var updated = db
         if let prior {
             guard db.mailbox(for: prior.id)?.email == mailbox.email else { throw Problem("Account disconnected.") }
         } else {
             _ = try updated.addMailbox(mailbox)
         }
-        try access.save(connection.key, credential)
         let firstConnection = db.mailboxes.isEmpty
         // A hidden choice from older builds must not enable cloud triage on first connect.
         if firstConnection, updated.preferences.triageSources?.contains(.gmail) == true {
@@ -51,10 +56,21 @@ extension Model {
         updated.preferences.showSample = false
         if mailbox.preparing { updated.synced[connection] = nil }
         // Only start background work for a connection the inbox can recover.
+        try access.save(connection.key, credential)
         do {
             try persistChanges { $0 = updated }
         } catch {
-            if prior == nil { try? access.remove(connection.key) }
+            do {
+                if let previous {
+                    try access.save(connection.key, previous)
+                } else {
+                    try access.remove(connection.key)
+                }
+            } catch {
+                gmailClientIDs[connection] = nil
+                syncTokens[connection] = nil
+                throw Problem("Couldn’t restore the previous sign-in. " + error.localizedDescription)
+            }
             throw error
         }
         gmailClientIDs[connection] = credential.clientID
@@ -130,9 +146,10 @@ extension Model {
         let pause = !paused(connection)
         do {
             #if os(iOS)
-                if pause { try stopLockedChecks(connection) }
+                try persistSyncState(paused: pause, for: connection)
+            #else
+                try persistChanges { $0.setPaused(pause, for: connection) }
             #endif
-            try persistChanges { $0.setPaused(pause, for: connection) }
         } catch {
             self.error = "Couldn’t change sync. " + error.localizedDescription
             return

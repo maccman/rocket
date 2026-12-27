@@ -149,6 +149,44 @@ struct SignInTests {
         try fm.removeItem(at: model.store.url)
     }
 
+    @MainActor @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    func failedReconnectRestoresThePreviousKeychainState(existing: Bool) async throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try LocalPaths.prepare(folder)
+        let box = Mailbox(email: "one@example.org", cursor: "1")
+        defer {
+            try? Vault.remove(box.id.key)
+            try? FileManager.default.removeItem(at: folder)
+        }
+        if existing { try Vault.set(box.id.key, Credential(token: "previous")) }
+        let access = AccountAccess(
+            transport: Transport { request in
+                switch request.url?.lastPathComponent {
+                case "profile": Data(#"{"emailAddress":"one@example.org","historyId":"1"}"#.utf8)
+                case "history": Data(#"{"historyId":"1"}"#.utf8)
+                case "labels", "threads": Data("{}".utf8)
+                default: throw Problem("Unexpected request")
+                }
+            })
+        let model = Model(folder: folder, contactPermission: nil, access: access)
+        defer { model.stop() }
+        model.db.mailboxes = [box]
+        model.db.setPaused(true, for: box.id)
+        let fm = FileManager.default
+        try fm.createDirectory(at: model.store.url, withIntermediateDirectories: true)
+        let replacement = Credential(token: "replacement", scopes: [GoogleAccess.mail])
+        await #expect(throws: Problem.self) {
+            try await model.connect(credential: replacement, reconnecting: box.id)
+        }
+        #expect(model.paused(box.id) && model.lockedMail.accounts.isEmpty)
+        #expect((try? Vault.get(box.id.key, interactive: false).token) == (existing ? "previous" : nil))
+        try fm.removeItem(at: model.store.url)
+        try await model.connect(credential: replacement, reconnecting: box.id)
+        try await waitForMailSync(model)
+        #expect(try Vault.get(box.id.key, interactive: false).token == replacement.token)
+        #expect(!model.paused(box.id) && model.lockedMail.accounts == [box.id])
+    }
+
     @MainActor @Test func gmailOnlyGrantConnectsAndRejectsADifferentMailboxOnReconnect() async throws {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         try LocalPaths.prepare(folder)

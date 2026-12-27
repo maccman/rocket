@@ -45,12 +45,13 @@ extension Vault {
 
     private func checkpoint(_ id: Connection) -> URL { directory(id).appending(path: "check") }
 
-    var accounts: Set<Connection> {
+    var storedAccounts: Set<Connection> {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []
-        return Set(
-            names.compactMap(UUID.init(uuidString:)).map(Connection.gmail).filter {
-                FileManager.default.fileExists(atPath: checkpoint($0).path)
-            })
+        return Set(names.compactMap(UUID.init(uuidString:)).map(Connection.gmail))
+    }
+
+    var accounts: Set<Connection> {
+        storedAccounts.filter { FileManager.default.fileExists(atPath: checkpoint($0).path) }
     }
 
     private func read(_ id: Connection) throws -> Checkpoint {
@@ -80,6 +81,12 @@ extension Vault {
 
     func remove(_ id: Connection) throws {
         do { try FileManager.default.removeItem(at: directory(id)) } catch CocoaError.fileNoSuchFile { return }
+    }
+
+    /// Leave the account directory as a durable reminder to retry revocation.
+    /// Without a checkpoint the worker cannot start or finish a download.
+    func invalidate(_ id: Connection) {
+        try? FileManager.default.removeItem(at: checkpoint(id))
     }
 
     private func permitted(_ id: Connection, state: Checkpoint, whileLocked: @MainActor () -> Bool) -> Bool {
@@ -152,13 +159,33 @@ extension Vault {
 }
 
 extension Model {
-    /// Revoke access before removing the checkpoint. The locked worker
-    /// cannot continue once its original checkpoint has been removed.
-    func stopLockedChecks(_ id: Connection) throws {
-        try access.setLockedAccess(id, false)
+    func persistSyncState(paused: Bool, for id: Connection) throws {
+        // Revoke access first, but keep pending downloads until the pause commits.
+        if paused { try access.setLockedAccess(id, false) }
+        do {
+            try persistChanges { $0.setPaused(paused, for: id) }
+        } catch {
+            if paused, preparedForLock.contains(id) {
+                do { try access.setLockedAccess(id, true) } catch {
+                    preparedForLock.remove(id)
+                    lockedMailIssues[id] = error.localizedDescription
+                }
+            }
+            throw error
+        }
+        if paused { discardLockedCheck(id, revoke: false) }
+    }
+
+    private func discardLockedCheck(_ id: Connection, revoke: Bool) {
         preparedForLock.remove(id)
-        try lockedMail.remove(id)
-        lockedMailIssues[id] = nil
+        do {
+            if revoke { try access.setLockedAccess(id, false) }
+            try lockedMail.remove(id)
+            lockedMailIssues[id] = nil
+        } catch {
+            lockedMail.invalidate(id)
+            lockedMailIssues[id] = error.localizedDescription
+        }
     }
 
     /// The mailbox's sync state is the only preference. A checkpoint from
@@ -187,8 +214,8 @@ extension Model {
     func receiveLockedMail() {
         guard UIApplication.shared.isProtectedDataAvailable, writable else { return }
         let active = backgroundMailEnabled ? db.activeMailboxes.map(\.id) : []
-        for id in lockedMail.accounts.subtracting(active) {
-            do { try stopLockedChecks(id) } catch { lockedMailIssues[id] = error.localizedDescription }
+        for id in lockedMail.storedAccounts.subtracting(active) {
+            discardLockedCheck(id, revoke: true)
         }
         for id in active where !syncing.contains(id) {
             let before = dbGeneration

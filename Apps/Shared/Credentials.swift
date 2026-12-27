@@ -136,6 +136,10 @@ enum Vault {
         var errorDescription: String? { "Unlock the device and choose Sync Now to allow Keychain access." }
     }
 
+    struct MissingCredential: LocalizedError {
+        var errorDescription: String? { "The saved sign-in is missing. Reconnect the account." }
+    }
+
     // Keychain reads can wait on macOS, even when the user has already granted access.
     @concurrent static func read(_ connection: Connection, interactive: Bool) async throws -> Credential {
         try get(connection.key, interactive: interactive)
@@ -165,6 +169,7 @@ enum Vault {
         {
             throw InteractionRequired()
         }
+        if status == errSecItemNotFound { throw MissingCredential() }
         guard status == errSecSuccess, let bytes = data as? Data else {
             throw Problem("Can’t read \(account) in Keychain. Reconnect the account.")
         }
