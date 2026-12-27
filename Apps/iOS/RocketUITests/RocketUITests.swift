@@ -54,6 +54,7 @@ import XCTest
         capture("Settings")
         inbox.tap()
         reveal(app.switches["Compact rows"], in: app)
+        XCTAssertFalse(app.switches["Check automatically"].exists)
         capture("Inbox preferences")
         app.buttons["BackButton"].firstMatch.tap()
         reveal(app.buttons["Writing"], in: app)
@@ -65,6 +66,18 @@ import XCTest
         app.buttons["Triage"].tap()
         XCTAssertTrue(app.navigationBars["Triage"].waitForExistence(timeout: 5))
         capture("Triage")
+        app.buttons["BackButton"].firstMatch.tap()
+        let privacy = app.buttons["Privacy"]
+        reveal(privacy, in: app)
+        privacy.tap()
+        XCTAssertTrue(app.navigationBars["Privacy"].waitForExistence(timeout: 5))
+        for detail in ["including permission to send", "hidden Gmail labels"] {
+            let disclosure = app.descendants(matching: .any).matching(
+                NSPredicate(format: "label CONTAINS %@", detail)
+            ).firstMatch
+            reveal(disclosure, in: app)
+        }
+        capture("Sync privacy")
     }
 
     private func sampleInbox() -> XCUIApplication {
@@ -482,25 +495,18 @@ import XCTest
         capture("About")
     }
 
-    func testManualImportAndFailedSyncNeverClaimTheInboxIsCaughtUp() {
+    func testAutomaticImportFailureNeverClaimsTheInboxIsCaughtUp() {
         let app = launch(account: true, waitingImport: true)
-        let resume = app.buttons["Continue importing Gmail"]
-        XCTAssertTrue(resume.waitForExistence(timeout: 10))
-        XCTAssertFalse(app.activityIndicators.firstMatch.exists)
-        capture("Manual import")
-        resume.tap()
-        let ok = app.alerts.buttons["OK"]
-        XCTAssertTrue(ok.waitForExistence(timeout: 5))
-        ok.tap()
         let settings = app.buttons["Review sync settings"]
-        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        XCTAssertTrue(settings.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Continue importing Gmail"].exists)
         XCTAssertFalse(app.staticTexts["You’re all caught up"].exists)
         capture("Sync needs attention")
         settings.tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
     }
 
-    func testLockedChecksExplainAccessAndStartOffForAnActiveAccount() {
+    func testAccountSyncIncludesBackgroundChecksWithoutExtraSwitches() {
         let app = launch(account: true)
         XCTAssertTrue(app.buttons["mailboxes"].waitForExistence(timeout: 10))
         settings(app)
@@ -512,16 +518,15 @@ import XCTest
         let ok = app.alerts.buttons["OK"]
         XCTAssertTrue(ok.waitForExistence(timeout: 5))
         ok.tap()
-        let locked = app.switches["locked-mail"].firstMatch
-        reveal(locked, in: app)
-        XCTAssertTrue(locked.isEnabled)
-        XCTAssertEqual(locked.value as? String, "0")
+        XCTAssertFalse(app.switches["locked-mail"].firstMatch.exists)
+        XCTAssertTrue(app.staticTexts["Last background check"].waitForExistence(timeout: 5))
         let explanation = app.staticTexts.matching(
             NSPredicate(format: "label CONTAINS 'first unlock' AND label CONTAINS 'including sending mail'")
         ).firstMatch
         reveal(explanation, in: app)
-        app.swipeUp(velocity: .slow)
-        capture("Locked checks")
+        capture("Automatic sync")
+        sync.switches.firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Last background check"].waitForNonExistence(timeout: 5))
     }
 
     func testAccountRulesAndDisconnect() {
@@ -548,6 +553,9 @@ import XCTest
         capture("Rules")
         app.buttons["BackButton"].firstMatch.tap()
         app.buttons["BackButton"].firstMatch.tap()
+        // Large text can leave the account above the visible part of Settings.
+        if !account.waitForExistence(timeout: 1) { app.swipeDown() }
+        XCTAssertTrue(account.waitForExistence(timeout: 5))
         account.tap()
         let upgrade = app.buttons["Reconnect for private sign-in"]
         if upgrade.waitForExistence(timeout: 1) {
@@ -559,13 +567,15 @@ import XCTest
             capture("Reconnect")
             app.buttons["BackButton"].firstMatch.tap()
         }
-        let locked = app.switches["locked-mail"].firstMatch
-        reveal(locked, in: app)
-        XCTAssertFalse(locked.isEnabled)
-        XCTAssertEqual(locked.value as? String, "0")
-        capture("Locked checks for a paused account")
+        reveal(app.switches["Sync this account"], in: app)
+        XCTAssertFalse(app.switches["locked-mail"].firstMatch.exists)
+        XCTAssertFalse(app.staticTexts["Last background check"].exists)
+        capture("Paused account")
         let disconnect = app.buttons["Disconnect and remove data"]
+        // Scroll to the last row. XCTest can find it below the sheet's visible edge.
+        app.swipeUp()
         reveal(disconnect, in: app)
+        XCTAssertTrue(disconnect.wait(for: \.isHittable, toEqual: true, timeout: 5))
         capture("Account")
         disconnect.tap()
         let confirm = app.alerts.buttons["Disconnect"]

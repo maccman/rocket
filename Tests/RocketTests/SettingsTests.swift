@@ -347,6 +347,14 @@ private final class AccountFixture: Sendable {
                 grants.withLock { $0[key] = credential }
                 tokens.withLock { $0[key] = credential.token }
             },
+            backup: { [self] key in
+                let grant = grants.withLock { $0[key] }
+                let token = tokens.withLock { $0[key] }
+                return { [self] in
+                    grants.withLock { $0[key] = grant }
+                    tokens.withLock { $0[key] = token }
+                }
+            },
             remove: { _ in throw Problem("Can't remove account") },
             transport: Transport { [self] request in
                 requests.withLock { $0 += 1 }

@@ -49,7 +49,16 @@ struct PrivacySettings: View {
                 )
                 Explanation(
                     "Sign-in details", icon: "key",
-                    "Rocket stores Google sign-ins and provider keys in Keychain on this device.")
+                    "Google sign-ins and AI keys stay in Keychain on this device. Pause an account to require unlock for its Google sign-in."
+                )
+                Explanation(
+                    "Mail while locked", icon: "lock",
+                    "After the first unlock following a restart, Rocket can access each syncing account’s address, sync progress and full Google sign-in, including permission to send. It only reads Gmail while locked. Your inbox, drafts, notes and AI keys stay locked."
+                )
+                Explanation(
+                    "Priority", icon: "star",
+                    "Your Mac shares Priority decisions through hidden Gmail labels. Anyone with mailbox access can see them."
+                )
                 Explanation("Sharing", icon: "hand.raised", sharing)
                 Explanation(
                     "Search", icon: "magnifyingglass",

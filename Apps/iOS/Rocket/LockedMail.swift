@@ -4,6 +4,18 @@ import Security
 import UIKit
 
 extension Vault {
+    static func lockedAccess(_ id: Connection) throws -> Bool {
+        var query = query(id.key)
+        query[kSecReturnAttributes as String] = true
+        var value: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &value)
+        if status == errSecItemNotFound { return false }
+        guard status == errSecSuccess,
+            let protection = (value as? [String: Any])?[kSecAttrAccessible as String] as? String
+        else { throw Problem("Couldn’t check Keychain access for this account (\(status)).") }
+        return protection == kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String
+    }
+
     /// Change only this account's existing item. Never copy a refresh token,
     /// create a missing credential or relax the protection on a provider key.
     static func setLockedAccess(_ id: Connection, enabled: Bool) throws {
@@ -45,12 +57,13 @@ extension Vault {
 
     private func checkpoint(_ id: Connection) -> URL { directory(id).appending(path: "check") }
 
-    var accounts: Set<Connection> {
+    var storedAccounts: Set<Connection> {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []
-        return Set(
-            names.compactMap(UUID.init(uuidString:)).map(Connection.gmail).filter {
-                FileManager.default.fileExists(atPath: checkpoint($0).path)
-            })
+        return Set(names.compactMap(UUID.init(uuidString:)).map(Connection.gmail))
+    }
+
+    var accounts: Set<Connection> {
+        storedAccounts.filter { FileManager.default.fileExists(atPath: checkpoint($0).path) }
     }
 
     private func read(_ id: Connection) throws -> Checkpoint {
@@ -82,6 +95,12 @@ extension Vault {
         do { try FileManager.default.removeItem(at: directory(id)) } catch CocoaError.fileNoSuchFile { return }
     }
 
+    /// Leave the account directory as a durable reminder to retry revocation.
+    /// Without a checkpoint the worker cannot start or finish a download.
+    func invalidate(_ id: Connection) {
+        try? FileManager.default.removeItem(at: checkpoint(id))
+    }
+
     private func permitted(_ id: Connection, state: Checkpoint, whileLocked: @MainActor () -> Bool) -> Bool {
         !Task.isCancelled && whileLocked() && (try? read(id)) == state
     }
@@ -97,7 +116,7 @@ extension Vault {
                 let credential = try await access.read(id, false)
                 guard permitted(id, state: original, whileLocked: whileLocked) else { return false }
                 let token = try await credential.refreshed(using: access.transport).token
-                // An unlock or an opt-out can overtake a previous history page.
+                // An unlock or a pause can overtake a previous history page.
                 // Enforce the read-only boundary on every Gmail request.
                 let service = Service(
                     token: token,
@@ -152,62 +171,71 @@ extension Vault {
 }
 
 extension Model {
-    /// Opt in one mailbox at a time. Revert Keychain access before forgetting
-    /// the setting so a failed change can always be retried from Settings.
-    @discardableResult
-    func setLockedChecks(
-        _ enabled: Bool, for id: Connection,
-        protect: (Connection, Bool) throws -> Void = Vault.setLockedAccess
-    ) -> Bool {
-        guard lockedChecks.contains(id) != enabled else { return true }
-        guard writable, UIApplication.shared.isProtectedDataAvailable, let box = db.mailbox(for: id) else {
-            return false
+    func persistSyncState(paused: Bool, for id: Connection) throws {
+        // Revoke access first, but keep pending downloads until the pause commits.
+        let restoreAccess = try paused && access.lockedAccess(id)
+        if paused {
+            try access.setLockedAccess(id, false)
+            preparedForLock.remove(id)
         }
         do {
-            if enabled {
-                guard backgroundMailEnabled, !paused(id), !syncing.contains(id) else { return false }
-                try lockedMail.prepare(
-                    box, due: nextSync(id, background: true), blockedUntil: retries[id]?.blockedUntil)
-                try protect(id, true)
-                lockedChecks.insert(id)
-            } else {
-                try protect(id, false)
-                try lockedMail.remove(id)
-                lockedChecks.remove(id)
-            }
-            scheduleMailRefresh()
-            return true
+            try persistChanges { $0.setPaused(paused, for: id) }
         } catch {
-            if enabled { try? lockedMail.remove(id) }
-            self.error = "Couldn’t change locked checks. " + error.localizedDescription
-            return false
+            if restoreAccess {
+                do {
+                    try access.setLockedAccess(id, true)
+                    preparedForLock.insert(id)
+                } catch {
+                    lockedMailIssues[id] = error.localizedDescription
+                }
+            }
+            throw error
+        }
+        if paused { discardLockedCheck(id, revoke: false) }
+    }
+
+    private func discardLockedCheck(_ id: Connection, revoke: Bool) {
+        preparedForLock.remove(id)
+        do {
+            if revoke { try access.setLockedAccess(id, false) }
+            try lockedMail.remove(id)
+            lockedMailIssues[id] = nil
+        } catch {
+            lockedMail.invalidate(id)
+            lockedMailIssues[id] = error.localizedDescription
         }
     }
 
-    func setAutomaticChecks(_ enabled: Bool) {
-        if !enabled {
-            for id in lockedChecks where !setLockedChecks(false, for: id) { return }
-        }
-        db.preferences.refreshSchedule = enabled ? .automatic : .minutes(0)
-        scheduleMailRefresh()
-    }
-
+    /// The mailbox's sync state is the only preference. A checkpoint from
+    /// a previous run may contain downloads, but isn't proof of Keychain access.
     func prepareLockedCheck(_ id: Connection) {
-        guard lockedChecks.contains(id), let box = db.mailbox(for: id) else { return }
+        guard UIApplication.shared.isProtectedDataAvailable, backgroundMailEnabled,
+            !paused(id), !syncing.contains(id), let box = db.mailbox(for: id), saveIfNeeded()
+        else { return }
         do {
             try lockedMail.prepare(box, due: nextSync(id, background: true), blockedUntil: retries[id]?.blockedUntil)
-        } catch {
-            // Don't keep using an obsolete checkpoint after a failed update.
-            if setLockedChecks(false, for: id) {
-                self.error = "Couldn’t prepare locked checks. They’ve been turned off."
+            if !preparedForLock.contains(id) {
+                try access.setLockedAccess(id, true)
+                preparedForLock.insert(id)
             }
+            lockedMailIssues[id] = nil
+        } catch {
+            // Never leave a runnable checkpoint after a failed setup, even
+            // when Keychain itself is unavailable. Retry on the next activation.
+            preparedForLock.remove(id)
+            try? lockedMail.remove(id)
+            try? access.setLockedAccess(id, false)
+            lockedMailIssues[id] = error.localizedDescription
         }
     }
 
     func receiveLockedMail() {
         guard UIApplication.shared.isProtectedDataAvailable, writable else { return }
-        for id in lockedChecks where !syncing.contains(id) && !paused(id) {
-            let before = dbGeneration
+        let active = backgroundMailEnabled ? db.activeMailboxes.map(\.id) : []
+        for id in lockedMail.storedAccounts.subtracting(active) {
+            discardLockedCheck(id, revoke: true)
+        }
+        for id in active where !syncing.contains(id) {
             lockedMail.consume(id) { blocked in
                 if (retries[id]?.blockedUntil ?? .distantPast) < blocked {
                     retries[id, default: SyncRetry()].failed(
@@ -219,9 +247,7 @@ extension Model {
                 lastIdleCheck[id] = nil
                 db.synced[id] = batch.mailbox.syncedAt
             }
-            // If storage fails leave the files in place. A restart replays
-            // from the last complete database transaction.
-            if dbGeneration == before || save() { prepareLockedCheck(id) }
+            prepareLockedCheck(id)
         }
     }
 }

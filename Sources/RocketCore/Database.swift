@@ -35,7 +35,16 @@ package final class Persistence {
                 state.mailboxes[i].localAutomationOnly = false
             }
             state.preferences.autoDraft = false
-            if state.preferences.refreshMinutes != 0 { state.preferences.refreshSchedule = .automatic }
+            #if os(iOS)
+                // The per-account pause is now the only sync control. Preserve
+                // a previous global opt-out without disabling future accounts.
+                if state.preferences.refreshMinutes == 0 {
+                    for id in state.connections { state.setPaused(true, for: id) }
+                }
+                state.preferences.refreshSchedule = .automatic
+            #else
+                if state.preferences.refreshMinutes != 0 { state.preferences.refreshSchedule = .automatic }
+            #endif
             state.preferences.slackSearch = ""
             for name in RetiredServices.names {
                 state.preferences.paths[name] = nil
@@ -72,6 +81,9 @@ package final class Persistence {
             for i in state.items.indices where state.items[i].bucket == .hidden {
                 state.items[i].updateFilteredMailbox()
             }
+            #if os(macOS)
+                state.migrateReviewQueues()
+            #endif
             // Earlier builds saved the prefilled envelope when closing an untouched reply.
             if let outbox = state.outbox {
                 state.outbox = outbox.filter { draft in

@@ -54,6 +54,10 @@ private final class FakeGmail: Sendable {
                 return Credential(token: email)
             },
             save: { [self] key, credential in credentials.withLock { $0[key] = credential.token } },
+            backup: { [self] key in
+                let original = credentials.withLock { $0[key] }
+                return { [self] in credentials.withLock { $0[key] = original } }
+            },
             remove: { [self] key in credentials.withLock { $0[key] = nil } },
             transport: Transport { [self] request in try respond(request) })
     }

@@ -92,10 +92,16 @@ extension Credential {
 
 /// Keep the credential and Gmail transport together for all mailbox operations.
 struct AccountAccess: Sendable {
+    typealias Restore = @Sendable () throws -> Void
     var read: @Sendable (Connection, Bool) async throws -> Credential = Vault.read
     var save: @Sendable (String, Credential) throws -> Void = Vault.set
+    var backup: @Sendable (String) async throws -> Restore = Vault.backup
     var remove: @Sendable (String) throws -> Void = Vault.remove
     var transport: Transport = .live
+    #if os(iOS)
+        var setLockedAccess: @Sendable (Connection, Bool) throws -> Void = Vault.setLockedAccess
+        var lockedAccess: @Sendable (Connection) throws -> Bool = Vault.lockedAccess
+    #endif
 
     func service(for connection: Connection) async throws -> Service {
         let credential = try await read(connection, true)
@@ -139,6 +145,22 @@ enum Vault {
     }
 
     static func get(_ account: String, interactive: Bool = true) throws -> Credential {
+        guard let bytes = try data(account, interactive: interactive) else {
+            throw Problem("The saved sign-in is missing. Reconnect the account.")
+        }
+        return try JSONDecoder().decode(Credential.self, from: bytes)
+    }
+
+    // Reconnecting must be able to repair a malformed credential. Keep the
+    // original bytes in memory just until the inbox transaction completes.
+    @concurrent static func backup(_ account: String) async throws -> AccountAccess.Restore {
+        let original = try data(account, interactive: true)
+        return {
+            if let original { try store(account, data: original) } else { try remove(account) }
+        }
+    }
+
+    private static func data(_ account: String, interactive: Bool) throws -> Data? {
         var query = query(account)
         if !interactive {
             let context = LAContext()
@@ -162,14 +184,19 @@ enum Vault {
         {
             throw InteractionRequired()
         }
+        if status == errSecItemNotFound { return nil }
         guard status == errSecSuccess, let bytes = data as? Data else {
             throw Problem("Can’t read \(account) in Keychain. Reconnect the account.")
         }
-        return try JSONDecoder().decode(Credential.self, from: bytes)
+        return bytes
     }
+
     static func set(_ account: String, _ credential: Credential) throws {
+        try store(account, data: JSONEncoder().encode(credential))
+    }
+
+    private static func store(_ account: String, data: Data) throws {
         var query = query(account)
-        let data = try JSONEncoder().encode(credential)
         let change = [kSecValueData as String: data]
         var result = SecItemUpdate(query as CFDictionary, change as CFDictionary)
         if result == errSecItemNotFound {

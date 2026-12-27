@@ -178,33 +178,14 @@ struct TriageSettings: View {
                         "Find pitches and offers in Go → Promotions. Other filtered mail stays in Go → Hidden. Sorting leaves Gmail’s Inbox and read status unchanged."
                     )
                 }
+                if !m.db.mailboxes.isEmpty {
+                    Text(
+                        "Your iPhone and iPad automatically use this Mac’s recent Priority decisions. Anyone with mailbox access can see the hidden Gmail labels."
+                    )
+                }
             }
             if engine != .local && (ready || !enabled.isEmpty || m.db.preferences.needsGmailConsent) {
                 TriageSources(setup: setup, ready: ready)
-            }
-            if !m.db.mailboxes.isEmpty {
-                Section {
-                    ForEach(m.db.mailboxes) { box in
-                        Toggle(
-                            isOn: Binding(
-                                get: { m.db.sharesPriority(box.id) },
-                                set: { m.setPrioritySharing($0, for: box.id) })
-                        ) {
-                            Text(verbatim: box.email).lineLimit(1).truncationMode(.middle)
-                            if let issue = m.sharingIssues[box.id] {
-                                Text("Priority sharing pending. " + issue.message).foregroundStyle(.orange)
-                            } else if m.db.hasReviewsToShare(box.id) {
-                                Text("Waiting for Gmail sync")
-                            }
-                        }.disabled(!m.writable)
-                    }
-                } header: {
-                    Text("Share automatic Priority with iPhone and iPad")
-                } footer: {
-                    Text(
-                        "Rocket shares Priority results for mail from the last seven days using hidden Gmail labels. Anyone with mailbox access can see them. Turning this off leaves existing labels in Gmail."
-                    )
-                }
             }
             if m.decisions.skippedCount > 0 {
                 Section {

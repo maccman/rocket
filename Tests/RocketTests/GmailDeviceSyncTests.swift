@@ -386,7 +386,7 @@ private actor SharedGmail {
     }
 }
 
-@Test @MainActor func gmailPrioritySharingIsOptInAndTargetsOnlyTheReviewedRevision() async throws {
+@Test @MainActor func gmailPrioritySharingIsAutomaticAndTargetsOnlyTheReviewedRevision() async throws {
     let gmail = SharedGmail()
     try await withInbox(access: gmail.access) { mac in
         let first = try await gmail.connect(mac)
@@ -403,11 +403,9 @@ private actor SharedGmail {
             #expect(applied)
         }
         try review(first, priority: true)
-        try await gmail.sync(mac)
-        #expect(mac.readyToShare.isEmpty && !mac.db.sharesPriority(box.id))
         #expect(await gmail.writes == 0)
-        mac.setPrioritySharing(true, for: box.id)
         #expect(mac.readyToShare == [box.id])
+        try #require(mac.save())
         #expect(try mac.writer.load().hasReviewsToShare(box.id))
         await mac.sharePendingReviews()
         try await waitForSync(mac)
@@ -433,10 +431,15 @@ private actor SharedGmail {
         await gmail.reply()
         try review(try await gmail.sync(mac), priority: true)
         #expect(mac.db.hasReviewsToShare(box.id))
-        mac.setPrioritySharing(false, for: box.id)
+        mac.toggleSync(box.id)
         try await gmail.sync(mac)
-        #expect(!mac.db.hasReviewsToShare(box.id) && !mac.db.sharesPriority(box.id))
+        #expect(mac.db.hasReviewsToShare(box.id) && mac.readyToShare.isEmpty)
         #expect(await gmail.labels(on: 2) == ["INBOX", "UNREAD"])
         #expect(await gmail.writes == 2)
+        mac.toggleSync(box.id)
+        try await waitForSync(mac)
+        #expect(!mac.db.hasReviewsToShare(box.id))
+        #expect(await gmail.labels(on: 2) == ["INBOX", "UNREAD", "Rocket/Auto Priority"])
+        #expect(await gmail.writes == 3)
     }
 }

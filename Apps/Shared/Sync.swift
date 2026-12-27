@@ -123,10 +123,16 @@ extension Model {
     }
 
     private func sync(_ connection: Connection, mode: SyncMode) async -> Bool {
+        #if os(iOS)
+            let wasReady = db.mailbox(for: connection)?.readyToPrefetch == true
+        #endif
         defer {
             syncing.remove(connection)
             #if os(iOS)
-                if mailAvailable, !appActive { prepareLockedCheck(connection) }
+                // Persist the first usable cursor while we still have access.
+                // The phone can lock before the scene enters the background.
+                let firstCursor = !wasReady && db.mailbox(for: connection)?.readyToPrefetch == true
+                if mailAvailable, firstCursor || !appActive { prepareLockedCheck(connection) }
             #endif
         }
         guard canContinue(connection) else { return false }
@@ -171,7 +177,7 @@ extension Model {
             #if os(macOS)
                 if mode != .background, canPublishReviews(connection, manual: mode == .manual) {
                     try await publishReviews(for: connection, using: service, canModify: canModify)
-                    // A user action can arrive during the optional upload.
+                    // A user action can arrive while sharing Priority decisions.
                     if canModify, db.hasGmailChanges(for: connection) {
                         writingLabels = true
                         try await pushGmailChanges(connection, using: service)
@@ -226,10 +232,9 @@ extension Model {
     private func collect(_ connection: Connection, using service: Service, mode: SyncMode) async throws -> MailBatch? {
         guard let box = db.mailbox(for: connection) else { throw Problem("Account disconnected.") }
         #if os(iOS)
-            // Pull-to-refresh is about the inbox. Automatic checks can resume
-            // history when quiet. Manual-only users can still advance an import.
-            let pull = mode == .manual && db.preferences.refreshSchedule == .automatic
-            let recent: Service.RecentMail = mode == .manual ? (pull ? .skip : .fillBatch) : .whenIdle
+            // Pull-to-refresh prioritizes the inbox. Resume history when quiet.
+            let pull = mode == .manual
+            let recent: Service.RecentMail = pull ? .skip : .whenIdle
         #else
             let pull = false
             let recent: Service.RecentMail = .fillBatch

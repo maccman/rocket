@@ -44,11 +44,11 @@ Rocket stores the return time in a hidden Gmail label such as `Rocket/Snoozed/20
 
 ### Share automatic Priority from your Mac
 
-On the Mac that sorts your mail, open **Settings → Triage → Share automatic Priority with iPhone and iPad**. Turn on the Gmail account you also use on the phone or tablet. This starts off for each account. Rocket shares eligible decisions already made on recent mail and new decisions as they finish. It uses the seven-day Priority window.
+When your Mac sorts mail, it automatically [shares the Priority decision](../SECURITY.md) with iPhones and iPads connected to the same Gmail account. This includes eligible decisions from the last seven days when you upgrade. Sharing uses the existing Gmail connection and requires no setup.
 
-The Mac adds `Rocket/Auto Priority` or `Rocket/Auto Other` to the latest incoming message. These labels are hidden in Gmail’s lists by default. Anyone with mailbox access can see or change them. Turning off sharing stops future uploads and leaves existing labels in Gmail. Paused accounts wait for you to resume sync. If you check manually, choose **Sync Now** after sorting finishes.
+The Mac adds `Rocket/Auto Priority` or `Rocket/Auto Other` to the latest incoming message. These labels are hidden in Gmail’s lists by default. Anyone with mailbox access can see or change them. Pausing sync on the Mac stops uploads until you resume. Existing labels stay in Gmail. If your Mac checks manually, choose **Sync Now** after sorting finishes.
 
-On its next sync, the iPhone or iPad uses that result and skips another AI review of the same message. A new reply needs its own decision. If the phone checks before the Mac finishes, it uses your selected sorting method. Choose **Local rules** on the phone to leave AI review to the Mac. A late result can stop work in progress but cannot retract an excerpt already sent.
+On its next sync, the iPhone or iPad uses that result and skips another AI review of the same message. A new reply needs its own decision. If the phone checks before the Mac finishes, it uses **Local rules** by default or the sorting method you chose. A late result can stop work in progress but cannot retract an excerpt already sent.
 
 Manual choices still take priority. Drafts, private notes, agent tags, rules, learned examples, scores and categories stay on each device. The two views can differ in order and local filtering. Choose **All** to compare active conversations.
 

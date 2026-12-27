@@ -101,7 +101,7 @@ struct TriageSettings: View {
             } footer: {
                 VStack(alignment: .leading, spacing: 5) {
                     Text(
-                        "Your rules apply first. Rocket skips messages your Mac has already sorted and shared through Gmail. Turn on sharing in Triage on your Mac."
+                        "Rocket uses your Mac’s Priority decisions automatically. For messages that arrive here first, your rules apply before the method you choose above."
                     )
                     if let api = engine.decisionAPI {
                         Text("\(api.rawValue) receives the subject and an excerpt of eligible new mail.")

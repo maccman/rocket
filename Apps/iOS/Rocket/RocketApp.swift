@@ -61,8 +61,10 @@ private struct InboxLoader: View {
                 let offline = AccountAccess(
                     read: { _, _ in throw URLError(.notConnectedToInternet) },
                     save: { _, _ in throw URLError(.notConnectedToInternet) },
+                    backup: { _ in throw URLError(.notConnectedToInternet) },
                     remove: { _ in },
-                    transport: Transport { _ in throw URLError(.notConnectedToInternet) })
+                    transport: Transport { _ in throw URLError(.notConnectedToInternet) },
+                    setLockedAccess: { _, _ in }, lockedAccess: { _ in false })
                 let summaries = SummaryQueue(
                     available: { ProcessInfo.processInfo.environment["ROCKET_TEST_SUMMARIES"] == "1" },
                     generate: { _ in
@@ -78,7 +80,6 @@ private struct InboxLoader: View {
                     let waiting = ProcessInfo.processInfo.environment["ROCKET_TEST_IMPORT"] == "1"
                     let mailbox = Mailbox(email: "willow@studio.example", cursor: waiting ? "" : "1")
                     _ = try m.db.addMailbox(mailbox)
-                    if waiting { m.db.preferences.refreshSchedule = .minutes(0) }
                     m.db.setPaused(!waiting, for: mailbox.id)
                     m.gmailClientIDs[mailbox.id] = "previous-client"
                     if ProcessInfo.processInfo.environment["ROCKET_TEST_PROVIDER"] == "1" {
@@ -174,8 +175,9 @@ private struct RocketWindow: View {
                 m.appActive = false
                 if phase == .background {
                     if let draft = m.composing { m.db.keep(draft) }
-                    m.save()
-                    for id in m.lockedChecks where !m.syncing.contains(id) { m.prepareLockedCheck(id) }
+                    if m.save() {
+                        for box in m.db.activeMailboxes { m.prepareLockedCheck(box.id) }
+                    }
                     m.scheduleMailRefresh()
                 }
             }

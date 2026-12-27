@@ -102,7 +102,7 @@ extension Model {
         // The UI might not exist on a cold launch. Save the cursor and wait
         // for live sorting and local alerts before reporting completion.
         guard UIApplication.shared.isProtectedDataAvailable else { return false }
-        if dbGeneration != generation, !save() { return false }
+        if dbGeneration != generation, !saveIfNeeded() { return false }
         guard !Task.isCancelled, !appActive else { return !Task.isCancelled }
         let saved = dbGeneration
         let sorting = Observations { self.appActive || self.decisions.liveGmailIDs.isEmpty }
@@ -110,7 +110,7 @@ extension Model {
             if finished || Task.isCancelled { break }
         }
         guard !Task.isCancelled, !appActive else { return !Task.isCancelled }
-        if dbGeneration != saved, !save() { return false }
+        if dbGeneration != saved, !saveIfNeeded() { return false }
         if let mailNotifications {
             for task in mailNotifications.pending.values { await task.value }
             mailNotifications.removeStale()

@@ -47,6 +47,10 @@ struct Connections: View {
                         ?? "30 days of Inbox and Sent, plus starred Inbox mail"
                     Text("Gmail · \(status)").foregroundStyle(.secondary).font(.callout)
                 }
+                if !m.paused(connection), let issue = m.sharingIssues[connection] {
+                    Text("Priority sync pending. " + issue.message).foregroundStyle(.orange)
+                        .font(.callout).textSelection(.enabled)
+                }
                 if let issue = book?.issue {
                     Text(issue).foregroundStyle(.secondary).font(.callout)
                 }
@@ -224,7 +228,7 @@ private struct AccountSheet: View {
             }
             if setup.oauth {
                 Text(
-                    "Rocket can read, archive and send email. Opening unread mail marks it read in Gmail. Rocket uses Gmail labels to sync pins, snoozes and manual Priority choices. You have five seconds to undo a send. Google Contacts provides names, photos and address suggestions. Other contacts adds photos of unsaved senders. Both contact permissions are optional and read-only."
+                    "Rocket can read, archive and send email. Opening unread mail marks it read in Gmail. Gmail labels sync pins, snoozes and Priority decisions, including automatic sorting results. You have five seconds to undo a send. Google Contacts provides names, photos and address suggestions. Other contacts adds photos of unsaved senders. Both contact permissions are optional and read-only."
                 )
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }

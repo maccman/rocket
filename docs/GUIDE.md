@@ -36,7 +36,7 @@ Repeat for each additional address. Rocket starts with the 20 newest Inbox conve
 
 By default, Rocket checks Gmail every 10 seconds while active, every minute in the background and as soon as you return or wake your Mac. Use **⌘R** to refresh immediately. Temporary failures retry with increasing delays. Open **Settings → Connections → Manage** to reconnect or pause a mailbox without losing local work. New messages can reopen a closed thread. Local edits and snoozes survive refreshes.
 
-Rocket keeps a local history even if a message disappears from Gmail. Archive, Reopen, read status, pins, snoozes and manual Priority choices [sync through Gmail](CONNECTIONS.md#what-syncs-through-gmail) across Mac, iPhone and iPad. Snoozing hides a conversation in Rocket and leaves it in Gmail’s Inbox.
+Rocket keeps a local history even if a message disappears from Gmail. Archive, Reopen, read status, pins, snoozes and manual Priority choices [sync through Gmail](CONNECTIONS.md#what-syncs-through-gmail) across Mac, iPhone and iPad. Your Mac also [shares automatic Priority decisions](CONNECTIONS.md#share-automatic-priority-from-your-mac) with iPhone and iPad. Snoozing hides a conversation in Rocket and leaves it in Gmail’s Inbox.
 
 Team discussions and shared requests travel by email. Each teammate sees the messages their own account received or sent. [How Rocket combines the threads](CONVERSATIONS.md#how-the-timeline-is-assembled)
 

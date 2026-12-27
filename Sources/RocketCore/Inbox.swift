@@ -381,8 +381,8 @@ package struct Inbox: Codable, Sendable {
     package var outbox: [MailDraft]?
     var pendingGmailArchives: [GmailArchiveChange]?
     package var pendingGmailChanges: [GmailChange]?
-    // A key exists only for an opted-in Mac mailbox. The queue holds the
-    // local thread ID and exact Gmail revision awaiting publication.
+    // Each Mac queue maps local thread IDs to the Gmail revisions awaiting
+    // publication. Keep empty queues so upgrades never replay completed work.
     var prioritySharing: [Connection: [String: String]]?
     package var people: [Identity] { directory ?? [] }
     package init() {}

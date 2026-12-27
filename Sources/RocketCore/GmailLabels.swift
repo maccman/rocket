@@ -164,7 +164,7 @@ extension Service {
             request(Self.google + "/labels", parameters: ["fields": "labels(id,name,type)"]), previous: previous)
     }
 
-    /// Only a user action or opted-in sharing creates a label. Resolve by name again
+    /// User actions and Mac Priority decisions create labels. Resolve by name again
     /// if another installation created the same label between list and create.
     func ensure(_ name: String, in existing: GmailLabels) async throws -> GmailLabels {
         guard existing.id(named: name) == nil else { return existing }

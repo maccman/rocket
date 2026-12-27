@@ -143,21 +143,15 @@ struct InboxView: View {
         }.accessibilityLabel("Filter messages")
     }
 
-    @ViewBuilder private func importProgress(_ box: Mailbox) -> some View {
-        if m.db.preferences.refreshMinutes == 0 && !m.syncing.contains(box.id) {
-            Button("Continue importing Gmail", systemImage: "arrow.clockwise") {
-                m.refresh(manual: true, only: box.id)
-            }.listRowBackground(Color.clear)
-        } else {
-            Button {
-                settings = true
-            } label: {
-                HStack {
-                    ProgressView().controlSize(.small)
-                    Text(box.importDescription).font(.footnote)
-                }
-            }.listRowBackground(Color.clear)
-        }
+    private func importProgress(_ box: Mailbox) -> some View {
+        Button {
+            settings = true
+        } label: {
+            HStack {
+                ProgressView().controlSize(.small)
+                Text(box.importDescription).font(.footnote)
+            }
+        }.listRowBackground(Color.clear)
     }
 
     private var messages: some View {
