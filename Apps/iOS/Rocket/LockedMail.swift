@@ -4,6 +4,18 @@ import Security
 import UIKit
 
 extension Vault {
+    static func lockedAccess(_ id: Connection) throws -> Bool {
+        var query = query(id.key)
+        query[kSecReturnAttributes as String] = true
+        var value: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &value)
+        if status == errSecItemNotFound { return false }
+        guard status == errSecSuccess,
+            let protection = (value as? [String: Any])?[kSecAttrAccessible as String] as? String
+        else { throw Problem("Couldn’t check Keychain access for this account (\(status)).") }
+        return protection == kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String
+    }
+
     /// Change only this account's existing item. Never copy a refresh token,
     /// create a missing credential or relax the protection on a provider key.
     static func setLockedAccess(_ id: Connection, enabled: Bool) throws {
@@ -161,13 +173,19 @@ extension Vault {
 extension Model {
     func persistSyncState(paused: Bool, for id: Connection) throws {
         // Revoke access first, but keep pending downloads until the pause commits.
-        if paused { try access.setLockedAccess(id, false) }
+        let restoreAccess = try paused && access.lockedAccess(id)
+        if paused {
+            try access.setLockedAccess(id, false)
+            preparedForLock.remove(id)
+        }
         do {
             try persistChanges { $0.setPaused(paused, for: id) }
         } catch {
-            if paused, preparedForLock.contains(id) {
-                do { try access.setLockedAccess(id, true) } catch {
-                    preparedForLock.remove(id)
+            if restoreAccess {
+                do {
+                    try access.setLockedAccess(id, true)
+                    preparedForLock.insert(id)
+                } catch {
                     lockedMailIssues[id] = error.localizedDescription
                 }
             }
@@ -192,7 +210,7 @@ extension Model {
     /// a previous run may contain downloads, but isn't proof of Keychain access.
     func prepareLockedCheck(_ id: Connection) {
         guard UIApplication.shared.isProtectedDataAvailable, backgroundMailEnabled,
-            !paused(id), !syncing.contains(id), let box = db.mailbox(for: id)
+            !paused(id), !syncing.contains(id), let box = db.mailbox(for: id), saveIfNeeded()
         else { return }
         do {
             try lockedMail.prepare(box, due: nextSync(id, background: true), blockedUntil: retries[id]?.blockedUntil)
@@ -218,7 +236,6 @@ extension Model {
             discardLockedCheck(id, revoke: true)
         }
         for id in active where !syncing.contains(id) {
-            let before = dbGeneration
             lockedMail.consume(id) { blocked in
                 if (retries[id]?.blockedUntil ?? .distantPast) < blocked {
                     retries[id, default: SyncRetry()].failed(
@@ -230,9 +247,7 @@ extension Model {
                 lastIdleCheck[id] = nil
                 db.synced[id] = batch.mailbox.syncedAt
             }
-            // If storage fails leave the files in place. A restart replays
-            // from the last complete database transaction.
-            if dbGeneration == before || save() { prepareLockedCheck(id) }
+            prepareLockedCheck(id)
         }
     }
 }

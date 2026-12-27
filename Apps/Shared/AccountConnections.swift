@@ -30,12 +30,8 @@ extension Model {
             throw Problem("This sign-in belongs to a different mailbox. Choose the matching Google account.")
         }
         let connection = mailbox.id
-        // Only a missing item is safe to replace without a rollback value.
-        var previous: Credential?
-        if prior != nil {
-            do { previous = try await access.read(connection, true) } catch is Vault.MissingCredential {}
-            try Task.checkCancellation()
-        }
+        let restore = prior == nil ? nil : try await access.backup(connection.key)
+        try Task.checkCancellation()
         var updated = db
         if let prior {
             guard db.mailbox(for: prior.id)?.email == mailbox.email else { throw Problem("Account disconnected.") }
@@ -61,11 +57,7 @@ extension Model {
             try persistChanges { $0 = updated }
         } catch {
             do {
-                if let previous {
-                    try access.save(connection.key, previous)
-                } else {
-                    try access.remove(connection.key)
-                }
+                if let restore { try restore() } else { try access.remove(connection.key) }
             } catch {
                 gmailClientIDs[connection] = nil
                 syncTokens[connection] = nil

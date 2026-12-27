@@ -132,7 +132,7 @@ extension Model {
                 // Persist the first usable cursor while we still have access.
                 // The phone can lock before the scene enters the background.
                 let firstCursor = !wasReady && db.mailbox(for: connection)?.readyToPrefetch == true
-                if mailAvailable, firstCursor ? save() : !appActive { prepareLockedCheck(connection) }
+                if mailAvailable, firstCursor || !appActive { prepareLockedCheck(connection) }
             #endif
         }
         guard canContinue(connection) else { return false }

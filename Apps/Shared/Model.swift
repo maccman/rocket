@@ -43,6 +43,7 @@ struct ActionNotice: Identifiable {
     #endif
     // Requests and MCP cursors still see every write, even when their backing indexes can be reused.
     private(set) var dbGeneration = 0
+    @ObservationIgnored private var savedGeneration = 0
     @ObservationIgnored private var localEdit: (old: Item, position: Int)?
     @ObservationIgnored var literalEdits = InboxSearch.Edits(since: 0)
     @ObservationIgnored var semanticGeneration = 0
@@ -399,6 +400,9 @@ struct ActionNotice: Identifiable {
         } else if db.preferences.semanticSearch == true {
             setSemanticSearch(searchInstalled)
         }
+        // The loaded mailbox cursors are already durable. Normalizing local
+        // preferences and drafts doesn't require another write before first paint.
+        savedGeneration = dbGeneration
     }
 
     func updateBrandAccess() {
@@ -441,15 +445,21 @@ struct ActionNotice: Identifiable {
         let result = try update(&snapshot)
         try writer.save(snapshot)
         db = snapshot
+        savedGeneration = dbGeneration
         saveJob?.cancel()
         return result
     }
+
+    /// A queued save may still fail. Only a completed write can authorize
+    /// a background checkpoint or the removal of staged downloads.
+    func saveIfNeeded() -> Bool { writable && (savedGeneration == dbGeneration || save()) }
 
     @discardableResult func save() -> Bool {
         guard writable else { return false }
         saveJob?.cancel()
         do {
             try writer.save(db)
+            savedGeneration = dbGeneration
             return true
         } catch {
             self.error = "Couldn’t save changes. \(error.localizedDescription)"

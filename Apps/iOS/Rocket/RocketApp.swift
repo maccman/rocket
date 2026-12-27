@@ -61,9 +61,10 @@ private struct InboxLoader: View {
                 let offline = AccountAccess(
                     read: { _, _ in throw URLError(.notConnectedToInternet) },
                     save: { _, _ in throw URLError(.notConnectedToInternet) },
+                    backup: { _ in throw URLError(.notConnectedToInternet) },
                     remove: { _ in },
                     transport: Transport { _ in throw URLError(.notConnectedToInternet) },
-                    setLockedAccess: { _, _ in })
+                    setLockedAccess: { _, _ in }, lockedAccess: { _ in false })
                 let summaries = SummaryQueue(
                     available: { ProcessInfo.processInfo.environment["ROCKET_TEST_SUMMARIES"] == "1" },
                     generate: { _ in

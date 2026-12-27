@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
 import RocketCore
+import Security
 import Synchronization
 import Testing
 
@@ -149,8 +150,9 @@ struct SignInTests {
         try fm.removeItem(at: model.store.url)
     }
 
-    @MainActor @Test(.timeLimit(.minutes(1)), arguments: [false, true])
-    func failedReconnectRestoresThePreviousKeychainState(existing: Bool) async throws {
+    @MainActor
+    @Test(.timeLimit(.minutes(1)), arguments: [Data?.none, Data(#"{"token":"previous"}"#.utf8), Data("broken".utf8)])
+    func failedReconnectRestoresThePreviousKeychainState(previous: Data?) async throws {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         try LocalPaths.prepare(folder)
         let box = Mailbox(email: "one@example.org", cursor: "1")
@@ -158,7 +160,12 @@ struct SignInTests {
             try? Vault.remove(box.id.key)
             try? FileManager.default.removeItem(at: folder)
         }
-        if existing { try Vault.set(box.id.key, Credential(token: "previous")) }
+        if let previous {
+            var query = Vault.query(box.id.key)
+            query[kSecValueData as String] = previous
+            query[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+            try #require(SecItemAdd(query as CFDictionary, nil) == errSecSuccess)
+        }
         let access = AccountAccess(
             transport: Transport { request in
                 switch request.url?.lastPathComponent {
@@ -179,7 +186,12 @@ struct SignInTests {
             try await model.connect(credential: replacement, reconnecting: box.id)
         }
         #expect(model.paused(box.id) && model.lockedMail.accounts.isEmpty)
-        #expect((try? Vault.get(box.id.key, interactive: false).token) == (existing ? "previous" : nil))
+        var query = Vault.query(box.id.key)
+        query[kSecReturnData as String] = true
+        var data: CFTypeRef?
+        #expect(
+            SecItemCopyMatching(query as CFDictionary, &data) == (previous == nil ? errSecItemNotFound : errSecSuccess))
+        #expect(data as? Data == previous)
         try fm.removeItem(at: model.store.url)
         try await model.connect(credential: replacement, reconnecting: box.id)
         try await waitForMailSync(model)
@@ -370,6 +382,10 @@ extension SignInTests {
         let access = AccountAccess(
             read: { connection, _ in try #require(vault.saved.withLock { $0[connection.key] }) },
             save: { key, value in vault.saved.withLock { $0[key] = value } },
+            backup: { key in
+                let original = vault.saved.withLock { $0[key] }
+                return { vault.saved.withLock { $0[key] = original } }
+            },
             remove: { key in vault.saved.withLock { $0[key] = nil } }, transport: transport,
             setLockedAccess: { id, enabled in
                 #expect(enabled && vault.saved.withLock { $0[id.key] != nil })

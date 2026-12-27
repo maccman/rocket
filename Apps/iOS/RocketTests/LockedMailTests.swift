@@ -64,7 +64,7 @@ import Testing
         #expect(try protection(home.id) == unlocked)
         m.disconnect(box.id)
         #expect(m.lockedMail.accounts.isEmpty && m.preparedForLock.isEmpty)
-        #expect(throws: Vault.MissingCredential.self) { try Vault.get(box.id.key, interactive: false) }
+        #expect(throws: Problem.self) { try Vault.get(box.id.key, interactive: false) }
     }
 
     @Test func oldManualModePausesOnlyPreviouslyConnectedAccounts() throws {
@@ -92,9 +92,10 @@ import Testing
         try LocalPaths.prepare(folder)
         defer { try? FileManager.default.removeItem(at: folder) }
         let deny = Mutex(true)
-        let access = AccountAccess(setLockedAccess: { _, _ in
-            if deny.withLock({ $0 }) { throw Problem("Unavailable") }
-        })
+        let access = AccountAccess(
+            setLockedAccess: { _, _ in
+                if deny.withLock({ $0 }) { throw Problem("Unavailable") }
+            }, lockedAccess: { _ in true })
         let m = Model(folder: folder, contactPermission: nil, access: access)
         defer { m.stop() }
         m.db.mailboxes = [box]
@@ -113,14 +114,19 @@ import Testing
         #expect(m.paused(box.id) && m.lockedMail.accounts.isEmpty)
     }
 
-    @Test func failedPausePreservesTheCheckpointAndItsKeychainAccess() async throws {
-        let enabled = Mutex(false)
-        let access = AccountAccess(setLockedAccess: { _, value in enabled.withLock { $0 = value } })
-        let m = try await readyModel(access: access)
+    @Test(arguments: [false, true])
+    func failedPausePreservesTheCheckpointAndItsKeychainAccess(relaunch: Bool) async throws {
+        try Vault.set(box.id.key, Credential(token: "temporary"))
         defer {
-            m.stop()
+            try? Vault.remove(box.id.key)
             try? FileManager.default.removeItem(at: folder)
         }
+        let seed = try await readyModel(access: AccountAccess())
+        if relaunch { seed.stop() }
+        let m = relaunch ? Model(folder: folder, contactPermission: nil) : seed
+        defer { m.stop() }
+        let originalProtection = try protection(box.id)
+        try #require(originalProtection == kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String)
         guard case .gmail(let uuid) = box.id else { return }
         let directory = m.lockedMail.root.appending(path: uuid.uuidString)
         let checkpoint = directory.appending(path: "check")
@@ -130,8 +136,13 @@ import Testing
         try fm.createDirectory(at: m.store.url, withIntermediateDirectories: true)
         m.toggleSync(box.id)
         #expect(m.error != nil && !m.paused(box.id))
-        #expect(enabled.withLock { $0 } && m.preparedForLock == [box.id])
+        #expect(try protection(box.id) == originalProtection)
         #expect(try Data(contentsOf: checkpoint) == original)
+        // Even a cached success and checkpoint can't grant access on rollback.
+        try Vault.setLockedAccess(box.id, enabled: false)
+        m.toggleSync(box.id)
+        #expect(try protection(box.id) == kSecAttrAccessibleWhenUnlockedThisDeviceOnly as String)
+        #expect(m.preparedForLock.isEmpty)
         try fm.removeItem(at: m.store.url)
     }
 
@@ -179,6 +190,27 @@ import Testing
         try await waitForMailSync(m)
         #expect(m.db.mailbox(for: box.id)?.readyToPrefetch == true && m.error != nil)
         #expect(m.lockedMail.accounts.isEmpty)
+        m.receiveLockedMail()
+        #expect(m.lockedMail.accounts.isEmpty)
+        try fm.removeItem(at: m.store.url)
+        m.receiveLockedMail()
+        #expect(m.lockedMail.accounts == [box.id])
+        #expect(try m.writer.load().mailbox(for: box.id)?.readyToPrefetch == true)
+    }
+
+    @Test func anUnchangedMailboxCanResumeWithoutRewritingTheInbox() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let access = AccountAccess(setLockedAccess: { _, _ in })
+        let seed = try await readyModel(access: access)
+        seed.stop()
+        let m = Model(folder: folder, contactPermission: nil, access: access)
+        defer { m.stop() }
+        let fm = FileManager.default
+        try fm.removeItem(at: m.store.url)
+        try fm.createDirectory(at: m.store.url, withIntermediateDirectories: true)
+        m.receiveLockedMail()
+        m.receiveLockedMail()
+        #expect(m.error == nil && m.preparedForLock == [box.id])
         try fm.removeItem(at: m.store.url)
     }
 
@@ -216,7 +248,7 @@ import Testing
                 started.yield()
                 for await _ in gate { break }
                 return Data(#"{"emailAddress":"work@example.org","historyId":"2"}"#.utf8)
-            }, setLockedAccess: { _, _ in })
+            }, setLockedAccess: { _, _ in }, lockedAccess: { _ in true })
         let m = try await readyModel(access: access)
         defer { m.stop() }
         let refresh = Task { await m.lockedMail.refresh { true } }
